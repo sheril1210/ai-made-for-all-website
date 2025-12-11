@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Made for All - Design Direction Explorations</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #fafafa;
+            color: #1a1a1a;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #1e40af;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 48px;
+        }
+
+        .directions-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 32px;
+            margin-bottom: 64px;
+        }
+
+        .direction-card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 2px solid #e5e7eb;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .direction-card:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .direction-card.selected {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .direction-number {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            text-align: center;
+            line-height: 32px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .direction-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1a1a1a;
+        }
+
+        .direction-description {
+            font-size: 14px;
+            color: #6b7280;
+            margin-bottom: 16px;
+        }
+
+        .direction-features {
+            list-style: none;
+            font-size: 14px;
+            color: #4b5563;
+        }
+
+        .direction-features li {
+            padding: 4px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .direction-features li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #10b981;
+            font-weight: 600;
+        }
+
+        .best-for {
+            margin-top: 16px;
+            padding: 12px;
+            background: #f3f4f6;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #4b5563;
+        }
+
+        .best-for strong {
+            color: #1a1a1a;
+        }
+
+        .mockup-preview {
+            margin-top: 16px;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .mockup-preview h4 {
+            font-size: 12px;
+            font-weight: 600;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .mockup-box {
+            height: 200px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #9ca3af;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Direction 1: Clean & Minimal */
+        .dir-1 { background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%); }
+        .dir-1::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #3b82f6, #10b981);
+        }
+
+        /* Direction 2: Progress-Focused */
+        .dir-2 { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); }
+        .dir-2::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #10b981, #f59e0b);
+        }
+
+        /* Direction 3: Professional & Credible */
+        .dir-3 { background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); }
+        .dir-3::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #1e40af, #3b82f6);
+        }
+
+        /* Direction 4: Warm & Inviting */
+        .dir-4 { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); }
+        .dir-4::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #3b82f6, #f59e0b);
+        }
+
+        /* Direction 5: Card-Based Modular */
+        .dir-5 { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); }
+        .dir-5::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #10b981, #3b82f6);
+        }
+
+        /* Direction 6: Dashboard-Centric */
+        .dir-6 { background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); }
+        .dir-6::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+        }
+
+        .evaluation-criteria {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            margin-bottom: 48px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .evaluation-criteria h2 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 24px;
+            color: #1a1a1a;
+        }
+
+        .criteria-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            list-style: none;
+        }
+
+        .criteria-list li {
+            padding: 12px;
+            background: #f9fafb;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #4b5563;
+        }
+
+        .criteria-list li strong {
+            color: #1a1a1a;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .selected-direction {
+            background: white;
+            border-radius: 12px;
+            padding: 32px;
+            margin-top: 48px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            display: none;
+        }
+
+        .selected-direction.active {
+            display: block;
+        }
+
+        .selected-direction h2 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #1a1a1a;
+        }
+
+        .selected-direction p {
+            font-size: 16px;
+            color: #4b5563;
+            margin-bottom: 24px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #4b5563;
+        }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AI Made for All - Design Direction Explorations</h1>
+        <p class="subtitle">Explore different visual approaches for the platform. Click on any direction to see details.</p>
+
+        <div class="evaluation-criteria">
+            <h2>Evaluation Criteria</h2>
+            <ul class="criteria-list">
+                <li>
+                    <strong>Layout Intuitiveness</strong>
+                    Which information hierarchy matches your priorities?
+                </li>
+                <li>
+                    <strong>Interaction Style</strong>
+                    Which interaction style fits your core experience?
+                </li>
+                <li>
+                    <strong>Visual Weight</strong>
+                    Which visual density feels right for your brand?
+                </li>
+                <li>
+                    <strong>Navigation Approach</strong>
+                    Which navigation pattern matches user expectations?
+                </li>
+                <li>
+                    <strong>Component Usage</strong>
+                    How well do the components support your user journeys?
+                </li>
+                <li>
+                    <strong>Brand Alignment</strong>
+                    Which direction best supports your emotional goals?
+                </li>
+            </ul>
+        </div>
+
+        <div class="directions-grid">
+            <!-- Direction 1: Clean & Minimal -->
+            <div class="direction-card" onclick="selectDirection(1)">
+                <div class="direction-number">1</div>
+                <h3 class="direction-title">Clean & Minimal</h3>
+                <p class="direction-description">Khan Academy inspired - Maximum focus on content with minimal distractions</p>
+                <ul class="direction-features">
+                    <li>Ultra-clean layout</li>
+                    <li>Minimal navigation</li>
+                    <li>High whitespace</li>
+                    <li>Content-first approach</li>
+                </ul>
+                <div class="best-for">
+                    <strong>Best for:</strong> Students who need focus, teachers who need efficiency
+                </div>
+                <div class="mockup-preview">
+                    <h4>Visual Preview</h4>
+                    <div class="mockup-box dir-1">Clean, spacious layout with clear content hierarchy</div>
+                </div>
+            </div>
+
+            <!-- Direction 2: Progress-Focused -->
+            <div class="direction-card" onclick="selectDirection(2)">
+                <div class="direction-number">2</div>
+                <h3 class="direction-title">Progress-Focused</h3>
+                <p class="direction-description">Duolingo inspired - Dreyfus progression as central visual element</p>
+                <ul class="direction-features">
+                    <li>Prominent progress visualization</li>
+                    <li>Dreyfus progression central</li>
+                    <li>Motivational elements</li>
+                    <li>Achievement-focused</li>
+                </ul>
+                <div class="best-for">
+                    <strong>Best for:</strong> Students who need motivation, visual learners
+                </div>
+                <div class="mockup-preview">
+                    <h4>Visual Preview</h4>
+                    <div class="mockup-box dir-2">Progress bars and Dreyfus visualization prominent</div>
+                </div>
+            </div>
+
+            <!-- Direction 3: Professional & Credible -->
+            <div class="direction-card" onclick="selectDirection(3)">
+                <div class="direction-number">3</div>
+                <h3 class="direction-title">Professional & Credible</h3>
+                <p class="direction-description">Coursera inspired - Enterprise-friendly with certificate focus</p>
+                <ul class="direction-features">
+                    <li>Professional typography</li>
+                    <li>Certificate-focused design</li>
+                    <li>Enterprise-friendly layout</li>
+                    <li>Credible, trustworthy</li>
+                </ul>
+                <div class="best-for">
+                    <strong>Best for:</strong> Professionals, older students (18-22+)
+                </div>
+                <div class="mockup-preview">
+                    <h4>Visual Preview</h4>
+                    <div class="mockup-box dir-3">Professional, structured layout with clear hierarchy</div>
+                </div>
+            </div>
+
+            <!-- Direction 4: Warm & Inviting -->
+            <div class="direction-card" onclick="selectDirection(4)">
+                <div class="direction-number">4</div>
+                <h3 class="direction-title">Warm & Inviting</h3>
+                <p class="direction-description">Balanced approach - Warm colors with supportive, friendly tone</p>
+                <ul class="direction-features">
+                    <li>Warm color application</li>
+                    <li>Friendly but professional</li>
+                    <li>Balanced whitespace</li>
+                    <li>Multi-audience appeal</li>
+                </ul>
+                <div class="best-for">
+                    <strong>Best for:</strong> Multi-audience appeal, balanced experience
+                </div>
+                <div class="mockup-preview">
+                    <h4>Visual Preview</h4>
+                    <div class="mockup-box dir-4">Warm, inviting colors with balanced layout</div>
+                </div>
+            </div>
+
+            <!-- Direction 5: Card-Based Modular -->
+            <div class="direction-card" onclick="selectDirection(5)">
+                <div class="direction-number">5</div>
+                <h3 class="direction-title">Card-Based Modular</h3>
+                <p class="direction-description">Card layout for clear visual separation and easy scanning</p>
+                <ul class="direction-features">
+                    <li>Card-based layout</li>
+                    <li>Clear visual separation</li>
+                    <li>Easy scanning</li>
+                    <li>Modular organization</li>
+                </ul>
+                <div class="best-for">
+                    <strong>Best for:</strong> Course discovery, dashboard organization
+                </div>
+                <div class="mockup-preview">
+                    <h4>Visual Preview</h4>
+                    <div class="mockup-box dir-5">Card-based modules and courses with clear separation</div>
+                </div>
+            </div>
+
+            <!-- Direction 6: Dashboard-Centric -->
+            <div class="direction-card" onclick="selectDirection(6)">
+                <div class="direction-number">6</div>
+                <h3 class="direction-title">Dashboard-Centric</h3>
+                <p class="direction-description">Dashboard as central hub with quick access to all features</p>
+                <ul class="direction-features">
+                    <li>Dashboard as hub</li>
+                    <li>Quick feature access</li>
+                    <li>Progress always visible</li>
+                    <li>Power-user friendly</li>
+                </ul>
+                <div class="best-for">
+                    <strong>Best for:</strong> Power users, teachers, professionals
+                </div>
+                <div class="mockup-preview">
+                    <h4>Visual Preview</h4>
+                    <div class="mockup-box dir-6">Comprehensive dashboard with all features accessible</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="selected-direction" id="selectedDirection">
+            <h2>Selected Design Direction</h2>
+            <p id="selectedDescription"></p>
+            <div class="action-buttons">
+                <button class="btn btn-primary" onclick="confirmSelection()">Confirm This Direction</button>
+                <button class="btn btn-secondary" onclick="clearSelection()">Explore More</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const directions = {
+            1: {
+                title: "Clean & Minimal",
+                description: "Ultra-clean layout with maximum focus on content. Minimal navigation, high whitespace, content-first approach. Best for students who need focus and teachers who need efficiency."
+            },
+            2: {
+                title: "Progress-Focused",
+                description: "Dreyfus progression as central visual element. Prominent progress visualization, motivational elements, achievement-focused. Best for students who need motivation and visual learners."
+            },
+            3: {
+                title: "Professional & Credible",
+                description: "Enterprise-friendly layout with certificate focus. Professional typography, credible and trustworthy design. Best for professionals and older students (18-22+)."
+            },
+            4: {
+                title: "Warm & Inviting",
+                description: "Balanced approach with warm colors and supportive, friendly tone. Balanced whitespace and content density. Best for multi-audience appeal and balanced experience."
+            },
+            5: {
+                title: "Card-Based Modular",
+                description: "Card-based layout for clear visual separation and easy scanning. Modular organization. Best for course discovery and dashboard organization."
+            },
+            6: {
+                title: "Dashboard-Centric",
+                description: "Dashboard as central hub with quick access to all features. Progress always visible. Best for power users, teachers, and professionals."
+            }
+        };
+
+        let selectedDir = null;
+
+        function selectDirection(num) {
+            // Remove previous selection
+            document.querySelectorAll('.direction-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Add selection to clicked card
+            event.currentTarget.classList.add('selected');
+            selectedDir = num;
+
+            // Show selected direction info
+            const selectedDiv = document.getElementById('selectedDirection');
+            const descDiv = document.getElementById('selectedDescription');
+            selectedDiv.classList.add('active');
+            descDiv.textContent = directions[num].description;
+        }
+
+        function confirmSelection() {
+            if (selectedDir) {
+                alert(`You've selected Direction ${selectedDir}: ${directions[selectedDir].title}. This will be documented in the UX specification.`);
+            }
+        }
+
+        function clearSelection() {
+            document.querySelectorAll('.direction-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.getElementById('selectedDirection').classList.remove('active');
+            selectedDir = null;
+        }
+    </script>
+</body>
+</html>

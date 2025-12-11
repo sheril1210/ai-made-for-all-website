@@ -1,0 +1,80 @@
+name: Validate Database Migrations
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+
+jobs:
+  validate-migrations:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Validate soft delete pattern (Rule A)
+        run: |
+          echo "🔍 Checking for deleted_at in new tables..."
+          TABLES_WITHOUT_SOFT_DELETE=$(grep -Ril "CREATE TABLE" supabase/migrations/*.sql | xargs grep -L "deleted_at TIMESTAMPTZ" | grep -v "EXEMPT" || true)
+          if [ -n "$TABLES_WITHOUT_SOFT_DELETE" ]; then
+            echo "❌ VIOLATION: Tables missing soft delete:"
+            echo "$TABLES_WITHOUT_SOFT_DELETE"
+            echo "📖 See: docs/architecture/security/soft-delete-pattern.md"
+            exit 1
+          fi
+          echo "✅ All tables include soft delete"
+
+      - name: Validate RLS enabled (Rule B)
+        run: |
+          echo "🔍 Checking for RLS on new tables..."
+          NEW_TABLES=$(grep -Ril "CREATE TABLE" supabase/migrations/*.sql | xargs grep -oP 'CREATE TABLE \K\w+' | sort -u || true)
+          for table in $NEW_TABLES; do
+            if ! grep -q "ALTER TABLE $table ENABLE ROW LEVEL SECURITY" supabase/migrations/*.sql; then
+              echo "❌ VIOLATION: Table '$table' missing RLS"
+              echo "📖 See: docs/architecture/security/rls-compliance-model.md"
+              exit 1
+            fi
+          done
+          echo "✅ All tables have RLS enabled"
+
+      - name: Validate RLS policies exist (Rule C)
+        run: |
+          echo "🔍 Checking for RLS policies..."
+          TABLES_WITH_RLS=$(grep -Ril "ENABLE ROW LEVEL SECURITY" supabase/migrations/*.sql | xargs grep -oP 'ALTER TABLE \K\w+' | sort -u || true)
+          for table in $TABLES_WITH_RLS; do
+            if ! grep -q "CREATE POLICY.*ON $table" supabase/migrations/*.sql; then
+              echo "❌ VIOLATION: Table '$table' has RLS but no policies"
+              echo "📖 RLS without policies blocks ALL access (including admins)"
+              exit 1
+            fi
+          done
+          echo "✅ All RLS-enabled tables have policies"
+
+      - name: Validate timestamp audit fields (Rule D)
+        run: |
+          echo "🔍 Checking for created_at/updated_at..."
+          TABLES_WITHOUT_CREATED_AT=$(grep -Ril "CREATE TABLE" supabase/migrations/*.sql | xargs grep -L "created_at TIMESTAMPTZ" || true)
+          if [ -n "$TABLES_WITHOUT_CREATED_AT" ]; then
+            echo "❌ VIOLATION: Tables missing created_at"
+            echo "$TABLES_WITHOUT_CREATED_AT"
+            exit 1
+          fi
+          echo "✅ All tables include audit timestamps"
+
+      - name: Validate field-level access comments
+        run: |
+          echo "🔍 Checking for field-level access documentation..."
+          NEW_TABLES=$(grep -Ril "CREATE TABLE" supabase/migrations/*.sql | xargs grep -oP 'CREATE TABLE \K\w+' | sort -u || true)
+          MISSING_DOCS=0
+          for table in $NEW_TABLES; do
+            if ! grep -A 20 "CREATE TABLE $table" supabase/migrations/*.sql | grep -q "-- FIELD ACCESS:"; then
+              echo "⚠️  WARNING: Table '$table' missing field-level access comments"
+              MISSING_DOCS=1
+            fi
+          done
+          if [ $MISSING_DOCS -eq 1 ]; then
+            echo "📖 See: docs/architecture/security/field-level-access-matrix.md"
+            echo "⚠️  This is a warning, not a blocker"
+          fi
+          echo "✅ Validation complete"

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Made for All - Frontend Design System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            accessible: ['"Atkinson Hyperlegible"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            primary: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            },
+            secondary: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              300: '#86efac',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+            },
+            accent: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              300: '#fdba74',
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              800: '#9a3412',
+              900: '#7c2d12',
+            },
+          },
+          animation: {
+            'progress': 'progress 1s ease-out',
+            'celebrate': 'celebrate 0.6s ease-out',
+            'slide-up': 'slideUp 0.3s ease-out',
+            'fade-in': 'fadeIn 0.2s ease-out',
+          },
+          keyframes: {
+            progress: {
+              '0%': { width: '0%' },
+              '100%': { width: 'var(--progress-width)' },
+            },
+            celebrate: {
+              '0%,  100%': { transform: 'scale(1)' },
+              '50%': { transform: 'scale(1.05)' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(10px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' },
+            },
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+          },
+        },
+      },
+    }
+  </script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+      min-height: 100vh;
+    }
+
+    /* Accessibility: Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Focus visible styles for accessibility */
+    *:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-neutral-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 py-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-gradient-to-br from-primary-600 to-secondary-600 rounded-lg flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+            </svg>
+          </div>
+          <h1 class="text-2xl font-bold text-neutral-900">AI Made for All</h1>
+        </div>
+        <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-600">
+          <a href="#" class="hover:text-primary-600 transition-colors">Design System</a>
+          <a href="#" class="hover:text-primary-600 transition-colors">Components</a>
+          <a href="#" class="hover:text-primary-600 transition-colors">Patterns</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-6 py-12">
+
+    <!-- Hero Section -->
+    <section class="mb-16 animate-slide-up">
+      <div class="text-center mb-8">
+        <h2 class="text-4xl font-bold text-neutral-900 mb-4">Frontend Design System</h2>
+        <p class="text-lg text-neutral-600 max-w-3xl mx-auto">
+          A warm, supportive design system for AI literacy education. Built with <strong>ShadCN UI + Tailwind CSS</strong>,
+          designed to feel confident, trustworthy, and motivating across all age groups (10-22+).
+        </p>
+      </div>
+
+      <!-- Design Principles -->
+      <div class="grid md:grid-cols-3 gap-6 mb-12">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200 hover:shadow-md transition-shadow">
+          <div class="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center mb-4">
+            <svg class="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+            </svg>
+          </div>
+          <h3 class="text-lg font-semibold text-neutral-900 mb-2">Warm & Supportive</h3>
+          <p class="text-sm text-neutral-600">Soft shadows, rounded corners, gentle animations, friendly micro-copy</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200 hover:shadow-md transition-shadow">
+          <div class="w-12 h-12 bg-secondary-100 rounded-lg flex items-center justify-center mb-4">
+            <svg class="w-6 h-6 text-secondary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+            </svg>
+          </div>
+          <h3 class="text-lg font-semibold text-neutral-900 mb-2">Confident Progress</h3>
+          <p class="text-sm text-neutral-600">Strong progress indicators, visible achievements, Dreyfus progression</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200 hover:shadow-md transition-shadow">
+          <div class="w-12 h-12 bg-accent-100 rounded-lg flex items-center justify-center mb-4">
+            <svg class="w-6 h-6 text-accent-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+            </svg>
+          </div>
+          <h3 class="text-lg font-semibold text-neutral-900 mb-2">Clean & Trustworthy</h3>
+          <p class="text-sm text-neutral-600">Minimalist layout, consistent iconography, balanced whitespace</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Color System -->
+    <section class="mb-16">
+      <h3 class="text-2xl font-bold text-neutral-900 mb-6">Color Palette</h3>
+      <p class="text-neutral-600 mb-8">Warm Blues + Supportive Greens with Soft Orange Accents</p>
+
+      <div class="grid md:grid-cols-3 gap-8">
+        <!-- Primary Colors -->
+        <div>
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Primary (Blue)</h4>
+          <div class="space-y-2">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-primary-100 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">primary-100</p>
+                <p class="text-xs text-neutral-500">#dbeafe</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-primary-600 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">primary-600</p>
+                <p class="text-xs text-neutral-500">#2563eb</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-primary-800 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">primary-800</p>
+                <p class="text-xs text-neutral-500">#1e40af</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Colors -->
+        <div>
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Secondary (Green)</h4>
+          <div class="space-y-2">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-secondary-100 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">secondary-100</p>
+                <p class="text-xs text-neutral-500">#dcfce7</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-secondary-600 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">secondary-600</p>
+                <p class="text-xs text-neutral-500">#16a34a</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-secondary-800 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">secondary-800</p>
+                <p class="text-xs text-neutral-500">#166534</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accent Colors -->
+        <div>
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Accent (Orange)</h4>
+          <div class="space-y-2">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-accent-100 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">accent-100</p>
+                <p class="text-xs text-neutral-500">#ffedd5</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-accent-500 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">accent-500</p>
+                <p class="text-xs text-neutral-500">#f97316</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-lg bg-accent-800 border border-neutral-200"></div>
+              <div class="flex-1">
+                <p class="text-sm font-medium">accent-800</p>
+                <p class="text-xs text-neutral-500">#9a3412</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Typography -->
+    <section class="mb-16">
+      <h3 class="text-2xl font-bold text-neutral-900 mb-6">Typography</h3>
+
+      <div class="bg-white rounded-xl p-8 shadow-sm border border-neutral-200 mb-6">
+        <div class="space-y-6">
+          <div>
+            <p class="text-sm text-neutral-500 mb-2">Heading 1 (32px / text-2xl)</p>
+            <h1 class="text-2xl font-bold text-neutral-900">AI Made for All Platform</h1>
+          </div>
+
+          <div>
+            <p class="text-sm text-neutral-500 mb-2">Heading 2 (24px / text-xl)</p>
+            <h2 class="text-xl font-semibold text-neutral-900">Course Module Title</h2>
+          </div>
+
+          <div>
+            <p class="text-sm text-neutral-500 mb-2">Heading 3 (20px / text-lg)</p>
+            <h3 class="text-lg font-semibold text-neutral-900">Section Header</h3>
+          </div>
+
+          <div>
+            <p class="text-sm text-neutral-500 mb-2">Body Text (16px / text-base)</p>
+            <p class="text-base text-neutral-600 leading-relaxed">
+              This is body text designed for maximum readability. The platform uses Plus Jakarta Sans for a modern,
+              friendly feel that works across all age groups. Line height is set to 1.5 for comfortable reading.
+            </p>
+          </div>
+
+          <div>
+            <p class="text-sm text-neutral-500 mb-2">Small Text (14px / text-sm)</p>
+            <p class="text-sm text-neutral-500">Secondary information and captions</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+        <p class="text-sm text-amber-900">
+          <strong>Accessibility Font:</strong> Atkinson Hyperlegible is available via user settings toggle for dyslexia-friendly reading.
+        </p>
+      </div>
+    </section>
+
+    <!-- Key Components Preview -->
+    <section class="mb-16">
+      <h3 class="text-2xl font-bold text-neutral-900 mb-6">Core Components</h3>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Button Variants -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Buttons</h4>
+          <div class="space-y-3">
+            <button class="w-full px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+              Primary Button
+            </button>
+
+            <button class="w-full px-6 py-3 bg-white hover:bg-neutral-50 text-primary-600 font-medium rounded-lg border border-primary-600 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+              Secondary Button
+            </button>
+
+            <button class="w-full px-6 py-3 bg-secondary-600 hover:bg-secondary-700 text-white font-medium rounded-lg transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary-500 focus:ring-offset-2">
+              Success Button
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Indicator -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Progress Indicator</h4>
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between mb-2">
+                <span class="text-sm font-medium text-neutral-700">Module Progress</span>
+                <span class="text-sm font-medium text-primary-600">75%</span>
+              </div>
+              <div class="w-full bg-neutral-200 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-gradient-to-r from-primary-600 to-secondary-600 h-2.5 rounded-full transition-all duration-500" style="width: 75%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between mb-2">
+                <span class="text-sm font-medium text-neutral-700">Course Completion</span>
+                <span class="text-sm font-medium text-secondary-600">45%</span>
+              </div>
+              <div class="w-full bg-neutral-200 rounded-full h-2.5 overflow-hidden">
+                <div class="bg-secondary-600 h-2.5 rounded-full transition-all duration-500" style="width: 45%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cards -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Card Component</h4>
+          <div class="bg-gradient-to-br from-primary-50 to-secondary-50 rounded-lg p-5 border border-primary-100">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 bg-primary-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                </svg>
+              </div>
+              <div class="flex-1">
+                <h5 class="font-semibold text-neutral-900 mb-1">Introduction to AI</h5>
+                <p class="text-sm text-neutral-600 mb-3">Learn the fundamentals of artificial intelligence</p>
+                <div class="flex items-center gap-2 text-xs text-neutral-500">
+                  <span>8 modules</span>
+                  <span>•</span>
+                  <span>Beginner</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Badges & Tags -->
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <h4 class="text-lg font-semibold text-neutral-900 mb-4">Badges & Tags</h4>
+          <div class="flex flex-wrap gap-2">
+            <span class="px-3 py-1.5 bg-primary-100 text-primary-700 text-sm font-medium rounded-full">Beginner</span>
+            <span class="px-3 py-1.5 bg-secondary-100 text-secondary-700 text-sm font-medium rounded-full">Completed</span>
+            <span class="px-3 py-1.5 bg-accent-100 text-accent-700 text-sm font-medium rounded-full">In Progress</span>
+            <span class="px-3 py-1.5 bg-purple-100 text-purple-700 text-sm font-medium rounded-full">Advanced</span>
+            <span class="px-3 py-1.5 bg-rose-100 text-rose-700 text-sm font-medium rounded-full">Certificate</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Accessibility Features -->
+    <section class="mb-16">
+      <h3 class="text-2xl font-bold text-neutral-900 mb-6">WCAG 2.1 AA Compliance</h3>
+
+      <div class="grid md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <div class="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mb-4">
+            <svg class="w-5 h-5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+            </svg>
+          </div>
+          <h4 class="font-semibold text-neutral-900 mb-2">Color Contrast</h4>
+          <p class="text-sm text-neutral-600">All text meets 4.5:1 contrast ratio (WCAG AA)</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <div class="w-10 h-10 bg-secondary-100 rounded-lg flex items-center justify-center mb-4">
+            <svg class="w-5 h-5 text-secondary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path>
+            </svg>
+          </div>
+          <h4 class="font-semibold text-neutral-900 mb-2">Keyboard Navigation</h4>
+          <p class="text-sm text-neutral-600">Full keyboard support with visible focus indicators</p>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <div class="w-10 h-10 bg-accent-100 rounded-lg flex items-center justify-center mb-4">
+            <svg class="w-5 h-5 text-accent-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+            </svg>
+          </div>
+          <h4 class="font-semibold text-neutral-900 mb-2">Screen Readers</h4>
+          <p class="text-sm text-neutral-600">ARIA labels and semantic HTML throughout</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Age Adaptation -->
+    <section class="mb-16">
+      <h3 class="text-2xl font-bold text-neutral-900 mb-6">Age-Appropriate Design</h3>
+
+      <div class="grid md:grid-cols-3 gap-6">
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-primary-400 to-primary-600 rounded-lg flex items-center justify-center">
+              <span class="text-white font-bold">10-13</span>
+            </div>
+            <div>
+              <h4 class="font-semibold text-neutral-900">Elementary</h4>
+              <p class="text-xs text-neutral-500">Playful & Engaging</p>
+            </div>
+          </div>
+          <ul class="text-sm text-neutral-600 space-y-1">
+            <li>• Higher color saturation</li>
+            <li>• Larger touch targets</li>
+            <li>• Simpler layouts</li>
+            <li>• More white space</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-secondary-400 to-secondary-600 rounded-lg flex items-center justify-center">
+              <span class="text-white font-bold">14-17</span>
+            </div>
+            <div>
+              <h4 class="font-semibold text-neutral-900">High School</h4>
+              <p class="text-xs text-neutral-500">Balanced & Modern</p>
+            </div>
+          </div>
+          <ul class="text-sm text-neutral-600 space-y-1">
+            <li>• Balanced saturation</li>
+            <li>• Modern layouts</li>
+            <li>• Engaging but credible</li>
+            <li>• Progress-focused</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-xl p-6 shadow-sm border border-neutral-200">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 bg-gradient-to-br from-accent-400 to-accent-600 rounded-lg flex items-center justify-center">
+              <span class="text-white font-bold">18+</span>
+            </div>
+            <div>
+              <h4 class="font-semibold text-neutral-900">Professional</h4>
+              <p class="text-xs text-neutral-500">Credible & Clean</p>
+            </div>
+          </div>
+          <ul class="text-sm text-neutral-600 space-y-1">
+            <li>• Desaturated colors</li>
+            <li>• Professional layouts</li>
+            <li>• Higher density</li>
+            <li>• Career-focused</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-neutral-200 mt-16">
+    <div class="max-w-7xl mx-auto px-6 py-8">
+      <div class="text-center text-sm text-neutral-500">
+        <p>AI Made for All - Frontend Design System v1.0</p>
+        <p class="mt-2">Built with <span class="text-red-500">♥</span> using ShadCN UI + Tailwind CSS</p>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

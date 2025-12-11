@@ -1,0 +1,76 @@
+name: Validate Service Role Key Boundary
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - '.env*'
+
+jobs:
+  scan-service-key:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Scan for service role key usage in frontend
+        run: |
+          echo "🔍 Scanning for service role key leaks in /src..."
+
+          # Check for service_role string in frontend code (exclude API routes)
+          if grep -r "service_role" src/ --exclude-dir=api 2>/dev/null | grep -v "\.test\." | grep -v "eslintrc"; then
+            echo "❌ VIOLATION: 'service_role' string found in frontend code"
+            echo "📖 See: docs/architecture/enforcement/service-role-boundary.md"
+            exit 1
+          fi
+
+          # Check for SUPABASE_SERVICE_ROLE_KEY in frontend code (exclude API routes)
+          if grep -r "SUPABASE_SERVICE_ROLE_KEY" src/ --exclude-dir=api 2>/dev/null | grep -v "\.test\." | grep -v "eslintrc"; then
+            echo "❌ VIOLATION: Service role key accessed in frontend"
+            echo "Service role key MUST ONLY be used in:"
+            echo "  - src/app/api/** (server-side API routes)"
+            echo "  - supabase/functions/** (Edge Functions)"
+            echo "  - scripts/** (background jobs)"
+            exit 1
+          fi
+
+          # Check for service role JWT prefix (common leak)
+          if grep -r "eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJzZXJ2aWNlX3JvbGUi" src/ --exclude-dir=api 2>/dev/null; then
+            echo "❌ VIOLATION: Service role JWT token found in code"
+            echo "This is a CRITICAL security issue - service JWTs bypass ALL RLS"
+            exit 1
+          fi
+
+          echo "✅ No service role key leaks detected in frontend"
+
+      - name: Validate .env files do not leak service key
+        run: |
+          echo "🔍 Checking .env files for service key exposure..."
+
+          # Service key should NEVER be in NEXT_PUBLIC_ variables
+          if grep -r "NEXT_PUBLIC.*SERVICE" .env* 2>/dev/null; then
+            echo "❌ VIOLATION: Service key exposed via NEXT_PUBLIC_ variable"
+            echo "NEXT_PUBLIC_ variables are sent to the browser"
+            echo "Service keys MUST use non-public env vars"
+            exit 1
+          fi
+
+          echo "✅ Environment variables secure"
+
+      - name: Validate frontend code uses anon key
+        run: |
+          echo "🔍 Verifying frontend uses anon key only..."
+
+          # Check supabase client initialization
+          if [ -f "src/lib/supabase/client.ts" ]; then
+            if ! grep -q "NEXT_PUBLIC_SUPABASE_ANON_KEY" src/lib/supabase/client.ts; then
+              echo "⚠️  WARNING: client.ts should use NEXT_PUBLIC_SUPABASE_ANON_KEY"
+            fi
+
+            if ! grep -q "assertNoServiceKey" src/lib/supabase/client.ts; then
+              echo "⚠️  WARNING: client.ts should call assertNoServiceKey()"
+            fi
+          fi
+
+          echo "✅ Validation complete"
