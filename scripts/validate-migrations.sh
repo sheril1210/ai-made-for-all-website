@@ -16,7 +16,7 @@ echo "✅ Rule A passed: All tables include soft delete"
 
 # Rule B: RLS enabled
 echo "Checking Rule B: RLS enabled..."
-NEW_TABLES=$(grep -Ril "CREATE TABLE" supabase/migrations/*.sql 2>/dev/null | xargs grep -oP 'CREATE TABLE \K\w+' 2>/dev/null | sort -u || true)
+NEW_TABLES=$(grep -h "CREATE TABLE" supabase/migrations/*.sql 2>/dev/null | sed 's/CREATE TABLE IF NOT EXISTS //' | sed 's/CREATE TABLE //' | sed 's/ (//' | sort -u || true)
 for table in $NEW_TABLES; do
   if ! grep -q "ALTER TABLE $table ENABLE ROW LEVEL SECURITY" supabase/migrations/*.sql 2>/dev/null; then
     echo "❌ Rule B violation: Missing RLS on '$table'"
@@ -28,7 +28,7 @@ echo "✅ Rule B passed: All tables have RLS enabled"
 
 # Rule C: Policies exist
 echo "Checking Rule C: RLS policies..."
-TABLES_WITH_RLS=$(grep -Ril "ENABLE ROW LEVEL SECURITY" supabase/migrations/*.sql 2>/dev/null | xargs grep -oP 'ALTER TABLE \K\w+' 2>/dev/null | sort -u || true)
+TABLES_WITH_RLS=$(grep -h "ALTER TABLE.*ENABLE ROW LEVEL SECURITY" supabase/migrations/*.sql 2>/dev/null | sed 's/ALTER TABLE //' | sed 's/ ENABLE ROW LEVEL SECURITY.*//' | sort -u || true)
 for table in $TABLES_WITH_RLS; do
   if ! grep -q "CREATE POLICY.*ON $table" supabase/migrations/*.sql 2>/dev/null; then
     echo "❌ Rule C violation: No policies on '$table'"

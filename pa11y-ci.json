@@ -1,0 +1,18 @@
+{
+  "defaults": {
+    "standard": "WCAG2AA",
+    "timeout": 10000,
+    "chromeLaunchConfig": {
+      "args": ["--no-sandbox", "--disable-setuid-sandbox"]
+    }
+  },
+  "urls": [
+    "http://localhost:3000/",
+    "http://localhost:3000/courses",
+    "http://localhost:3000/dashboard",
+    "http://localhost:3000/assessments/sample",
+    "http://localhost:3000/profile",
+    "http://localhost:3000/settings/accessibility",
+    "http://localhost:3000/accessibility"
+  ]
+}
