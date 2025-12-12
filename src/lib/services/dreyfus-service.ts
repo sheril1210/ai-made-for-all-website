@@ -1,0 +1,459 @@
+/**
+ * Dreyfus Progression Service
+ * Handles all database operations for Dreyfus progression, requirements, and certificates
+ * Story 6.1, 6.4, 6.5, 6.6
+ */
+
+import { createClient } from '@/lib/supabase/client'
+import type {
+  DreyfusProgression,
+  DreyfusStageRequirements,
+  Certificate,
+  ProgressionMetrics,
+  StageAdvancementEvent,
+  GenerateCertificateInput,
+  GenerateCertificateResult,
+} from '@/types/dreyfus'
+import type { DreyfusStage } from '@/types/course'
+
+/**
+ * Get user's Dreyfus progression (or create if not exists)
+ */
+export async function getUserDreyfusProgression(
+  userId: string
+): Promise<DreyfusProgression | null> {
+  const supabase = createClient()
+
+  // First try to fetch existing progression
+  const { data, error } = await supabase
+    .from('dreyfus_progression')
+    .select('*')
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .single()
+
+  if (error && error.code === 'PGRST116') {
+    // Not found - create new progression
+    const { data: newProgression, error: createError } = await supabase
+      .from('dreyfus_progression')
+      .insert({
+        user_id: userId,
+        current_stage: 'beginner',
+        beginner_courses_completed: 0,
+        intermediate_courses_completed: 0,
+        competent_courses_completed: 0,
+        proficient_courses_completed: 0,
+        expert_courses_completed: 0,
+        total_assessments_passed: 0,
+        total_learning_hours: 0,
+      })
+      .select()
+      .single()
+
+    if (createError) {
+      console.error('Error creating dreyfus progression:', createError)
+      return null
+    }
+    return newProgression as DreyfusProgression
+  }
+
+  if (error) {
+    console.error('Error fetching dreyfus progression:', error)
+    return null
+  }
+
+  return data as DreyfusProgression
+}
+
+/**
+ * Get all Dreyfus stage requirements
+ */
+export async function getAllStageRequirements(): Promise<
+  DreyfusStageRequirements[]
+> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('dreyfus_stage_requirements')
+    .select('*')
+    .order('stage', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching stage requirements:', error)
+    return []
+  }
+
+  return (data || []) as DreyfusStageRequirements[]
+}
+
+/**
+ * Get requirements for a specific stage
+ */
+export async function getStageRequirements(
+  stage: DreyfusStage
+): Promise<DreyfusStageRequirements | null> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('dreyfus_stage_requirements')
+    .select('*')
+    .eq('stage', stage)
+    .single()
+
+  if (error) {
+    console.error(`Error fetching requirements for ${stage}:`, error)
+    return null
+  }
+
+  return data as DreyfusStageRequirements
+}
+
+/**
+ * Calculate user's current Dreyfus stage using database function
+ */
+export async function calculateCurrentStage(userId: string): Promise<DreyfusStage> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase.rpc('calculate_dreyfus_stage', {
+    p_user_id: userId,
+  })
+
+  if (error) {
+    console.error('Error calculating Dreyfus stage:', error)
+    return 'beginner'
+  }
+
+  return (data as DreyfusStage) || 'beginner'
+}
+
+/**
+ * Update user's Dreyfus progression after course completion or assessment
+ */
+export async function updateProgressionAfterCompletion(
+  userId: string,
+  type: 'course' | 'assessment',
+  courseStage?: DreyfusStage
+): Promise<boolean> {
+  const supabase = createClient()
+
+  if (type === 'course' && courseStage) {
+    // Increment appropriate course counter
+    const countField =
+      courseStage === 'beginner'
+        ? 'beginner_courses_completed'
+        : courseStage === 'intermediate'
+          ? 'intermediate_courses_completed'
+          : courseStage === 'competent'
+            ? 'competent_courses_completed'
+            : courseStage === 'proficient'
+              ? 'proficient_courses_completed'
+              : 'expert_courses_completed'
+
+    const { error: updateError } = await supabase
+      .from('dreyfus_progression')
+      .update({
+        [countField]: supabase.rpc('increment_progression_counter', {
+          p_user_id: userId,
+          p_field: countField,
+        }),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+
+    if (updateError) {
+      console.error('Error updating progression:', updateError)
+      return false
+    }
+  } else if (type === 'assessment') {
+    const { error: updateError } = await supabase
+      .from('dreyfus_progression')
+      .update({
+        total_assessments_passed: supabase.raw(
+          'total_assessments_passed + 1'
+        ) as any,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+
+    if (updateError) {
+      console.error('Error updating assessments:', updateError)
+      return false
+    }
+  }
+
+  // Check for stage advancement
+  const newStage = await calculateCurrentStage(userId)
+  const progression = await getUserDreyfusProgression(userId)
+
+  if (progression && progression.current_stage !== newStage) {
+    // Update stage and last_progression_date
+    const { error: stageError } = await supabase
+      .from('dreyfus_progression')
+      .update({
+        current_stage: newStage,
+        last_progression_date: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+
+    if (stageError) {
+      console.error('Error updating stage:', stageError)
+      return false
+    }
+
+    return true // Stage advancement happened
+  }
+
+  return false
+}
+
+/**
+ * Get user's certificates
+ */
+export async function getUserCertificates(userId: string): Promise<Certificate[]> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('certificates')
+    .select(
+      `
+      *,
+      courses:course_id(slug)
+    `
+    )
+    .eq('user_id', userId)
+    .is('deleted_at', null)
+    .order('issued_date', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching certificates:', error)
+    return []
+  }
+
+  return (data || []) as Certificate[]
+}
+
+/**
+ * Get certificate by number (for verification)
+ */
+export async function getCertificateByNumber(
+  certificateNumber: string
+): Promise<Certificate | null> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('certificates')
+    .select('*')
+    .eq('certificate_number', certificateNumber)
+    .is('deleted_at', null)
+    .eq('is_revoked', false)
+    .single()
+
+  if (error) {
+    console.error('Error fetching certificate:', error)
+    return null
+  }
+
+  return data as Certificate
+}
+
+/**
+ * Generate unique certificate number
+ */
+function generateCertificateNumber(): string {
+  const year = new Date().getFullYear()
+  const randomChars = Math.random().toString(16).substr(2, 8).toUpperCase()
+  return `AIFA-${year}-${randomChars}`
+}
+
+/**
+ * Create certificate record (called after PDF generation)
+ */
+export async function createCertificate(
+  input: GenerateCertificateInput,
+  pdfUrl?: string
+): Promise<GenerateCertificateResult> {
+  const supabase = createClient()
+
+  const certificateNumber = generateCertificateNumber()
+  const verificationUrl = `/verify/${certificateNumber}`
+
+  const { data, error } = await supabase
+    .from('certificates')
+    .insert({
+      certificate_number: certificateNumber,
+      user_id: input.user_id,
+      course_id: input.course_id,
+      full_name: input.student_name,
+      course_title: input.course_title,
+      dreyfus_stage: input.dreyfus_stage,
+      completion_date: input.completion_date,
+      pdf_url: pdfUrl || null,
+      verification_url: verificationUrl,
+    })
+    .select()
+    .single()
+
+  if (error) {
+    console.error('Error creating certificate record:', error)
+    return {
+      success: false,
+      error: error.message,
+    }
+  }
+
+  return {
+    success: true,
+    certificate_id: (data as any).id,
+    certificate_number: certificateNumber,
+    pdf_url: pdfUrl,
+    verification_url: verificationUrl,
+  }
+}
+
+/**
+ * Get progression metrics for dashboard display
+ */
+export async function getProgressionMetrics(
+  userId: string
+): Promise<ProgressionMetrics | null> {
+  const progression = await getUserDreyfusProgression(userId)
+  if (!progression) return null
+
+  const currentRequirements = await getStageRequirements(progression.current_stage)
+  const nextStageRequirements =
+    currentRequirements?.next_stage
+      ? await getStageRequirements(currentRequirements.next_stage)
+      : null
+
+  if (!currentRequirements || !nextStageRequirements) {
+    // Expert stage (no next stage)
+    return {
+      current_stage: progression.current_stage,
+      next_stage: null,
+      courses_completed_at_stage:
+        progression.current_stage === 'beginner'
+          ? progression.beginner_courses_completed
+          : progression.current_stage === 'intermediate'
+            ? progression.intermediate_courses_completed
+            : progression.current_stage === 'competent'
+              ? progression.competent_courses_completed
+              : progression.current_stage === 'proficient'
+                ? progression.proficient_courses_completed
+                : progression.expert_courses_completed,
+      assessments_passed: progression.total_assessments_passed,
+      progress_percentage: 100,
+      requirements: {
+        courses_needed: 0,
+        assessments_needed: 0,
+        courses_remaining: 0,
+        assessments_remaining: 0,
+      },
+      motivational_message:
+        'You are an Expert! Keep sharing your knowledge with others.',
+    }
+  }
+
+  const coursesCompleted =
+    progression.current_stage === 'beginner'
+      ? progression.beginner_courses_completed
+      : progression.current_stage === 'intermediate'
+        ? progression.intermediate_courses_completed
+        : progression.current_stage === 'competent'
+          ? progression.competent_courses_completed
+          : progression.current_stage === 'proficient'
+            ? progression.proficient_courses_completed
+            : progression.expert_courses_completed
+
+  const coursesRemaining = Math.max(
+    0,
+    nextStageRequirements.required_courses - coursesCompleted
+  )
+  const assessmentsRemaining = Math.max(
+    0,
+    nextStageRequirements.required_assessments - progression.total_assessments_passed
+  )
+
+  const totalRequirements =
+    nextStageRequirements.required_courses +
+    nextStageRequirements.required_assessments
+  const completedRequirements =
+    Math.min(coursesCompleted, nextStageRequirements.required_courses) +
+    Math.min(
+      progression.total_assessments_passed,
+      nextStageRequirements.required_assessments
+    )
+  const progressPercentage = Math.round(
+    (completedRequirements / totalRequirements) * 100
+  )
+
+  let motivationalMessage = ''
+  if (progressPercentage === 0) {
+    motivationalMessage = "You're just getting started! Keep learning."
+  } else if (progressPercentage < 75) {
+    motivationalMessage = `You're making great progress toward ${nextStageRequirements.stage}!`
+  } else if (progressPercentage < 100) {
+    motivationalMessage = `Almost there! Just a little more to unlock ${nextStageRequirements.stage}.`
+  } else {
+    motivationalMessage = `Congratulations! You've advanced to ${nextStageRequirements.stage}!`
+  }
+
+  return {
+    current_stage: progression.current_stage,
+    next_stage: nextStageRequirements.stage,
+    courses_completed_at_stage: coursesCompleted,
+    assessments_passed: progression.total_assessments_passed,
+    progress_percentage: progressPercentage,
+    requirements: {
+      courses_needed: nextStageRequirements.required_courses,
+      assessments_needed: nextStageRequirements.required_assessments,
+      courses_remaining: coursesRemaining,
+      assessments_remaining: assessmentsRemaining,
+    },
+    motivational_message: motivationalMessage,
+  }
+}
+
+/**
+ * Check if user can enroll in course based on Dreyfus stage (Story 6.3)
+ */
+export async function canEnrollInCourse(
+  userId: string,
+  requiredStage: DreyfusStage
+): Promise<{ allowed: boolean; message: string }> {
+  if (requiredStage === 'beginner') {
+    return { allowed: true, message: 'Beginner courses are available to all' }
+  }
+
+  const progression = await getUserDreyfusProgression(userId)
+  if (!progression) {
+    return { allowed: false, message: 'Unable to determine your skill stage' }
+  }
+
+  const stageHierarchy: DreyfusStage[] = [
+    'beginner',
+    'intermediate',
+    'competent',
+    'proficient',
+    'expert',
+  ]
+  const userStageIndex = stageHierarchy.indexOf(progression.current_stage)
+  const requiredStageIndex = stageHierarchy.indexOf(requiredStage)
+
+  if (userStageIndex >= requiredStageIndex) {
+    return { allowed: true, message: 'You have met the prerequisites' }
+  }
+
+  const nextRequirements = await getStageRequirements(progression.current_stage)
+  const message = `You need to reach ${requiredStage} stage before enrolling in this course. Complete ${nextRequirements?.required_courses || 0} ${requiredStage} courses and pass ${nextRequirements?.required_assessments || 0} assessments to unlock.`
+
+  return { allowed: false, message }
+}
+
+/**
+ * Get child's certificates (for parents) - Story 6.6
+ */
+export async function getChildCertificates(childUserId: string): Promise<Certificate[]> {
+  // Same as getUserCertificates - RLS will handle access control
+  return getUserCertificates(childUserId)
+}
