@@ -59,3 +59,9 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
   },
 })
+
+// Export alternate names for compatibility
+export const supabaseClient = supabase
+
+// Export createClient function for use in other modules
+export { createClient }

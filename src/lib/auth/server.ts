@@ -3,7 +3,8 @@
  * Provides getUser and getSession for server components and API routes
  */
 
-import { createClient } from '@/lib/supabase/server';
+import { createRouteHandlerClient, createServerComponentClient } from '@/lib/supabase/server';
+import { cookies } from 'next/headers';
 import type { AuthError, User, Session } from '@supabase/supabase-js';
 
 export interface UserResult {
@@ -20,13 +21,18 @@ export interface SessionResult {
   error: AuthError | null;
 }
 
+// Export for API route handlers and others who need it
+export async function createServerClient() {
+  return createRouteHandlerClient(cookies());
+}
+
 /**
  * Get the current authenticated user (server-side)
  * Can be used in Server Components, Server Actions, and API routes
  * @returns UserResult with user data or error
  */
 export async function getUser(): Promise<UserResult> {
-  const supabase = await createClient();
+  const supabase = createServerComponentClient(await cookies());
   const result = await supabase.auth.getUser();
 
   return {
@@ -43,7 +49,7 @@ export async function getUser(): Promise<UserResult> {
  * @returns SessionResult with session data or error
  */
 export async function getSession(): Promise<SessionResult> {
-  const supabase = await createClient();
+  const supabase = createServerComponentClient(await cookies());
   const result = await supabase.auth.getSession();
 
   return {
@@ -66,7 +72,7 @@ export async function isAuthenticated(): Promise<boolean> {
   }
 
   // Check if profile is not soft-deleted
-  const supabase = await createClient();
+  const supabase = createServerComponentClient(await cookies());
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('deleted_at')
@@ -87,7 +93,7 @@ export async function isAuthenticated(): Promise<boolean> {
  * @returns Array of role names
  */
 export async function getUserRoles(userId: string): Promise<string[]> {
-  const supabase = await createClient();
+  const supabase = createServerComponentClient(await cookies());
 
   const { data, error } = await supabase
     .from('profile_roles')

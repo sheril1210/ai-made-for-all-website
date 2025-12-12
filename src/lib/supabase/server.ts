@@ -185,3 +185,6 @@ export function createServerComponentClient(cookieStore: ReturnType<typeof nextC
     },
   })
 }
+
+// Export createClient for direct usage
+export { createClient }

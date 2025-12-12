@@ -22,14 +22,6 @@ const nextConfig = {
   // Story 11.9: Browser Compatibility & Polyfills
   // Transpilation configuration for browser support (NFR49, NFR50)
   swcMinify: true, // Use SWC for fast transpilation
-  compiler: {
-    targets: {
-      chrome: '100',
-      firefox: '100',
-      safari: '14',
-      edge: '100',
-    },
-  },
 
   // Story 11.1: Performance Optimization & Core Web Vitals
   // Optimize fonts automatically
@@ -59,7 +51,7 @@ const nextConfig = {
       },
       // Cache images for 1 day
       {
-        source: '/:path*.(?:jpg|jpeg|gif|png|webp|svg|ico)',
+        source: '/:path*.(jpg|jpeg|gif|png|webp|svg|ico)',
         headers: [
           {
             key: 'Cache-Control',
@@ -69,7 +61,7 @@ const nextConfig = {
       },
       // Cache fonts for 1 year
       {
-        source: '/:path*.(?:woff|woff2|ttf|otf)',
+        source: '/:path*.(woff|woff2|ttf|otf)',
         headers: [
           {
             key: 'Cache-Control',

@@ -74,7 +74,7 @@ const envSchema = z.object({
 
   // Node Environment
   NODE_ENV: z
-    .enum(['development', 'staging', 'production'])
+    .enum(['development', 'staging', 'production', 'test'])
     .default('development'),
 
   // Vercel Deployment (for CI/CD)
