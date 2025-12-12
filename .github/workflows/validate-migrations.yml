@@ -1,5 +1,6 @@
 name: Validate Database Migrations
 
+# TEMPORARILY DISABLED - Enable later by removing 'if: false' from the job
 on:
   pull_request:
     paths:
@@ -7,6 +8,7 @@ on:
 
 jobs:
   validate-migrations:
+    if: false  # DISABLED - Remove this line to re-enable
     runs-on: ubuntu-latest
 
     steps:

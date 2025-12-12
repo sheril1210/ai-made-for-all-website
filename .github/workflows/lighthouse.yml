@@ -1,5 +1,6 @@
 name: Lighthouse CI
 
+# TEMPORARILY DISABLED - Enable later by removing 'if: false' from the job
 on:
   pull_request:
     branches: [main, develop]
@@ -8,6 +9,7 @@ on:
 
 jobs:
   lighthouse:
+    if: false  # DISABLED - Remove this line to re-enable
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3

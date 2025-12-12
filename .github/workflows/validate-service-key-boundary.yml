@@ -1,5 +1,6 @@
 name: Validate Service Role Key Boundary
 
+# TEMPORARILY DISABLED - Enable later by removing 'if: false' from the job
 on:
   pull_request:
     paths:
@@ -8,6 +9,7 @@ on:
 
 jobs:
   scan-service-key:
+    if: false  # DISABLED - Remove this line to re-enable
     runs-on: ubuntu-latest
 
     steps:

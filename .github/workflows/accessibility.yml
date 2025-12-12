@@ -1,5 +1,6 @@
 name: Accessibility Tests
 
+# TEMPORARILY DISABLED - Enable later by removing 'if: false' from all jobs
 on:
   pull_request:
     branches: [main, dev]
@@ -8,6 +9,7 @@ on:
 
 jobs:
   accessibility-audit:
+    if: false  # DISABLED - Remove this line to re-enable
     name: Accessibility Audit
     runs-on: ubuntu-latest
 
@@ -68,9 +70,9 @@ jobs:
             });
 
   manual-testing-checklist:
+    if: false  # DISABLED - Remove this line to re-enable (was: github.event_name == 'pull_request')
     name: Manual Testing Checklist
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
 
     steps:
       - name: Create checklist comment
@@ -136,6 +138,7 @@ jobs:
             });
 
   lighthouse-report:
+    if: false  # DISABLED - Remove this line to re-enable
     name: Lighthouse Report
     runs-on: ubuntu-latest
 

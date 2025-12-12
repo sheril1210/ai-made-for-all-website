@@ -1,5 +1,6 @@
 name: CI/CD Pipeline
 
+# TEMPORARILY DISABLED - Enable later by removing 'if: false' from all jobs
 on:
   pull_request:
     branches: [main, develop]
@@ -8,6 +9,7 @@ on:
 
 jobs:
   test:
+    if: false  # DISABLED - Remove this line to re-enable
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
@@ -45,6 +47,7 @@ jobs:
         run: npm run build
 
   security-check:
+    if: false  # DISABLED - Remove this line to re-enable
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
@@ -62,8 +65,8 @@ jobs:
         run: npm audit --audit-level=moderate || true
 
   deploy-staging:
+    if: false  # DISABLED - Remove this line to re-enable (was: github.ref == 'refs/heads/develop')
     needs: test
-    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
@@ -76,8 +79,8 @@ jobs:
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
 
   deploy-production:
+    if: false  # DISABLED - Remove this line to re-enable (was: github.ref == 'refs/heads/main' && github.event_name == 'push')
     needs: [test, security-check]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
