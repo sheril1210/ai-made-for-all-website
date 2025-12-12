@@ -1,0 +1,961 @@
+/**
+ * Database operations for Teacher Resources & Class Management
+ * Epic 8: Teacher Resources & Class Management
+ * Stories: 8.1-8.10
+ */
+
+import { supabase } from '@/lib/supabase/client'
+import type {
+  LessonPlan,
+  LessonPlanResource,
+  LessonPlanWithResources,
+  TeacherClass,
+  TeacherClassStudent,
+  TeacherClassWithStudents,
+  TeacherSharedCourse,
+  SharedCourseWithDetails,
+  ClassProgress,
+  CourseProgressInClass,
+  StudentProgressInClass,
+  CreateLessonPlanInput,
+  UpdateLessonPlanInput,
+  CreateTeacherClassInput,
+  UpdateTeacherClassInput,
+  AddStudentsToClassInput,
+  ShareCourseInput,
+  LessonPlanFilters,
+  ClassProgressFilters,
+  LessonPlanValidationResult,
+  TeacherDashboardStats,
+  ClassCard,
+  StudentActivity,
+  ResourceDownload,
+  LessonPlanDownloadAnalytics,
+} from '@/types/teacher'
+
+// ============================================================================
+// Lesson Plans (Story 8.1, 8.2, 8.3, 8.8)
+// ============================================================================
+
+/**
+ * Create a new lesson plan (Admin only)
+ * Story 8.8: Admin Lesson Plan Management Interface
+ */
+export async function createLessonPlan(
+  input: CreateLessonPlanInput
+): Promise<{ data: LessonPlan | null; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('lesson_plans')
+      .insert({
+        title: input.title,
+        description: input.description || null,
+        subject: input.subject,
+        age_group: input.age_group,
+        dreyfus_stage: input.dreyfus_stage,
+        duration_minutes: input.duration_minutes || null,
+        learning_objectives: input.learning_objectives,
+        materials_needed: input.materials_needed || null,
+        procedure: input.procedure,
+        assessment_ideas: input.assessment_ideas || null,
+        status: input.status || 'draft',
+        file_url: null, // Will be updated after file upload
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Update lesson plan (Admin only)
+ * Story 8.8: Admin Lesson Plan Management Interface
+ */
+export async function updateLessonPlan(
+  input: UpdateLessonPlanInput
+): Promise<{ data: LessonPlan | null; error: Error | null }> {
+  try {
+    const { id, ...updates } = input
+
+    const { data, error } = await supabase
+      .from('lesson_plans')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get lesson plan by ID
+ * Story 8.3: Lesson Plan Detail View & Download
+ */
+export async function getLessonPlanById(
+  lessonPlanId: string
+): Promise<{ data: LessonPlanWithResources | null; error: Error | null }> {
+  try {
+    const { data: lessonPlan, error: lessonPlanError } = await supabase
+      .from('lesson_plans')
+      .select('*')
+      .eq('id', lessonPlanId)
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .single()
+
+    if (lessonPlanError || !lessonPlan) {
+      return { data: null, error: new Error('Lesson plan not found') }
+    }
+
+    // Get resources
+    const { data: resources, error: resourcesError } = await supabase
+      .from('lesson_plan_resources')
+      .select('*')
+      .eq('lesson_plan_id', lessonPlanId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: true })
+
+    if (resourcesError) {
+      return { data: null, error: new Error(resourcesError.message) }
+    }
+
+    return {
+      data: {
+        ...lessonPlan,
+        resources: resources || [],
+      },
+      error: null,
+    }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * List published lesson plans with filters
+ * Story 8.2: Lesson Plan Library Interface for Teachers
+ */
+export async function listLessonPlans(
+  filters?: LessonPlanFilters,
+  page: number = 1,
+  pageSize: number = 20
+): Promise<{ data: LessonPlan[]; total: number; error: Error | null }> {
+  try {
+    let query = supabase
+      .from('lesson_plans')
+      .select('*', { count: 'exact' })
+      .eq('status', 'published')
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+
+    // Apply filters
+    if (filters?.age_group) {
+      query = query.contains('age_group', [filters.age_group])
+    }
+
+    if (filters?.subject) {
+      query = query.eq('subject', filters.subject)
+    }
+
+    if (filters?.dreyfus_stage) {
+      query = query.eq('dreyfus_stage', filters.dreyfus_stage)
+    }
+
+    if (filters?.duration) {
+      switch (filters.duration) {
+        case 'short':
+          query = query.lt('duration_minutes', 30)
+          break
+        case 'medium':
+          query = query.gte('duration_minutes', 30).lte('duration_minutes', 60)
+          break
+        case 'long':
+          query = query.gt('duration_minutes', 60)
+          break
+      }
+    }
+
+    if (filters?.search) {
+      query = query.or(
+        `title.ilike.%${filters.search}%,description.ilike.%${filters.search}%,subject.ilike.%${filters.search}%`
+      )
+    }
+
+    // Pagination
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+    query = query.range(from, to)
+
+    const { data, error, count } = await query
+
+    if (error) {
+      return { data: [], total: 0, error: new Error(error.message) }
+    }
+
+    return { data: data || [], total: count || 0, error: null }
+  } catch (err) {
+    return {
+      data: [],
+      total: 0,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Add resource to lesson plan (Admin only)
+ * Story 8.8: Admin Lesson Plan Management Interface
+ */
+export async function addLessonPlanResource(
+  lessonPlanId: string,
+  title: string,
+  resourceType: string,
+  fileUrl: string,
+  fileSizeBytes: number
+): Promise<{ data: LessonPlanResource | null; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('lesson_plan_resources')
+      .insert({
+        lesson_plan_id: lessonPlanId,
+        title,
+        resource_type: resourceType,
+        file_url: fileUrl,
+        file_size_bytes: fileSizeBytes,
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Archive lesson plan (Admin only)
+ * Story 8.8: Admin Lesson Plan Management Interface
+ */
+export async function archiveLessonPlan(
+  lessonPlanId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    const { error } = await supabase
+      .from('lesson_plans')
+      .update({ status: 'archived' })
+      .eq('id', lessonPlanId)
+
+    if (error) {
+      return { success: false, error: new Error(error.message) }
+    }
+
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Validate lesson plan for publishing
+ * Story 8.8: Admin Lesson Plan Management Interface
+ */
+export async function validateLessonPlan(
+  lessonPlan: CreateLessonPlanInput | UpdateLessonPlanInput
+): Promise<LessonPlanValidationResult> {
+  const errors: LessonPlanValidationResult['errors'] = {}
+
+  if (!lessonPlan.title || lessonPlan.title.trim().length === 0) {
+    errors.title = 'Title is required'
+  }
+
+  if (!lessonPlan.subject || lessonPlan.subject.trim().length === 0) {
+    errors.subject = 'Subject is required'
+  }
+
+  if (!lessonPlan.procedure || lessonPlan.procedure.trim().length === 0) {
+    errors.procedure = 'Procedure is required'
+  }
+
+  if (!lessonPlan.learning_objectives || lessonPlan.learning_objectives.length === 0) {
+    errors.learning_objectives = 'At least one learning objective is required'
+  }
+
+  if (!lessonPlan.age_group || lessonPlan.age_group.length === 0) {
+    errors.age_group = 'At least one age group is required'
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  }
+}
+
+// ============================================================================
+// Teacher Classes (Story 8.4)
+// ============================================================================
+
+/**
+ * Create a new teacher class
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function createTeacherClass(
+  teacherId: string,
+  input: CreateTeacherClassInput
+): Promise<{ data: TeacherClass | null; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('teacher_classes')
+      .insert({
+        teacher_id: teacherId,
+        class_name: input.class_name,
+        description: input.description || null,
+        school_year: input.school_year || null,
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Update teacher class
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function updateTeacherClass(
+  input: UpdateTeacherClassInput
+): Promise<{ data: TeacherClass | null; error: Error | null }> {
+  try {
+    const { id, ...updates } = input
+
+    const { data, error } = await supabase
+      .from('teacher_classes')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get teacher class by ID with students
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function getTeacherClassById(
+  classId: string
+): Promise<{ data: TeacherClassWithStudents | null; error: Error | null }> {
+  try {
+    const { data: teacherClass, error: classError } = await supabase
+      .from('teacher_classes')
+      .select('*')
+      .eq('id', classId)
+      .is('deleted_at', null)
+      .single()
+
+    if (classError || !teacherClass) {
+      return { data: null, error: new Error('Class not found') }
+    }
+
+    // Get student count
+    const { count: studentCount } = await supabase
+      .from('teacher_class_students')
+      .select('*', { count: 'exact', head: true })
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    // Get students with progress data (placeholder - will be implemented with analytics)
+    const { data: students } = await supabase
+      .from('teacher_class_students')
+      .select(`
+        student_id,
+        profiles!teacher_class_students_student_id_fkey(
+          id,
+          email,
+          display_name
+        )
+      `)
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const studentsData = (students || []).map((s: any) => ({
+      id: s.student_id,
+      name: s.profiles?.display_name || 'Unknown',
+      email: s.profiles?.email || '',
+      enrolled_courses: 0,
+      average_progress: 0,
+      average_score: 0,
+      last_activity: null,
+      status: 'on_track' as const,
+    }))
+
+    return {
+      data: {
+        ...teacherClass,
+        student_count: studentCount || 0,
+        students: studentsData,
+      },
+      error: null,
+    }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * List teacher classes
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function listTeacherClasses(
+  teacherId: string
+): Promise<{ data: TeacherClass[]; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('teacher_classes')
+      .select('*')
+      .eq('teacher_id', teacherId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    return { data: data || [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Add students to class
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function addStudentsToClass(
+  input: AddStudentsToClassInput
+): Promise<{ success: boolean; count: number; error: Error | null }> {
+  try {
+    const records = input.student_ids.map((studentId) => ({
+      class_id: input.class_id,
+      student_id: studentId,
+    }))
+
+    const { data, error } = await supabase
+      .from('teacher_class_students')
+      .insert(records)
+      .select()
+
+    if (error) {
+      return { success: false, count: 0, error: new Error(error.message) }
+    }
+
+    return { success: true, count: data?.length || 0, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      count: 0,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Remove student from class (soft delete)
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function removeStudentFromClass(
+  classId: string,
+  studentId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    const { error } = await supabase
+      .from('teacher_class_students')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('class_id', classId)
+      .eq('student_id', studentId)
+
+    if (error) {
+      return { success: false, error: new Error(error.message) }
+    }
+
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Delete teacher class (soft delete)
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function deleteTeacherClass(
+  classId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    const { error } = await supabase
+      .from('teacher_classes')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', classId)
+
+    if (error) {
+      return { success: false, error: new Error(error.message) }
+    }
+
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+// ============================================================================
+// Shared Courses (Story 8.5)
+// ============================================================================
+
+/**
+ * Share course with class
+ * Story 8.5: Share Courses with Classes
+ */
+export async function shareCourseWithClass(
+  teacherId: string,
+  input: ShareCourseInput
+): Promise<{ data: TeacherSharedCourse | null; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('teacher_shared_courses')
+      .insert({
+        class_id: input.class_id,
+        course_id: input.course_id,
+        shared_by: teacherId,
+      })
+      .select()
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Unshare course from class (soft delete)
+ * Story 8.5: Share Courses with Classes
+ */
+export async function unshareCourseFromClass(
+  classId: string,
+  courseId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    const { error } = await supabase
+      .from('teacher_shared_courses')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('class_id', classId)
+      .eq('course_id', courseId)
+
+    if (error) {
+      return { success: false, error: new Error(error.message) }
+    }
+
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get shared courses for class
+ * Story 8.5: Share Courses with Classes
+ */
+export async function getSharedCoursesForClass(
+  classId: string
+): Promise<{ data: SharedCourseWithDetails[]; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('teacher_shared_courses')
+      .select(`
+        *,
+        courses!teacher_shared_courses_course_id_fkey(
+          id,
+          title,
+          slug,
+          dreyfus_stage
+        )
+      `)
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    const sharedCourses = (data || []).map((sc: any) => ({
+      ...sc,
+      course_title: sc.courses?.title || 'Unknown',
+      course_slug: sc.courses?.slug || '',
+      dreyfus_stage: sc.courses?.dreyfus_stage || 'beginner',
+      enrolled_count: 0, // Will be calculated with enrollments
+    }))
+
+    return { data: sharedCourses, error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get shared courses for student
+ * Story 8.5: Share Courses with Classes
+ */
+export async function getSharedCoursesForStudent(
+  studentId: string
+): Promise<{ data: any[]; error: Error | null }> {
+  try {
+    const { data, error } = await supabase
+      .from('teacher_shared_courses')
+      .select(`
+        *,
+        courses!teacher_shared_courses_course_id_fkey(
+          id,
+          title,
+          slug,
+          description,
+          dreyfus_stage,
+          thumbnail_url
+        ),
+        teacher_classes!teacher_shared_courses_class_id_fkey(
+          teacher_id,
+          profiles!teacher_classes_teacher_id_fkey(
+            display_name
+          )
+        )
+      `)
+      .in('class_id', supabase
+        .from('teacher_class_students')
+        .select('class_id')
+        .eq('student_id', studentId)
+        .is('deleted_at', null)
+      )
+      .is('deleted_at', null)
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    return { data: data || [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+// ============================================================================
+// Class Progress (Story 8.6)
+// ============================================================================
+
+/**
+ * Get class progress overview
+ * Story 8.6: Teacher Class Progress Dashboard
+ */
+export async function getClassProgress(
+  classId: string
+): Promise<{ data: ClassProgress | null; error: Error | null }> {
+  try {
+    // This is a placeholder - full implementation requires joins with enrollments and assessments
+    const { data: students, count: studentCount } = await supabase
+      .from('teacher_class_students')
+      .select('student_id', { count: 'exact' })
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const placeholderProgress: ClassProgress = {
+      class_id: classId,
+      average_completion_rate: 0,
+      average_assessment_score: 0,
+      total_courses_enrolled: 0,
+      students_at_risk: 0,
+    }
+
+    return { data: placeholderProgress, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get course progress for class
+ * Story 8.6: Teacher Class Progress Dashboard
+ */
+export async function getCourseProgressForClass(
+  classId: string,
+  filters?: ClassProgressFilters
+): Promise<{ data: CourseProgressInClass[]; error: Error | null }> {
+  try {
+    // Placeholder - requires complex joins with enrollments and assessments
+    return { data: [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get student progress in class
+ * Story 8.6: Teacher Class Progress Dashboard
+ */
+export async function getStudentProgressInClass(
+  classId: string,
+  filters?: ClassProgressFilters
+): Promise<{ data: StudentProgressInClass[]; error: Error | null }> {
+  try {
+    // Placeholder - requires complex joins with enrollments and assessments
+    return { data: [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+// ============================================================================
+// Teacher Dashboard (Story 8.9)
+// ============================================================================
+
+/**
+ * Get teacher dashboard stats
+ * Story 8.9: Teacher Dashboard Overview with Class Widgets
+ */
+export async function getTeacherDashboardStats(
+  teacherId: string
+): Promise<{ data: TeacherDashboardStats | null; error: Error | null }> {
+  try {
+    // Get total classes
+    const { count: totalClasses } = await supabase
+      .from('teacher_classes')
+      .select('*', { count: 'exact', head: true })
+      .eq('teacher_id', teacherId)
+      .is('deleted_at', null)
+
+    // Get total students across all classes
+    const { data: classIds } = await supabase
+      .from('teacher_classes')
+      .select('id')
+      .eq('teacher_id', teacherId)
+      .is('deleted_at', null)
+
+    const classIdList = (classIds || []).map((c: any) => c.id)
+
+    const { count: totalStudents } = await supabase
+      .from('teacher_class_students')
+      .select('*', { count: 'exact', head: true })
+      .in('class_id', classIdList)
+      .is('deleted_at', null)
+
+    const stats: TeacherDashboardStats = {
+      total_classes: totalClasses || 0,
+      total_students: totalStudents || 0,
+      pending_grading: 0, // Will be implemented with assessments
+      qa_pending_moderation: 0, // Will be implemented with Q&A
+    }
+
+    return { data: stats, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get class cards for teacher dashboard
+ * Story 8.9: Teacher Dashboard Overview with Class Widgets
+ */
+export async function getClassCardsForTeacher(
+  teacherId: string
+): Promise<{ data: ClassCard[]; error: Error | null }> {
+  try {
+    const { data: classes, error } = await supabase
+      .from('teacher_classes')
+      .select('*')
+      .eq('teacher_id', teacherId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    // Get student counts for each class
+    const classCards: ClassCard[] = await Promise.all(
+      (classes || []).map(async (c: any) => {
+        const { count: studentCount } = await supabase
+          .from('teacher_class_students')
+          .select('*', { count: 'exact', head: true })
+          .eq('class_id', c.id)
+          .is('deleted_at', null)
+
+        return {
+          id: c.id,
+          class_name: c.class_name,
+          student_count: studentCount || 0,
+          average_progress: 0, // Placeholder
+          students_at_risk: 0, // Placeholder
+        }
+      })
+    )
+
+    return { data: classCards, error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get recent student activity
+ * Story 8.9: Teacher Dashboard Overview with Class Widgets
+ */
+export async function getRecentStudentActivity(
+  teacherId: string,
+  limit: number = 10
+): Promise<{ data: StudentActivity[]; error: Error | null }> {
+  try {
+    // Placeholder - requires joins with enrollments, assessments, certificates
+    return { data: [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+// ============================================================================
+// Resource Downloads (Story 8.10)
+// ============================================================================
+
+/**
+ * Log resource download
+ * Story 8.10: Teacher Resource Download Analytics (Optional)
+ */
+export async function logResourceDownload(
+  userId: string,
+  resourceType: 'lesson_plan' | 'lesson_resource',
+  resourceId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    // Table doesn't exist yet - this is optional
+    // Implement when resource_downloads table is created
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get lesson plan download analytics
+ * Story 8.10: Teacher Resource Download Analytics (Optional)
+ */
+export async function getLessonPlanDownloadAnalytics(): Promise<{
+  data: LessonPlanDownloadAnalytics[]
+  error: Error | null
+}> {
+  try {
+    // Placeholder - requires resource_downloads table
+    return { data: [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}

@@ -1,0 +1,198 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { generateReportData, formatReportForPDF } from '@/lib/reports/reportGenerator';
+
+/**
+ * POST /api/reports/generate
+ *
+ * Generate learning outcomes and success reports
+ *
+ * Request body:
+ * {
+ *   reportType: 'learning_outcomes' | 'course_completion' | 'assessment_performance' | 'dreyfus_progression' | 'certificate_issuance' | 'user_engagement'
+ *   startDate: string (ISO date)
+ *   endDate: string (ISO date)
+ *   courseIds?: string[]
+ *   teacherId?: string
+ *   studentId?: string
+ *   classId?: string
+ *   dreyfusStages?: string[]
+ *   ageGroups?: string[]
+ * }
+ */
+
+export async function POST(request: NextRequest) {
+  try {
+    // Get and verify user
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Parse request body
+    const body = await request.json();
+    const {
+      reportType,
+      startDate,
+      endDate,
+      courseIds,
+      teacherId,
+      studentId,
+      classId,
+      dreyfusStages,
+      ageGroups,
+    } = body;
+
+    // Validate required fields
+    if (!reportType || !startDate || !endDate) {
+      return NextResponse.json(
+        { error: 'Missing required fields: reportType, startDate, endDate' },
+        { status: 400 }
+      );
+    }
+
+    // Verify user permissions
+    const { data: userRole } = await supabase
+      .from('user_roles')
+      .select('role_id')
+      .eq('user_id', user.id)
+      .single();
+
+    const { data: role } = await supabase
+      .from('roles')
+      .select('name')
+      .eq('id', userRole?.role_id)
+      .single();
+
+    // Check if user is admin or teacher
+    if (!role || !['admin', 'teacher'].includes(role.name)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    // For teachers, restrict to their own class/students
+    if (role.name === 'teacher' && !teacherId) {
+      // Use teacher's own ID
+      const teacherId = user.id;
+    }
+
+    // Generate report data
+    const reportData = await generateReportData({
+      reportType,
+      startDate,
+      endDate,
+      courseIds,
+      teacherId,
+      studentId,
+      classId,
+      dreyfusStages,
+      ageGroups,
+    });
+
+    // Format for PDF
+    const pdfContent = formatReportForPDF(reportData);
+
+    // TODO: Generate actual PDF using a library like jsPDF or pdfkit
+    // For now, store as text and return download URL
+
+    // Save report to storage
+    const reportId = `report-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const fileName = `report-${reportType}-${new Date().toISOString().split('T')[0]}.pdf`;
+
+    // Store report metadata in database
+    const { data: savedReport, error: saveError } = await supabase
+      .from('generated_reports')
+      .insert([
+        {
+          id: reportId,
+          user_id: user.id,
+          report_type: reportType,
+          file_name: fileName,
+          file_size: pdfContent.length,
+          filters: {
+            startDate,
+            endDate,
+            courseIds,
+            teacherId,
+            studentId,
+            classId,
+            dreyfusStages,
+            ageGroups,
+          },
+          status: 'completed',
+          generated_at: new Date().toISOString(),
+        },
+      ])
+      .select();
+
+    if (saveError) {
+      console.error('Error saving report:', saveError);
+      return NextResponse.json(
+        { error: 'Failed to save report' },
+        { status: 500 }
+      );
+    }
+
+    // Return success response with download URL
+    return NextResponse.json({
+      id: reportId,
+      fileName,
+      fileSize: pdfContent.length,
+      downloadUrl: `/api/reports/download/${reportId}`,
+      message: 'Report generated successfully',
+    });
+  } catch (error) {
+    console.error('Report generation error:', error);
+    return NextResponse.json(
+      { error: 'Failed to generate report' },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * GET /api/reports/generate
+ *
+ * List available report types and filters
+ */
+export async function GET(request: NextRequest) {
+  return NextResponse.json({
+    reportTypes: [
+      {
+        id: 'learning_outcomes',
+        name: 'Learning Outcomes Summary',
+        description: 'Overall learning outcomes and success metrics',
+      },
+      {
+        id: 'course_completion',
+        name: 'Course Completion Report',
+        description: 'Course enrollments and completion rates',
+      },
+      {
+        id: 'assessment_performance',
+        name: 'Assessment Performance Report',
+        description: 'Assessment scores and pass rates',
+      },
+      {
+        id: 'dreyfus_progression',
+        name: 'Dreyfus Progression Report',
+        description: 'Skill level advancement metrics',
+      },
+      {
+        id: 'certificate_issuance',
+        name: 'Certificate Issuance Report',
+        description: 'Certificate distribution analysis',
+      },
+      {
+        id: 'user_engagement',
+        name: 'User Engagement Report',
+        description: 'Platform engagement metrics',
+      },
+    ],
+    ageGroups: ['10-13', '14-17', '18-22'],
+    dreyfusStages: ['Novice', 'Beginner', 'Intermediate', 'Competent', 'Proficient'],
+  });
+}

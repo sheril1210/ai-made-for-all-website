@@ -1,0 +1,97 @@
+{
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "name": "@/lib/supabase/client",
+        "importNames": ["supabase"],
+        "message": "❌ BLOCKED: Direct supabase queries in components bypass analytics optimization. Use role-specific hooks instead: useStudentAnalytics(), useTeacherClassAnalytics(), or useAdminPlatformAnalytics(). See: docs/architecture/enforcement/analytics-hook-enforcement.md"
+      },
+      {
+        "name": "@supabase/supabase-js",
+        "importNames": ["createClient"],
+        "message": "❌ BLOCKED: Direct Supabase client creation bypasses analytics optimization. Use hooks from @/hooks/analytics instead."
+      }
+    ],
+
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.property.name='from'][callee.object.property.name='supabase']",
+        "message": "❌ BLOCKED: Direct .from() queries bypass optimization. Use analytics hooks instead: useStudentAnalytics(), useTeacherClassAnalytics(), useAdminPlatformAnalytics()"
+      },
+      {
+        "selector": "Identifier[name=/^(enrollments|module_progress|certificates|student_assessment_attempts|class_enrollments)$/]",
+        "message": "⚠️ WARNING: Querying raw analytics tables. Use materialized views or real_time_aggregates instead through analytics hooks."
+      }
+    ]
+  },
+
+  "overrides": [
+    {
+      "files": ["src/components/dashboard/**/*.tsx", "src/app/dashboard/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "name": "@/lib/supabase/client",
+            "importNames": ["supabase"],
+            "message": "❌ BLOCKED in dashboard components: Direct supabase import. Use hooks: useStudentAnalytics(), useTeacherClassAnalytics(), useAdminPlatformAnalytics()"
+          }
+        ]
+      }
+    },
+
+    {
+      "files": ["src/app/api/analytics/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "warn",
+          {
+            "name": "@/lib/supabase/client",
+            "message": "⚠️ Use server-side supabase in API routes: import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'"
+          }
+        ]
+      }
+    },
+
+    {
+      "files": ["src/lib/services/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ],
+
+  "enforceAnalyticsLayers": {
+    "rules": {
+      "student-analytics": {
+        "allowed_hooks": ["useStudentAnalytics", "useStudentCourseAnalytics"],
+        "banned_tables": ["enrollments", "module_progress", "certificates"],
+        "polling_frequency": "15 seconds (UXR32 compliance)",
+        "data_source": "real_time_aggregates",
+        "message": "Students must use Layer 1 (real-time aggregates) for ≤20s latency"
+      },
+
+      "teacher-analytics": {
+        "allowed_hooks": ["useTeacherClassAnalytics", "useTeacherStudentActivity"],
+        "allowed_tables": ["mv_teacher_class_summary", "real_time_aggregates"],
+        "polling_frequency": "30 seconds",
+        "data_source": "materialized views + real-time for activity",
+        "message": "Teachers use Layer 2 (materialized views) + Layer 1 for live activity"
+      },
+
+      "admin-analytics": {
+        "allowed_hooks": ["useAdminPlatformAnalytics", "useAdminCourseAnalytics"],
+        "allowed_tables": [
+          "platform_analytics_snapshot",
+          "course_analytics_snapshot",
+          "class_analytics_snapshot"
+        ],
+        "polling_frequency": "60 seconds",
+        "data_source": "materialized views (5-min refresh)",
+        "message": "Admins use Layer 2 (materialized views) for platform-wide metrics"
+      }
+    }
+  }
+}

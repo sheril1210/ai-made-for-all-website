@@ -1,0 +1,327 @@
+// Module Content Viewer (Epic 4, Stories 4.2, 4.4, 4.7, 4.9)
+
+'use client';
+
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
+import { VideoPlayer } from './VideoPlayer';
+import { Progress } from '@/components/ui/progress';
+import { Button } from '@/components/ui/button';
+import {
+  useCourseModules,
+  useModuleProgress,
+  useMarkModuleComplete,
+  useLearningSession,
+} from '@/hooks/useModuleProgress';
+import type { Module, ModuleWithProgress } from '@/types/module';
+import { ChevronLeft, ChevronRight, CheckCircle, Lock, Play, BookOpen } from 'lucide-react';
+
+export interface ModuleViewerProps {
+  courseId: string;
+  courseSlug: string;
+  module: Module;
+  userId: string;
+  ageGroup?: '10-13' | '14-17' | '18-22';
+  className?: string;
+}
+
+export function ModuleViewer({
+  courseId,
+  courseSlug,
+  module,
+  userId,
+  ageGroup = '14-17',
+  className,
+}: ModuleViewerProps) {
+  const router = useRouter();
+  const [showCompletionCelebration, setShowCompletionCelebration] = React.useState(false);
+
+  // Fetch all modules to determine navigation
+  const { data: modules = [] } = useCourseModules(courseId, userId);
+  const { data: progress } = useModuleProgress(userId, module.id);
+  const markComplete = useMarkModuleComplete();
+
+  // Track learning session
+  useLearningSession({
+    userId,
+    moduleId: module.id,
+    enabled: true,
+  });
+
+  // Find current module index and navigation info
+  const currentIndex = modules.findIndex((m) => m.id === module.id);
+  const previousModule = currentIndex > 0 ? modules[currentIndex - 1] : null;
+  const nextModule = currentIndex < modules.length - 1 ? modules[currentIndex + 1] : null;
+
+  // Check if next module is locked
+  const isNextModuleLocked = nextModule?.isLocked || false;
+
+  const isCompleted = progress?.status === 'completed';
+  const progressPercentage = progress?.progress_percentage || 0;
+
+  // Age-appropriate styles
+  const ageStyles = {
+    '10-13': {
+      fontSize: 'text-lg',
+      encouragement: 'Great job!',
+      tone: 'playful',
+    },
+    '14-17': {
+      fontSize: 'text-base',
+      encouragement: 'Nice work!',
+      tone: 'balanced',
+    },
+    '18-22': {
+      fontSize: 'text-base',
+      encouragement: 'Module completed',
+      tone: 'professional',
+    },
+  };
+
+  const style = ageStyles[ageGroup];
+
+  const handleMarkComplete = async () => {
+    try {
+      await markComplete.mutateAsync({
+        userId,
+        moduleId: module.id,
+        courseId,
+      });
+      setShowCompletionCelebration(true);
+      setTimeout(() => setShowCompletionCelebration(false), 3000);
+    } catch (error) {
+      console.error('Failed to mark module complete:', error);
+    }
+  };
+
+  const handleVideoComplete = () => {
+    if (!isCompleted && progressPercentage >= 90) {
+      handleMarkComplete();
+    }
+  };
+
+  const navigateToPrevious = () => {
+    if (previousModule) {
+      router.push(`/courses/${courseSlug}/modules/${previousModule.slug}`);
+    }
+  };
+
+  const navigateToNext = () => {
+    if (nextModule && !isNextModuleLocked) {
+      router.push(`/courses/${courseSlug}/modules/${nextModule.slug}`);
+    }
+  };
+
+  // Keyboard navigation
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && previousModule) {
+        navigateToPrevious();
+      } else if (e.key === 'ArrowRight' && nextModule && !isNextModuleLocked) {
+        navigateToNext();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previousModule, nextModule, isNextModuleLocked]);
+
+  return (
+    <div className={cn('mx-auto max-w-5xl space-y-6', className)}>
+      {/* Completion Celebration */}
+      {showCompletionCelebration && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="animate-in fade-in zoom-in rounded-lg bg-white p-8 text-center shadow-2xl dark:bg-neutral-800">
+            <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
+            <h2 className="mt-4 text-2xl font-bold">{style.encouragement}</h2>
+            <p className="mt-2 text-neutral-600 dark:text-neutral-400">
+              Module marked as complete
+            </p>
+            {nextModule && !isNextModuleLocked && (
+              <Button onClick={navigateToNext} className="mt-4">
+                Continue to Next Module
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Module Header */}
+      <div>
+        <h1 className={cn('text-3xl font-bold text-neutral-900 dark:text-neutral-100', style.fontSize)}>
+          {module.title}
+        </h1>
+        {module.description && (
+          <p className="mt-2 text-neutral-600 dark:text-neutral-400">{module.description}</p>
+        )}
+      </div>
+
+      {/* Progress Indicator */}
+      <div className="rounded-lg bg-neutral-50 p-4 dark:bg-neutral-800">
+        <Progress
+          value={progressPercentage}
+          label="Module Progress"
+          showPercentage
+          animated
+        />
+        <div className="mt-2 flex items-center justify-between text-sm text-neutral-600 dark:text-neutral-400">
+          <span>
+            Module {currentIndex + 1} of {modules.length}
+          </span>
+          {module.estimated_duration && (
+            <span>Estimated: {module.estimated_duration} minutes</span>
+          )}
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="space-y-6">
+        {/* Video Content */}
+        {(module.content_type === 'video' || module.content_type === 'mixed') &&
+          module.content_url && (
+            <VideoPlayer
+              videoUrl={module.content_url}
+              userId={userId}
+              moduleId={module.id}
+              courseId={courseId}
+              initialProgress={progressPercentage}
+              onComplete={handleVideoComplete}
+            />
+          )}
+
+        {/* Text Content */}
+        {(module.content_type === 'text' || module.content_type === 'mixed') && (
+          <div
+            className={cn(
+              'prose prose-neutral max-w-none dark:prose-invert',
+              style.fontSize
+            )}
+          >
+            {/* TODO: Render rich text content from database */}
+            <p className="text-neutral-600 dark:text-neutral-400">
+              Text content would be rendered here from the module's text field.
+            </p>
+          </div>
+        )}
+
+        {/* Mark as Complete Button */}
+        {!isCompleted && progressPercentage >= 50 && (
+          <Button
+            onClick={handleMarkComplete}
+            disabled={markComplete.isPending}
+            className="w-full"
+            size="lg"
+          >
+            <CheckCircle className="mr-2 h-5 w-5" />
+            Mark as Complete
+          </Button>
+        )}
+
+        {/* Completion Status */}
+        {isCompleted && (
+          <div className="rounded-lg bg-green-50 p-4 text-center dark:bg-green-900/20">
+            <CheckCircle className="mx-auto h-8 w-8 text-green-600" />
+            <p className="mt-2 font-medium text-green-700 dark:text-green-300">
+              {style.encouragement}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Navigation Controls */}
+      <div className="flex items-center justify-between border-t pt-6">
+        <Button
+          onClick={navigateToPrevious}
+          disabled={!previousModule}
+          variant="outline"
+          className="gap-2"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Previous Module
+        </Button>
+
+        {nextModule ? (
+          isNextModuleLocked ? (
+            <div className="flex items-center gap-2 text-neutral-500">
+              <Lock className="h-4 w-4" />
+              <span className="text-sm">Complete this module to unlock</span>
+            </div>
+          ) : (
+            <Button onClick={navigateToNext} className="gap-2">
+              Next Module
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          )
+        ) : (
+          <Button onClick={() => router.push(`/courses/${courseSlug}`)} variant="outline">
+            Back to Course
+          </Button>
+        )}
+      </div>
+
+      {/* Module List Sidebar (Mobile-friendly) */}
+      <div className="rounded-lg border bg-white p-4 dark:bg-neutral-800">
+        <h3 className="mb-4 font-semibold">Course Modules</h3>
+        <div className="space-y-2">
+          {modules.map((m, index) => {
+            const isCurrent = m.id === module.id;
+            const mProgress = m.progress;
+            const isLocked = m.isLocked;
+
+            return (
+              <button
+                key={m.id}
+                onClick={() => {
+                  if (!isLocked) {
+                    router.push(`/courses/${courseSlug}/modules/${m.slug}`);
+                  }
+                }}
+                disabled={isLocked}
+                className={cn(
+                  'flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors',
+                  isCurrent && 'bg-blue-50 dark:bg-blue-900/20',
+                  !isCurrent && !isLocked && 'hover:bg-neutral-50 dark:hover:bg-neutral-700',
+                  isLocked && 'cursor-not-allowed opacity-50'
+                )}
+              >
+                {/* Status Icon */}
+                <div className="flex-shrink-0">
+                  {mProgress?.status === 'completed' ? (
+                    <CheckCircle className="h-5 w-5 text-green-500" />
+                  ) : isCurrent ? (
+                    <Play className="h-5 w-5 text-blue-500" />
+                  ) : isLocked ? (
+                    <Lock className="h-5 w-5 text-neutral-400" />
+                  ) : (
+                    <BookOpen className="h-5 w-5 text-neutral-400" />
+                  )}
+                </div>
+
+                {/* Module Info */}
+                <div className="flex-1 min-w-0">
+                  <p
+                    className={cn(
+                      'truncate text-sm font-medium',
+                      isCurrent && 'text-blue-700 dark:text-blue-300'
+                    )}
+                  >
+                    {index + 1}. {m.title}
+                  </p>
+                  {mProgress && mProgress.progress_percentage > 0 && (
+                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-700">
+                      <div
+                        className="h-full bg-blue-500"
+                        style={{ width: `${mProgress.progress_percentage}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

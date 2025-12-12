@@ -1,0 +1,286 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Download,
+  FileText,
+  Loader2,
+  AlertCircle,
+  CheckCircle,
+} from 'lucide-react';
+
+type ReportType =
+  | 'learning_outcomes'
+  | 'course_completion'
+  | 'assessment_performance'
+  | 'dreyfus_progression'
+  | 'certificate_issuance'
+  | 'user_engagement';
+
+interface GeneratedReport {
+  id: string;
+  name: string;
+  type: ReportType;
+  generatedAt: string;
+  fileSize: number;
+  downloadUrl: string;
+}
+
+export function ReportGenerator() {
+  const { user } = useAuth();
+  const [selectedReportType, setSelectedReportType] = useState<ReportType>('learning_outcomes');
+  const [startDate, setStartDate] = useState(getDateNDaysAgo(30));
+  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [selectedAgeGroups, setSelectedAgeGroups] = useState<string[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState<'idle' | 'generating' | 'success' | 'error'>('idle');
+  const [recentReports, setRecentReports] = useState<GeneratedReport[]>([]);
+
+  const reportTypes: { id: ReportType; name: string; description: string }[] = [
+    { id: 'learning_outcomes', name: 'Learning Outcomes Summary', description: 'Overall learning outcomes and success metrics' },
+    { id: 'course_completion', name: 'Course Completion Report', description: 'Course enrollments and completion rates' },
+    { id: 'assessment_performance', name: 'Assessment Performance Report', description: 'Assessment scores and pass rates' },
+    { id: 'dreyfus_progression', name: 'Dreyfus Progression Report', description: 'Skill level advancement metrics' },
+    { id: 'certificate_issuance', name: 'Certificate Issuance Report', description: 'Certificate distribution analysis' },
+    { id: 'user_engagement', name: 'User Engagement Report', description: 'Platform engagement metrics' },
+  ];
+
+  const ageGroups = ['10-13', '14-17', '18-22'];
+
+  const handleGenerateReport = async () => {
+    setIsGenerating(true);
+    setGenerationStatus('generating');
+
+    try {
+      const response = await fetch('/api/reports/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reportType: selectedReportType,
+          startDate,
+          endDate,
+          courseIds: selectedCourses,
+          ageGroups: selectedAgeGroups,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate report');
+      }
+
+      const data = await response.json();
+
+      // Add to recent reports
+      setRecentReports(prev => [
+        {
+          id: data.id,
+          name: `${reportTypes.find(t => t.id === selectedReportType)?.name || 'Report'} - ${new Date().toLocaleDateString()}`,
+          type: selectedReportType,
+          generatedAt: new Date().toISOString(),
+          fileSize: data.fileSize,
+          downloadUrl: data.downloadUrl,
+        },
+        ...prev.slice(0, 4),
+      ]);
+
+      setGenerationStatus('success');
+
+      // Reset after 3 seconds
+      setTimeout(() => setGenerationStatus('idle'), 3000);
+    } catch (error) {
+      console.error('Report generation error:', error);
+      setGenerationStatus('error');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleDownloadReport = (report: GeneratedReport) => {
+    // Create a temporary link and trigger download
+    const link = document.createElement('a');
+    link.href = report.downloadUrl;
+    link.download = `${report.name}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* Header */}
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold text-slate-900">Learning Outcomes & Success Reports</h1>
+        <p className="text-slate-600">Generate comprehensive reports on learning outcomes and success metrics</p>
+      </div>
+
+      {/* Report Generator */}
+      <Card className="p-6">
+        <h2 className="text-xl font-semibold text-slate-900 mb-6">Generate Report</h2>
+
+        <div className="space-y-6">
+          {/* Report Type Selection */}
+          <div>
+            <label className="text-sm font-medium text-slate-900 block mb-3">
+              Report Type
+            </label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {reportTypes.map(type => (
+                <div
+                  key={type.id}
+                  className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                    selectedReportType === type.id
+                      ? 'border-blue-600 bg-blue-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                  onClick={() => setSelectedReportType(type.id)}
+                >
+                  <p className="font-medium text-slate-900">{type.name}</p>
+                  <p className="text-sm text-slate-600 mt-1">{type.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Date Range */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="text-sm font-medium text-slate-900 block mb-2">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-900 block mb-2">
+                End Date
+              </label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Age Groups (optional) */}
+          <div>
+            <label className="text-sm font-medium text-slate-900 block mb-3">
+              Age Groups (Optional)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {ageGroups.map(group => (
+                <button
+                  key={group}
+                  onClick={() => {
+                    setSelectedAgeGroups(prev =>
+                      prev.includes(group)
+                        ? prev.filter(g => g !== group)
+                        : [...prev, group]
+                    );
+                  }}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                    selectedAgeGroups.includes(group)
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-100 text-slate-900 hover:bg-slate-200'
+                  }`}
+                >
+                  {group}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Status Messages */}
+          {generationStatus === 'generating' && (
+            <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg flex items-center gap-2">
+              <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+              <p className="text-blue-900">Generating report... This may take a minute.</p>
+            </div>
+          )}
+
+          {generationStatus === 'success' && (
+            <div className="p-4 bg-green-50 border border-green-200 rounded-lg flex items-center gap-2">
+              <CheckCircle className="w-5 h-5 text-green-600" />
+              <p className="text-green-900">Report ready for download</p>
+            </div>
+          )}
+
+          {generationStatus === 'error' && (
+            <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-red-600" />
+              <p className="text-red-900">Failed to generate report. Please try again.</p>
+            </div>
+          )}
+
+          {/* Generate Button */}
+          <Button
+            onClick={handleGenerateReport}
+            disabled={isGenerating}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-medium flex items-center justify-center gap-2"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Generating...
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                Generate Report
+              </>
+            )}
+          </Button>
+        </div>
+      </Card>
+
+      {/* Recent Reports */}
+      {recentReports.length > 0 && (
+        <Card className="p-6">
+          <h2 className="text-xl font-semibold text-slate-900 mb-4">Recent Reports</h2>
+          <div className="space-y-3">
+            {recentReports.map(report => (
+              <div
+                key={report.id}
+                className="flex items-center justify-between p-4 border border-slate-200 rounded-lg hover:bg-slate-50"
+              >
+                <div className="flex items-center gap-3 flex-1">
+                  <FileText className="w-5 h-5 text-blue-600" />
+                  <div>
+                    <p className="font-medium text-slate-900">{report.name}</p>
+                    <p className="text-sm text-slate-600">
+                      {new Date(report.generatedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  onClick={() => handleDownloadReport(report)}
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  Download
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function getDateNDaysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date.toISOString().split('T')[0];
+}

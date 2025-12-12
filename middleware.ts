@@ -1,5 +1,5 @@
 /**
- * Next.js Middleware for Route Protection (Story 2.9)
+ * Next.js Middleware for Route Protection (Story 2.9) & Rate Limiting (Story 11.3)
  *
  * This middleware:
  * - Checks if user is authenticated

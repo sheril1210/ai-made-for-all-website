@@ -1,0 +1,198 @@
+/**
+ * NotificationBell Component
+ *
+ * Displays notification bell icon with unread count badge in the navigation bar.
+ * Opens a dropdown showing the last 10 notifications when clicked.
+ *
+ * Features:
+ * - Unread count badge (e.g., "🔔 3")
+ * - Dropdown with last 10 notifications (newest first)
+ * - "Mark All as Read" button
+ * - "View All Notifications" link
+ * - Real-time updates via polling (30 seconds)
+ *
+ * @see Story 9.8: Notification System for Activity Alerts
+ */
+
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@supabase/auth-helpers-react';
+import { Bell, X } from 'lucide-react';
+import {
+  useNotifications,
+  useUnreadNotificationCount,
+  useMarkNotificationAsRead,
+  useMarkAllNotificationsAsRead,
+  type Notification,
+} from '@/hooks/notifications/useNotifications';
+import { cn } from '@/lib/utils';
+
+export function NotificationBell() {
+  const router = useRouter();
+  const { user } = useUser();
+  const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  if (!user) return null;
+
+  // Fetch notifications and unread count
+  const { data: notifications = [] } = useNotifications(user.id, 10, 0);
+  const { data: unreadCount = 0 } = useUnreadNotificationCount(user.id);
+  const markAsReadMutation = useMarkNotificationAsRead();
+  const markAllAsReadMutation = useMarkAllNotificationsAsRead();
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [isOpen]);
+
+  const handleNotificationClick = async (notification: Notification) => {
+    // Mark as read
+    if (!notification.read_at) {
+      await markAsReadMutation.mutateAsync(notification.id);
+    }
+
+    // Navigate to link if provided
+    if (notification.link_url) {
+      router.push(notification.link_url);
+      setIsOpen(false);
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    await markAllAsReadMutation.mutateAsync(user.id);
+  };
+
+  const formatRelativeTime = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+    if (diffInSeconds < 60) return 'now';
+    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
+    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
+    if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)}d ago`;
+    return date.toLocaleDateString();
+  };
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      {/* Notification Bell Button */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="relative p-2 text-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 rounded-lg transition-colors"
+        aria-label={`Notifications (${unreadCount} unread)`}
+        aria-expanded={isOpen}
+      >
+        <Bell className="w-6 h-6" />
+
+        {/* Unread Badge */}
+        {unreadCount > 0 && (
+          <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full">
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {/* Notification Dropdown */}
+      {isOpen && (
+        <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+          {/* Header */}
+          <div className="px-4 py-3 border-b border-gray-200 flex justify-between items-center">
+            <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
+            <button
+              onClick={() => setIsOpen(false)}
+              className="text-gray-400 hover:text-gray-600"
+              aria-label="Close notifications"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Notifications List */}
+          <div className="max-h-96 overflow-y-auto">
+            {notifications.length > 0 ? (
+              <ul className="divide-y divide-gray-200">
+                {notifications.map((notification) => (
+                  <li
+                    key={notification.id}
+                    onClick={() => handleNotificationClick(notification)}
+                    className={cn(
+                      'px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors',
+                      !notification.read_at && 'bg-blue-50'
+                    )}
+                  >
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={cn(
+                            'text-sm',
+                            !notification.read_at ? 'font-semibold text-gray-900' : 'font-normal text-gray-700'
+                          )}
+                        >
+                          {notification.title}
+                        </p>
+                        {notification.body && (
+                          <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                            {notification.body.substring(0, 50)}
+                            {notification.body.length > 50 ? '...' : ''}
+                          </p>
+                        )}
+                        <p className="text-xs text-gray-500 mt-1">
+                          {formatRelativeTime(notification.created_at)}
+                        </p>
+                      </div>
+
+                      {/* Unread Indicator */}
+                      {!notification.read_at && (
+                        <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1" />
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-4 py-8 text-center text-gray-500">
+                <p className="text-sm">No notifications yet</p>
+              </div>
+            )}
+          </div>
+
+          {/* Footer Actions */}
+          <div className="px-4 py-3 border-t border-gray-200 space-y-2">
+            {unreadCount > 0 && (
+              <button
+                onClick={handleMarkAllAsRead}
+                disabled={markAllAsReadMutation.isPending}
+                className="w-full text-sm text-center text-blue-600 hover:text-blue-700 py-2 rounded hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark All as Read'}
+              </button>
+            )}
+
+            <button
+              onClick={() => {
+                router.push('/notifications');
+                setIsOpen(false);
+              }}
+              className="w-full text-sm text-center text-gray-600 hover:text-gray-700 py-2 rounded hover:bg-gray-50 transition-colors"
+            >
+              View All Notifications
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
