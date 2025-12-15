@@ -99,12 +99,12 @@ export default function SignupPage() {
       }
 
       // Step 2: Create profile in profiles table
+      // Note: email is stored in auth.users, not in profiles table
       const { error: profileError } = await supabase
         .from('profiles')
         .insert({
           id: authData.user.id,
           full_name: validatedData.fullName,
-          email: validatedData.email,
         })
 
       if (profileError) {
@@ -114,12 +114,26 @@ export default function SignupPage() {
         return
       }
 
-      // Step 3: Assign role in profile_roles table
+      // Step 3: Get role_id from roles table
+      const { data: roleData, error: roleLookupError } = await supabase
+        .from('roles')
+        .select('id')
+        .eq('name', validatedData.role)
+        .single()
+
+      if (roleLookupError || !roleData) {
+        setGeneralError('Failed to find role. Please contact support.')
+        console.error('Role lookup error:', roleLookupError)
+        setIsLoading(false)
+        return
+      }
+
+      // Step 4: Assign role in profile_roles table
       const { error: roleError } = await supabase
         .from('profile_roles')
         .insert({
           user_id: authData.user.id,
-          role_name: validatedData.role,
+          role_id: roleData.id,
         })
 
       if (roleError) {
@@ -129,7 +143,7 @@ export default function SignupPage() {
         return
       }
 
-      // Step 4: Redirect based on role
+      // Step 5: Redirect based on role
       if (validatedData.role === 'student') {
         // Students need age verification (Story 2.3)
         router.push('/onboarding/age-verification')

@@ -8,17 +8,42 @@
 -- Enums
 -- ============================================================================
 
-CREATE TYPE moderation_status_enum AS ENUM (
-  'pending_moderation',
-  'approved',
-  'rejected',
-  'flagged'
-);
+-- Create enums only if they don't exist (idempotent)
+DO $$ BEGIN
+  CREATE TYPE moderation_status_enum AS ENUM (
+    'pending_moderation',
+    'approved',
+    'rejected',
+    'flagged'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
 
-CREATE TYPE flag_reason_enum AS ENUM ('spam', 'inappropriate', 'offensive', 'other');
-CREATE TYPE flag_status_enum AS ENUM ('pending', 'reviewed_approved', 'reviewed_removed');
-CREATE TYPE moderation_action_enum AS ENUM ('approved', 'rejected', 'flagged', 'removed', 'restored');
-CREATE TYPE content_type_enum AS ENUM ('question', 'reply');
+DO $$ BEGIN
+  CREATE TYPE flag_reason_enum AS ENUM ('spam', 'inappropriate', 'offensive', 'other');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE flag_status_enum AS ENUM ('pending', 'reviewed_approved', 'reviewed_removed');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE moderation_action_enum AS ENUM ('approved', 'rejected', 'flagged', 'removed', 'restored');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+-- Use qa_content_type_enum to avoid conflict with course content_type_enum
+DO $$ BEGIN
+  CREATE TYPE qa_content_type_enum AS ENUM ('question', 'reply');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
 
 -- ============================================================================
 -- Table: qa_questions (Student questions)
@@ -206,7 +231,7 @@ FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 CREATE TABLE IF NOT EXISTS qa_votes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  votable_type content_type_enum NOT NULL,
+  votable_type qa_content_type_enum NOT NULL,
   votable_id UUID NOT NULL,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
   UNIQUE (user_id, votable_type, votable_id)
@@ -237,7 +262,7 @@ CREATE POLICY "Users can insert their own votes"
 CREATE TABLE IF NOT EXISTS qa_flags (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES profiles(id),
-  flaggable_type content_type_enum NOT NULL,
+  flaggable_type qa_content_type_enum NOT NULL,
   flaggable_id UUID NOT NULL,
   reason flag_reason_enum NOT NULL,
   details TEXT,
@@ -296,7 +321,7 @@ CREATE TABLE IF NOT EXISTS moderation_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   moderator_id UUID NOT NULL REFERENCES profiles(id),
   action moderation_action_enum NOT NULL,
-  content_type content_type_enum NOT NULL,
+  content_type qa_content_type_enum NOT NULL,
   content_id UUID NOT NULL,
   reason TEXT,
   created_at TIMESTAMPTZ DEFAULT now() NOT NULL

@@ -70,6 +70,7 @@
     "pa11y-ci": "^4.0.1",
     "postcss": "^8.5.6",
     "prettier": "^3.4.2",
+    "supabase": "^2.67.1",
     "tailwindcss": "^3.4.1",
     "ts-jest": "^29.4.6",
     "typescript": "^5.0.0"

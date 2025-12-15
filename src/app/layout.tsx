@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { AccessibilityProvider } from '@/contexts/AccessibilityContext'
 import { BrowserDetection } from '@/components/BrowserDetection'
@@ -6,11 +6,12 @@ import { BrowserDetection } from '@/components/BrowserDetection'
 export const metadata: Metadata = {
   title: 'AI Made For All',
   description: 'Making AI accessible for everyone',
-  viewport: {
-    width: 'device-width',
-    initialScale: 1,
-    maximumScale: 5,
-  },
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
 }
 
 export default function RootLayout({

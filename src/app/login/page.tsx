@@ -86,6 +86,7 @@ export default function LoginPage() {
         .single()
 
       if (profileError || !profile) {
+        console.error('Profile loading error:', profileError)
         setGeneralError('Unable to load profile. Please contact support.')
         setIsLoading(false)
         return
@@ -99,21 +100,26 @@ export default function LoginPage() {
         return
       }
 
-      // Step 3: Get user roles
+      // Step 3: Get user roles (join with roles table to get role name)
       const { data: roles, error: rolesError } = await supabase
         .from('profile_roles')
-        .select('role_name')
+        .select(`
+          roles (
+            name
+          )
+        `)
         .eq('user_id', authData.user.id)
         .is('deleted_at', null)
 
       if (rolesError || !roles || roles.length === 0) {
+        console.error('Roles loading error:', rolesError)
         setGeneralError('Unable to determine your role. Please contact support.')
         setIsLoading(false)
         return
       }
 
       // Step 4: Check parental consent for students under 13
-      const primaryRole = roles[0].role_name
+      const primaryRole = roles[0]?.roles?.name
       if (primaryRole === 'student') {
         const { data: studentData, error: studentError } = await supabase
           .from('students')
@@ -154,6 +160,7 @@ export default function LoginPage() {
         router.push('/dashboard')
       }
     } catch (error) {
+      console.error('Login error:', error)
       if (error instanceof Error && error.name === 'ZodError') {
         // Handle Zod validation errors
         const zodError = error as any
@@ -166,6 +173,7 @@ export default function LoginPage() {
         setErrors(fieldErrors)
       } else {
         setGeneralError('An unexpected error occurred. Please try again.')
+        console.error('Unexpected login error:', error)
         console.error('Login error:', error)
       }
       setIsLoading(false)

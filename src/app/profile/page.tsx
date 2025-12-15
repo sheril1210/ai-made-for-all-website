@@ -78,6 +78,7 @@ export default function ProfilePage() {
         .single()
 
       if (profileError || !profileData) {
+        console.error('Profile loading error:', profileError)
         setGeneralError('Failed to load profile')
         return
       }
@@ -85,18 +86,30 @@ export default function ProfilePage() {
       setProfile(profileData)
       setFullName(profileData.full_name)
 
-      // Fetch roles
-      const { data: rolesData } = await supabase
+      // Fetch roles (join with roles table to get role name)
+      const { data: rolesData, error: rolesError } = await supabase
         .from('profile_roles')
-        .select('role_name')
+        .select(`
+          roles (
+            name
+          )
+        `)
         .eq('user_id', user.id)
         .is('deleted_at', null)
 
+      if (rolesError) {
+        console.error('Roles loading error:', rolesError)
+      }
+
       if (rolesData) {
-        setRoles(rolesData)
+        // Transform the nested structure to match the expected format
+        const transformedRoles = rolesData.map((item: any) => ({
+          role_name: item.roles?.name
+        })).filter((r: any) => r.role_name) // Filter out any null/undefined roles
+        setRoles(transformedRoles)
 
         // If student, fetch student data
-        if (rolesData.some((r) => r.role_name === 'student')) {
+        if (transformedRoles.some((r: any) => r.role_name === 'student')) {
           const { data: studentInfo } = await supabase
             .from('students')
             .select('date_of_birth, age_group')
@@ -111,6 +124,11 @@ export default function ProfilePage() {
       }
     } catch (error) {
       console.error('Error fetching profile:', error)
+      console.error('Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        error
+      })
       setGeneralError('An error occurred while loading your profile')
     }
   }

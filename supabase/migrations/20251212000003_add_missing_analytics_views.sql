@@ -54,10 +54,46 @@ CREATE MATERIALIZED VIEW platform_analytics_snapshot AS
 SELECT
   now()::DATE AS snapshot_date,
   COUNT(DISTINCT p.id) FILTER (WHERE p.deleted_at IS NULL) AS total_users,
-  COUNT(DISTINCT p.id) FILTER (WHERE p.role = 'student' AND p.deleted_at IS NULL) AS total_students,
-  COUNT(DISTINCT p.id) FILTER (WHERE p.role = 'teacher' AND p.deleted_at IS NULL) AS total_teachers,
-  COUNT(DISTINCT p.id) FILTER (WHERE p.role = 'parent' AND p.deleted_at IS NULL) AS total_parents,
-  COUNT(DISTINCT p.id) FILTER (WHERE p.role = 'professional' AND p.deleted_at IS NULL) AS total_professionals,
+  COUNT(DISTINCT p.id) FILTER (
+    WHERE EXISTS (
+      SELECT 1 FROM profile_roles pr
+      JOIN roles r ON r.id = pr.role_id
+      WHERE pr.user_id = p.id
+        AND r.name = 'student'
+        AND pr.deleted_at IS NULL
+    )
+    AND p.deleted_at IS NULL
+  ) AS total_students,
+  COUNT(DISTINCT p.id) FILTER (
+    WHERE EXISTS (
+      SELECT 1 FROM profile_roles pr
+      JOIN roles r ON r.id = pr.role_id
+      WHERE pr.user_id = p.id
+        AND r.name = 'teacher'
+        AND pr.deleted_at IS NULL
+    )
+    AND p.deleted_at IS NULL
+  ) AS total_teachers,
+  COUNT(DISTINCT p.id) FILTER (
+    WHERE EXISTS (
+      SELECT 1 FROM profile_roles pr
+      JOIN roles r ON r.id = pr.role_id
+      WHERE pr.user_id = p.id
+        AND r.name = 'parent'
+        AND pr.deleted_at IS NULL
+    )
+    AND p.deleted_at IS NULL
+  ) AS total_parents,
+  COUNT(DISTINCT p.id) FILTER (
+    WHERE EXISTS (
+      SELECT 1 FROM profile_roles pr
+      JOIN roles r ON r.id = pr.role_id
+      WHERE pr.user_id = p.id
+        AND r.name = 'professional'
+        AND pr.deleted_at IS NULL
+    )
+    AND p.deleted_at IS NULL
+  ) AS total_professionals,
   COUNT(DISTINCT rta.user_id) FILTER (
     WHERE rta.last_activity_at >= now() - INTERVAL '30 days'
   ) AS monthly_active_users,
