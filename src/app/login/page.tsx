@@ -1,3 +1,8 @@
+
+
+
+
+
 'use client'
 
 /**
@@ -24,7 +29,14 @@ import { loginSchema, LoginFormData } from '@/lib/validations/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -60,10 +72,13 @@ export default function LoginPage() {
       const validatedData = loginSchema.parse(formData)
 
       // Step 1: Sign in with Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: validatedData.email,
-        password: validatedData.password,
-      })
+console.log('LOGIN SUBMIT FIRED');
+const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+  email: validatedData.email,
+  password: validatedData.password,
+});
+console.log('AUTH RESULT', { authData, authError });
+
 
       if (authError) {
         // Generic error message for security (don't reveal if email exists)
@@ -78,10 +93,10 @@ export default function LoginPage() {
         return
       }
 
-      // Step 2: Check account status
+      // Step 2: Load profile
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
-        .select('id, full_name, deleted_at')
+        .select('id, account_status, deleted_at')
         .eq('id', authData.user.id)
         .single()
 
@@ -91,7 +106,7 @@ export default function LoginPage() {
         return
       }
 
-      // Check if account is deactivated
+      // Deactivated?
       if (profile.deleted_at) {
         await supabase.auth.signOut()
         setGeneralError('Your account has been deactivated. Please contact support.')
@@ -99,10 +114,22 @@ export default function LoginPage() {
         return
       }
 
-      // Step 3: Get user roles
+      // Account needs onboarding (before checking role)
+      if (profile.account_status === 'pending_age_verification') {
+        console.log('LOGIN: GOING TO AGE VERIFICATION');
+        router.push('/onboarding/age-verification')
+        return
+      }
+
+      if (profile.account_status === 'pending_parental_consent') {
+        router.push('/onboarding/parental-consent')
+        return
+      }
+
+      // Step 3: Get primary role
       const { data: roles, error: rolesError } = await supabase
         .from('profile_roles')
-        .select('role_name')
+        .select('roles(name)')
         .eq('user_id', authData.user.id)
         .is('deleted_at', null)
 
@@ -112,34 +139,10 @@ export default function LoginPage() {
         return
       }
 
-      // Step 4: Check parental consent for students under 13
-      const primaryRole = roles[0].role_name
-      if (primaryRole === 'student') {
-        const { data: studentData, error: studentError } = await supabase
-          .from('students')
-          .select('id, age_group')
-          .eq('id', authData.user.id)
-          .is('deleted_at', null)
-          .single()
+      const primaryRole =
+        (roles[0] as { roles: { name: string } | null }).roles?.name || ''
 
-        if (!studentError && studentData && studentData.age_group === '10-13') {
-          // Check if parental consent is given
-          const { data: consentData } = await supabase
-            .from('parental_consents')
-            .select('consent_given_at')
-            .eq('student_id', authData.user.id)
-            .single()
-
-          if (!consentData || !consentData.consent_given_at) {
-            setGeneralError('Your account is pending parental consent.')
-            await supabase.auth.signOut()
-            setIsLoading(false)
-            return
-          }
-        }
-      }
-
-      // Step 5: Redirect to role-specific dashboard
+      // Step 4: Final redirect
       if (primaryRole === 'student') {
         router.push('/dashboard/student')
       } else if (primaryRole === 'teacher') {
@@ -215,7 +218,10 @@ export default function LoginPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
-                <Link href="/reset-password" className="text-sm text-indigo-600 hover:underline">
+                <Link
+                  href="/reset-password"
+                  className="text-sm text-indigo-600 hover:underline"
+                >
                   Forgot password?
                 </Link>
               </div>
@@ -263,7 +269,9 @@ export default function LoginPage() {
               <div className="w-full border-t border-gray-300"></div>
             </div>
             <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-white text-gray-500">New to AI Made for All?</span>
+              <span className="px-2 bg-white text-gray-500">
+                New to AI Made for All?
+              </span>
             </div>
           </div>
 

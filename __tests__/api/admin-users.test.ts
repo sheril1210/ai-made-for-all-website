@@ -4,10 +4,10 @@
  * Full TDD coverage for admin operations and audit logging
  */
 
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+//import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { NextRequest } from 'next/server';
 
-jest.mock('@supabase/auth-helpers-nextjs');
+//jest.mock('@supabase/auth-helpers-nextjs');
 jest.mock('next/headers', () => ({
   cookies: jest.fn(),
 }));

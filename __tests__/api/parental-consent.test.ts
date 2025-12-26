@@ -4,11 +4,11 @@
  * Full TDD coverage for consent request and verification flows
  */
 
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+//import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { NextRequest } from 'next/server';
 
 // Mock dependencies
-jest.mock('@supabase/auth-helpers-nextjs');
+//jest.mock('@supabase/auth-helpers-nextjs');
 jest.mock('next/headers', () => ({
   cookies: jest.fn(),
 }));

@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+import { createClient } from '@/utils/supabaseClient';
+
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +15,8 @@ import { Shield, Mail, CheckCircle } from 'lucide-react';
  */
 export default function ParentalConsentPage() {
   const router = useRouter();
-  const supabase = createClientComponentClient();
+  const supabase = createClient();
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [parentEmail, setParentEmail] = useState('');
@@ -51,32 +53,32 @@ export default function ParentalConsentPage() {
 
       setStudentName(profile.full_name);
 
-      // Check if user needs parental consent
-      const { data: student, error: studentError } = await supabase
-        .from('students')
-        .select('age_group')
-        .eq('id', session.user.id)
-        .single();
+      // Check if user is a student
+const { data: student, error: studentError } = await supabase
+  .from('students')
+  .select('age_group')
+  .eq('id', session.user.id)
+  .single();
 
-      if (studentError || !student) {
-        // Not a student or error - shouldn't be on this page
-        router.push('/');
-        return;
-      }
+if (studentError || !student) {
+  // Not a student → send to login
+  router.push('/login');
+  return;
+}
 
-      if (student.age_group !== '10-13') {
-        // Doesn't need parental consent
-        router.push('/');
-        return;
-      }
+// Only allow under‑13 students with pending consent
+const needsConsent =
+  student.age_group === '10-13' &&
+  profile.account_status === 'pending_parental_consent';
 
-      // Check if consent already granted
-      if (profile.account_status === 'active') {
-        router.push('/');
-        return;
-      }
+if (!needsConsent) {
+  // Any other case → go to dashboard (already active / older age)
+  router.push('/dashboard/student');
+  return;
+}
 
-      setLoading(false);
+setLoading(false);
+
     } catch (err) {
       console.error('Error checking user status:', err);
       setError('Failed to load page');

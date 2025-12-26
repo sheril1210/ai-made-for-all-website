@@ -13,11 +13,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { middleware } from '../middleware'
 
 // Mock Supabase client
-jest.mock('@supabase/auth-helpers-nextjs', () => ({
-  createMiddlewareClient: jest.fn(),
-}))
+//jest.mock('@supabase/auth-helpers-nextjs', () => ({
+ // createMiddlewareClient: jest.fn(),
+//}))
 
-const mockCreateMiddlewareClient = require('@supabase/auth-helpers-nextjs').createMiddlewareClient
+//const mockCreateMiddlewareClient = require('@supabase/auth-helpers-nextjs').createMiddlewareClient
 
 describe('Middleware', () => {
   let mockSupabase: any

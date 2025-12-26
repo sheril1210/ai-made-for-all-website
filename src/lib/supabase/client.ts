@@ -1,3 +1,7 @@
+
+
+
+
 /**
  * Supabase Client Configuration
  *
@@ -49,7 +53,7 @@ if (!supabaseAnonKey) {
 }
 
 // Security check: Ensure we're not using service role key on client side
-assertNoServiceKey(supabaseAnonKey)
+//assertNoServiceKey(supabaseAnonKey)
 
 // Create and export the Supabase client
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {

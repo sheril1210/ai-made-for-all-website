@@ -1,7 +1,23 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { createServerClient } from '@supabase/ssr';
+
+function createRouteClient() {
+  const cookieStore = cookies();
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return cookieStore.get(name)?.value;
+        },
+      },
+    }
+  );
+}
 
 const userActionSchema = z.object({
   action: z.enum(['deactivate', 'reactivate', 'reset_password', 'add_role', 'remove_role']),
@@ -9,6 +25,7 @@ const userActionSchema = z.object({
   roleToAdd: z.string().optional(),
   roleToRemove: z.string().optional(),
 });
+
 
 /**
  * GET /api/admin/users/[userId]
@@ -19,7 +36,8 @@ export async function GET(
   { params }: { params: { userId: string } }
 ) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const supabase = createRouteClient();
+
 
     // Verify user is authenticated
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -116,7 +134,7 @@ export async function POST(
   { params }: { params: { userId: string } }
 ) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const supabase = createRouteClient();
 
     // Verify user is authenticated
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();

@@ -1,13 +1,15 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { createServerClient } from '@supabase/ssr';
 
 const createChildSchema = z.object({
   fullName: z.string().min(2).max(100),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   email: z.string().email().optional(),
-  relationship: z.enum(['parent', 'guardian', 'grandparent', 'other']).default('parent'),
+  relationship: z
+    .enum(['parent', 'guardian', 'grandparent', 'other'])
+    .default('parent'),
 });
 
 /**
@@ -17,10 +19,26 @@ const createChildSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const cookieStore = cookies();
 
-    // Verify user is authenticated
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          get(name: string) {
+            return cookieStore.get(name)?.value;
+          },
+        },
+      }
+    );
+
+    // 1) Verify user is authenticated (get session)
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
     if (sessionError || !session) {
       return NextResponse.json(
         { error: 'Unauthorized' },
@@ -28,7 +46,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get parent profile
+    // 2) Get parent profile
     const { data: parentProfile, error: parentError } = await supabase
       .from('profiles')
       .select('full_name, email')
@@ -42,7 +60,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify user has parent role
+    // 3) Verify user has parent role
     const { data: parentRole } = await supabase
       .from('profile_roles')
       .select('role_name')
@@ -58,18 +76,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Parse and validate request body
+    // 4) Parse and validate request body
     const body = await request.json();
-    const { fullName, dateOfBirth, email, relationship } = createChildSchema.parse(body);
+    const { fullName, dateOfBirth, email, relationship } =
+      createChildSchema.parse(body);
 
-    // Calculate age and age group
+    // 5) Calculate age and age group
     const dob = new Date(dateOfBirth);
     const today = new Date();
-    const age = today.getFullYear() - dob.getFullYear();
+    const yearDiff = today.getFullYear() - dob.getFullYear();
     const monthDiff = today.getMonth() - dob.getMonth();
-    const actualAge = monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())
-      ? age - 1
-      : age;
+    const dayDiff = today.getDate() - dob.getDate();
+
+    const actualAge =
+      monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)
+        ? yearDiff - 1
+        : yearDiff;
 
     // Validate age is within range (10-22)
     if (actualAge < 10 || actualAge > 22) {
@@ -79,7 +101,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Determine age group
     let ageGroup: '10-13' | '14-17' | '18-22';
     if (actualAge >= 10 && actualAge <= 13) {
       ageGroup = '10-13';
@@ -89,12 +110,14 @@ export async function POST(request: NextRequest) {
       ageGroup = '18-22';
     }
 
-    // Generate temporary email if not provided
-    const childEmail = email || `${fullName.toLowerCase().replace(/\s+/g, '')}+${Date.now()}@temp.aimadeforall.com`;
+    // 6) Generate temporary email if not provided
+    const childEmail =
+      email ||
+      `${fullName.toLowerCase().replace(/\s+/g, '')}+${
+        Date.now()
+      }@temp.aimadeforall.com`;
 
-    // Create auth user (signup without password - parent-managed account)
-    // Note: In production, this would use Supabase Admin API
-    // For now, we'll create the profile directly
+    // 7) Create auth user (temporary password)
     const tempPassword = crypto.randomUUID();
 
     const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -117,14 +140,14 @@ export async function POST(request: NextRequest) {
 
     const childId = authData.user.id;
 
-    // Create or update profile
+    // 8) Create or update profile
     const { error: profileError } = await supabase
       .from('profiles')
       .upsert({
         id: childId,
         full_name: fullName,
         email: childEmail,
-        account_status: ageGroup === '10-13' ? 'active' : 'active', // Auto-active since parent created it
+        account_status: 'active', // Auto-active since parent created it
       });
 
     if (profileError) {
@@ -135,7 +158,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Add student role
+    // 9) Add student role
     const { error: roleError } = await supabase
       .from('profile_roles')
       .insert({
@@ -145,16 +168,15 @@ export async function POST(request: NextRequest) {
 
     if (roleError) {
       console.error('Error adding student role:', roleError);
+      // continue; not fatal
     }
 
-    // Create student record
-    const { error: studentError } = await supabase
-      .from('students')
-      .insert({
-        id: childId,
-        date_of_birth: dateOfBirth,
-        age_group: ageGroup,
-      });
+    // 10) Create student record
+    const { error: studentError } = await supabase.from('students').insert({
+      id: childId,
+      date_of_birth: dateOfBirth,
+      age_group: ageGroup,
+    });
 
     if (studentError) {
       console.error('Error creating student record:', studentError);
@@ -164,7 +186,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // If under 13, auto-grant parental consent
+    // 11) If under 13, auto-grant parental consent
     if (ageGroup === '10-13') {
       const { error: consentError } = await supabase
         .from('parental_consents')
@@ -177,16 +199,17 @@ export async function POST(request: NextRequest) {
 
       if (consentError) {
         console.error('Error creating consent record:', consentError);
+        // continue; not fatal for linking
       }
     }
 
-    // Create parent-child link with active status
+    // 12) Create parent-child link with active status
     const { data: link, error: linkError } = await supabase
       .from('parent_child_links')
       .insert({
         parent_id: session.user.id,
         child_id: childId,
-        relationship: relationship,
+        relationship,
         status: 'active',
         linked_at: new Date().toISOString(),
       })
@@ -214,7 +237,6 @@ export async function POST(request: NextRequest) {
       linkId: link.id,
       consentAutoGranted: ageGroup === '10-13',
     });
-
   } catch (error) {
     console.error('Error creating child account:', error);
 

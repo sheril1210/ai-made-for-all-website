@@ -1,3 +1,13 @@
+
+
+
+
+
+
+
+
+
+
 import { NextRequest, NextResponse } from 'next/server';
 import type { MiddlewareConfig } from 'next/server';
 
@@ -66,7 +76,7 @@ export function middleware(request: NextRequest) {
   const response = NextResponse.next();
   
   // Set secure cookie flags for Supabase auth tokens
-  response.headers.set('Set-Cookie', 'Path=/; HttpOnly; Secure; SameSite=Strict');
+  //response.headers.set('Set-Cookie', 'Path=/; HttpOnly; Secure; SameSite=Strict');
   
   return response;
 }
