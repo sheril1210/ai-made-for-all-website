@@ -1,0 +1,9 @@
+src/lib/security.ts(116,14): error TS1161: Unterminated regular expression literal.
+src/types/assessment.ts(99,3): error TS1131: Property or signature expected.
+src/types/assessment.ts(102,1): error TS1128: Declaration or statement expected.
+src/types/assessment.ts(199,32): error TS1005: '{' expected.
+src/types/assessment.ts(199,37): error TS1128: Declaration or statement expected.
+src/types/assessment.ts(199,45): error TS1434: Unexpected keyword or identifier.
+src/types/assessment.ts(200,20): error TS1109: Expression expected.
+src/types/assessment.ts(201,22): error TS1109: Expression expected.
+src/types/assessment.ts(201,31): error TS1011: An element access expression should take an argument.

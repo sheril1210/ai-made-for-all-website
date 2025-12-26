@@ -5,6 +5,23 @@
 -- ============================================================================
 
 -- ============================================================================
+-- Helper Function: is_admin() (if not already exists)
+-- ============================================================================
+
+-- Create is_admin() function if it doesn't exist (may have been created in RLS policies migration)
+CREATE OR REPLACE FUNCTION is_admin()
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM profile_roles pr
+    JOIN roles r ON r.id = pr.role_id
+    WHERE pr.user_id = auth.uid()
+      AND r.name = 'admin'
+      AND pr.deleted_at IS NULL
+  );
+$$ LANGUAGE SQL SECURITY DEFINER;
+
+-- ============================================================================
 -- Table: admin_actions (Immutable audit log - NO soft delete)
 -- Story: 2.10 - Admin User Management Interface
 -- ============================================================================

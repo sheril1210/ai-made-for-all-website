@@ -59,18 +59,18 @@ export default function SignupPage() {
   }
 
   const handleRoleChange = (role: SignupFormData['role']) => {
-  setFormData((prev) => ({ ...prev, role }))
+    setFormData((prev) => ({ ...prev, role }))
 
-  if (errors.role) {
-    setErrors((prev) => ({ ...prev, role: undefined }))
+    if (errors.role) {
+      setErrors((prev) => ({ ...prev, role: undefined }))
+    }
   }
-}
 
 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-     console.log('SIGNUP SUBMIT FIRED'); 
+    console.log('SIGNUP SUBMIT FIRED');
     setGeneralError('')
     setErrors({})
     setIsLoading(true)
@@ -110,73 +110,61 @@ export default function SignupPage() {
         return
       }
 
-     // Step 2: Create profile in profiles table
-const { error: profileError } = await supabase
-  .from('profiles')
-  .insert({
-    id: authData.user.id,
-    full_name: validatedData.fullName,
-    email: validatedData.email,
-    account_status:
-      validatedData.role === 'student'
-        ? 'pending_age_verification'
-        : 'active',
-  });
+      // Step 2: Create profile in profiles table
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .insert({
+          id: authData.user.id,
+          full_name: validatedData.fullName,
+          email: validatedData.email,
+          account_status:
+            validatedData.role === 'student'
+              ? 'pending_age_verification'
+              : 'active',
+        })
+
+      if (profileError) {
+        console.error('Profile creation error:', profileError)
+        setGeneralError('Failed to create profile. Please contact support.')
+        setIsLoading(false)
+        return
+      }
 
 
+      // Step 3: Get role_id from roles table
+      const { data: roleData, error: roleLookupError } = await supabase
+        .from('roles')
+        .select('id')
+        .eq('name', validatedData.role)
+        .single()
 
-if (profileError) {
-  console.error('Profile creation error:', profileError)
-  setGeneralError('Failed to create profile. Please contact support.')
-  setIsLoading(false)
-  return
-}
+      if (roleLookupError || !roleData) {
+        setGeneralError('Failed to find role. Please contact support.')
+        console.error('Role lookup error:', roleLookupError)
+        setIsLoading(false)
+        return
+      }
 
+      // Step 4: Assign role in profile_roles table
+      const { error: roleError } = await supabase
+        .from('profile_roles')
+        .insert({
+          user_id: authData.user.id,
+          role_id: roleData.id,
+        })
 
-
-
-      // Step 3: Assign role in profile_roles table
-let roleId: string | null = null
-
-if (validatedData.role === 'student') {
-  roleId = '10cdcae1-2cd4-4884-9fb7-fe651db316b8'
-} else if (validatedData.role === 'teacher') {
-  roleId = '6bd51a99-094b-4050-a779-806c87fce183'
-} else if (validatedData.role === 'parent') {
-  roleId = '72e65bda-c9b4-4af6-9939-d0e6915a3e37'
-} else if (validatedData.role === 'professional') {
-  roleId = '0b1bcc8d-070e-4d30-8f32-f1130cb7ed68'
-}
-
-if (!roleId) {
-  setGeneralError('Invalid role selection. Please try again.')
-  setIsLoading(false)
-  return
-}
-
-const { error: roleError } = await supabase
-  .from('profile_roles')
-  .insert({
-    user_id: authData.user.id,
-    role_id: roleId,
-  })
-
-if (roleError) {
-  setGeneralError('Failed to assign role. Please contact support.')
-  console.error('Role assignment error:', roleError)
-  setIsLoading(false)
-  return
-}
+      if (roleError) {
+        setGeneralError('Failed to assign role. Please contact support.')
+        console.error('Role assignment error:', roleError)
+        setIsLoading(false)
+        return
+      }
 
 
-      // Step 4: Redirect based on role
-// After signup → ALWAYS go to verify email
-// Step 4: After signup → ALWAYS go to verify email
-router.push('/verify-email')
-setIsLoading(false)
-
-
-
+      // Step 5: Redirect based on role
+      // After signup → ALWAYS go to verify email
+      router.push('/verify-email')
+      setIsLoading(false)
     } catch (error) {
       if (error instanceof Error && error.name === 'ZodError') {
         // Handle Zod validation errors
@@ -303,11 +291,10 @@ setIsLoading(false)
                 <button
                   type="button"
                   onClick={() => handleRoleChange('student')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${
-                    formData.role === 'student'
+                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'student'
                       ? 'border-indigo-600 bg-indigo-50'
                       : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                    }`}
                   aria-pressed={formData.role === 'student'}
                 >
                   <div className="font-medium">Student</div>
@@ -317,11 +304,10 @@ setIsLoading(false)
                 <button
                   type="button"
                   onClick={() => handleRoleChange('teacher')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${
-                    formData.role === 'teacher'
+                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'teacher'
                       ? 'border-indigo-600 bg-indigo-50'
                       : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                    }`}
                   aria-pressed={formData.role === 'teacher'}
                 >
                   <div className="font-medium">Teacher</div>
@@ -331,11 +317,10 @@ setIsLoading(false)
                 <button
                   type="button"
                   onClick={() => handleRoleChange('parent')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${
-                    formData.role === 'parent'
+                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'parent'
                       ? 'border-indigo-600 bg-indigo-50'
                       : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                    }`}
                   aria-pressed={formData.role === 'parent'}
                 >
                   <div className="font-medium">Parent</div>
@@ -345,11 +330,10 @@ setIsLoading(false)
                 <button
                   type="button"
                   onClick={() => handleRoleChange('professional')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${
-                    formData.role === 'professional'
+                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'professional'
                       ? 'border-indigo-600 bg-indigo-50'
                       : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                    }`}
                   aria-pressed={formData.role === 'professional'}
                 >
                   <div className="font-medium">Professional</div>

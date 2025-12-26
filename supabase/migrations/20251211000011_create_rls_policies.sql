@@ -14,10 +14,11 @@ CREATE OR REPLACE FUNCTION is_admin()
 RETURNS BOOLEAN AS $$
   SELECT EXISTS (
     SELECT 1
-    FROM profile_roles
-    WHERE user_id = auth.uid()
-      AND role_name = 'admin'
-      AND deleted_at IS NULL
+    FROM profile_roles pr
+    JOIN roles r ON r.id = pr.role_id
+    WHERE pr.user_id = auth.uid()
+      AND r.name = 'admin'
+      AND pr.deleted_at IS NULL
   );
 $$ LANGUAGE SQL SECURITY DEFINER;
 
@@ -36,8 +37,9 @@ $$ LANGUAGE SQL SECURITY DEFINER;
 -- Function: Get all roles for a user
 CREATE OR REPLACE FUNCTION get_user_roles(p_user_id UUID)
 RETURNS TABLE(role_name TEXT) AS $$
-  SELECT pr.role_name
+  SELECT r.name AS role_name
   FROM profile_roles pr
+  JOIN roles r ON r.id = pr.role_id
   WHERE pr.user_id = p_user_id
     AND pr.deleted_at IS NULL;
 $$ LANGUAGE SQL SECURITY DEFINER;

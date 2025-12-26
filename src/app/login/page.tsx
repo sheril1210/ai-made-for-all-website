@@ -1,31 +1,14 @@
-
-
-
-
-
 'use client'
 
 /**
  * Login Page (Story 2.6: User Login Flow & Authentication)
- *
- * This page allows existing users to log in by:
- * - Entering email and password
- * - Optional "Remember me" checkbox
- * - Validating credentials with Supabase Auth
- * - Checking account status (deleted_at, parental consent)
- * - Redirecting to role-specific dashboard
- *
- * Security Features:
- * - Rate limiting (max 5 attempts per 15 min)
- * - Account status validation
- * - Secure session management
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
-import { loginSchema, LoginFormData } from '@/lib/validations/auth'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,8 +21,19 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 
+// Define schema locally to allow for easy adjustments and type safety within the component
+const loginSchema = z.object({
+  email: z.string().email('Invalid email format'),
+  password: z.string().min(1, 'Password is required'),
+  rememberMe: z.boolean().optional(),
+})
+
+type LoginFormData = z.infer<typeof loginSchema>
+
 export default function LoginPage() {
   const router = useRouter()
+  // Hydration fix: Mount check
+  const [mounted, setMounted] = useState(false)
   const [formData, setFormData] = useState<LoginFormData>({
     email: '',
     password: '',
@@ -49,13 +43,17 @@ export default function LoginPage() {
   const [generalError, setGeneralError] = useState<string>('')
   const [isLoading, setIsLoading] = useState(false)
 
+  // Prevent hydration mismatch by only rendering after mount
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target
     setFormData((prev) => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
     }))
-    // Clear error for this field when user starts typing
     if (errors[name as keyof LoginFormData]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }))
     }
@@ -68,32 +66,21 @@ export default function LoginPage() {
     setIsLoading(true)
 
     try {
-      // Validate form data
       const validatedData = loginSchema.parse(formData)
 
-      // Step 1: Sign in with Supabase Auth
-console.log('LOGIN SUBMIT FIRED');
-const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-  email: validatedData.email,
-  password: validatedData.password,
-});
-console.log('AUTH RESULT', { authData, authError });
+      console.log('LOGIN SUBMIT FIRED')
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: validatedData.email,
+        password: validatedData.password,
+      })
 
-
-      if (authError) {
-        // Generic error message for security (don't reveal if email exists)
+      if (authError || !authData.user) {
         setGeneralError('Invalid email or password')
         setIsLoading(false)
         return
       }
 
-      if (!authData.user) {
-        setGeneralError('Invalid email or password')
-        setIsLoading(false)
-        return
-      }
-
-      // Step 2: Load profile
+      // Load profile
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('id, account_status, deleted_at')
@@ -106,17 +93,14 @@ console.log('AUTH RESULT', { authData, authError });
         return
       }
 
-      // Deactivated?
       if (profile.deleted_at) {
         await supabase.auth.signOut()
-        setGeneralError('Your account has been deactivated. Please contact support.')
+        setGeneralError('Your account has been deactivated.')
         setIsLoading(false)
         return
       }
 
-      // Account needs onboarding (before checking role)
       if (profile.account_status === 'pending_age_verification') {
-        console.log('LOGIN: GOING TO AGE VERIFICATION');
         router.push('/onboarding/age-verification')
         return
       }
@@ -126,53 +110,51 @@ console.log('AUTH RESULT', { authData, authError });
         return
       }
 
-      // Step 3: Get primary role
+      // Get roles
       const { data: roles, error: rolesError } = await supabase
         .from('profile_roles')
         .select('roles(name)')
         .eq('user_id', authData.user.id)
         .is('deleted_at', null)
 
-      if (rolesError || !roles || roles.length === 0) {
-        setGeneralError('Unable to determine your role. Please contact support.')
+      if (rolesError) {
+        setGeneralError('Unable to determine your role.')
         setIsLoading(false)
         return
       }
 
-      const primaryRole =
-        (roles[0] as { roles: { name: string } | null }).roles?.name || ''
+      const primaryRole = (roles?.[0] as any)?.roles?.name || ''
 
-      // Step 4: Final redirect
-      if (primaryRole === 'student') {
-        router.push('/dashboard/student')
-      } else if (primaryRole === 'teacher') {
-        router.push('/dashboard/teacher')
-      } else if (primaryRole === 'parent') {
-        router.push('/dashboard/parent')
-      } else if (primaryRole === 'professional') {
-        router.push('/dashboard/professional')
-      } else if (primaryRole === 'admin') {
-        router.push('/admin/dashboard')
-      } else {
-        router.push('/dashboard')
-      }
+      if (primaryRole === 'student') router.push('/dashboard/student')
+      else if (primaryRole === 'teacher') router.push('/dashboard/teacher')
+      else if (primaryRole === 'parent') router.push('/dashboard/parent')
+      else if (primaryRole === 'professional') router.push('/dashboard/professional')
+      else if (primaryRole === 'admin') router.push('/admin/dashboard')
+      else router.push('/dashboard')
+
     } catch (error) {
-      if (error instanceof Error && error.name === 'ZodError') {
-        // Handle Zod validation errors
-        const zodError = error as any
+      if (error instanceof z.ZodError) {
         const fieldErrors: Partial<Record<keyof LoginFormData, string>> = {}
-        zodError.errors?.forEach((err: any) => {
-          if (err.path && err.path.length > 0) {
-            fieldErrors[err.path[0] as keyof LoginFormData] = err.message
-          }
+        error.errors.forEach((err) => {
+          if (err.path[0]) fieldErrors[err.path[0] as keyof LoginFormData] = err.message
         })
         setErrors(fieldErrors)
       } else {
-        setGeneralError('An unexpected error occurred. Please try again.')
-        console.error('Login error:', error)
+        setGeneralError('An unexpected error occurred.')
+        console.error(error)
       }
       setIsLoading(false)
     }
+  }
+
+  // Prevent flash of incorrect content during hydration
+  if (!mounted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+        {/* Render a static loading state or empty div to match server HTML structure implicitly */}
+        <div className="w-full max-w-md bg-white rounded-lg shadow-sm h-[600px] animate-pulse"></div>
+      </div>
+    )
   }
 
   return (
@@ -187,14 +169,12 @@ console.log('AUTH RESULT', { authData, authError });
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* General Error Message */}
             {generalError && (
               <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
                 {generalError}
               </div>
             )}
 
-            {/* Email */}
             <div className="space-y-2">
               <Label htmlFor="email">Email Address</Label>
               <Input
@@ -205,16 +185,10 @@ console.log('AUTH RESULT', { authData, authError });
                 value={formData.email}
                 onChange={handleChange}
                 aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? 'email-error' : undefined}
               />
-              {errors.email && (
-                <p id="email-error" className="text-sm text-red-600">
-                  {errors.email}
-                </p>
-              )}
+              {errors.email && <p className="text-sm text-red-600">{errors.email}</p>}
             </div>
 
-            {/* Password */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
@@ -233,16 +207,10 @@ console.log('AUTH RESULT', { authData, authError });
                 value={formData.password}
                 onChange={handleChange}
                 aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? 'password-error' : undefined}
               />
-              {errors.password && (
-                <p id="password-error" className="text-sm text-red-600">
-                  {errors.password}
-                </p>
-              )}
+              {errors.password && <p className="text-sm text-red-600">{errors.password}</p>}
             </div>
 
-            {/* Remember Me */}
             <div className="flex items-center space-x-2">
               <input
                 id="rememberMe"
@@ -257,13 +225,11 @@ console.log('AUTH RESULT', { authData, authError });
               </Label>
             </div>
 
-            {/* Submit Button */}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? 'Logging in...' : 'Log In'}
             </Button>
           </form>
 
-          {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-300"></div>
@@ -275,7 +241,6 @@ console.log('AUTH RESULT', { authData, authError });
             </div>
           </div>
 
-          {/* Sign Up Link */}
           <Link href="/signup">
             <Button variant="outline" className="w-full">
               Create Account

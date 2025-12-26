@@ -24,11 +24,47 @@ export function assertNoServiceKey(key: string | undefined): void {
     );
   }
 
-  // Service role keys are typically longer and contain "service" in metadata
-  const isServiceKey =
-    key.includes('service') ||
-    key.length > 60 ||  // Service keys are longer than anon keys
-    key.startsWith('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJzZXJ2aWNlX3JvbGUi');  // JWT service role prefix
+  // Check for service role key using multiple reliable methods
+  let isServiceKey = false;
+
+  // Method 1: Check for JWT service role prefix (most reliable)
+  // This is the base64-encoded JWT header + payload start for service_role
+  const serviceRoleJwtPrefix = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJzZXJ2aWNlX3JvbGUi';
+  if (key.startsWith(serviceRoleJwtPrefix)) {
+    isServiceKey = true;
+  }
+
+  // Method 2: Try to decode JWT and check role field (if it's a JWT)
+  // Browser-compatible base64 decoding
+  if (!isServiceKey && key.includes('.')) {
+    try {
+      const parts = key.split('.');
+      if (parts.length >= 2) {
+        // Decode the payload (second part) - browser-compatible base64url decode
+        const base64Url = parts[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = decodeURIComponent(
+          atob(base64)
+            .split('')
+            .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+            .join('')
+        );
+        const payload = JSON.parse(jsonPayload);
+        // Check if role is "service_role"
+        if (payload.role === 'service_role') {
+          isServiceKey = true;
+        }
+      }
+    } catch (error) {
+      // Not a valid JWT or can't decode - that's okay, continue with other checks
+    }
+  }
+
+  // Method 3: Check for "service_role" string (more specific than just "service")
+  // Only check this if it's not already identified as service key
+  if (!isServiceKey && key.toLowerCase().includes('service_role')) {
+    isServiceKey = true;
+  }
 
   if (isServiceKey) {
     throw new Error(

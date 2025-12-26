@@ -8,13 +8,23 @@
 -- Enums
 -- ============================================================================
 
-CREATE TYPE regional_content_type_enum AS ENUM (
-  'case_study',
-  'real_world_example',
-  'cultural_context'
-);
+-- Create enum only if it doesn't exist (idempotent)
+DO $$ BEGIN
+  CREATE TYPE regional_content_type_enum AS ENUM (
+    'case_study',
+    'real_world_example',
+    'cultural_context'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;;
 
-CREATE TYPE region_enum AS ENUM ('UAE', 'India', 'Global');
+-- Create enum only if it doesn't exist (idempotent)
+DO $$ BEGIN
+  CREATE TYPE region_enum AS ENUM ('UAE', 'India', 'Global');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
 
 -- ============================================================================
 -- Table: regional_content (Regional examples and case studies)
@@ -40,14 +50,15 @@ COMMENT ON COLUMN regional_content.content_type IS 'Type of regional content: ca
 COMMENT ON COLUMN regional_content.sequence IS 'Display order within region for this module';
 
 -- Indexes
-CREATE INDEX idx_regional_content_module_id ON regional_content(module_id) WHERE deleted_at IS NULL;
-CREATE INDEX idx_regional_content_region ON regional_content(region) WHERE deleted_at IS NULL;
-CREATE INDEX idx_regional_content_sequence ON regional_content(module_id, region, sequence) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_regional_content_module_id ON regional_content(module_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_regional_content_region ON regional_content(region) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_regional_content_sequence ON regional_content(module_id, region, sequence) WHERE deleted_at IS NULL;
 
 -- Enable RLS
 ALTER TABLE regional_content ENABLE ROW LEVEL SECURITY;
 
--- RLS Policies
+-- RLS Policies (drop if exists to make idempotent)
+DROP POLICY IF EXISTS "Anyone can read regional content for published courses" ON regional_content;
 CREATE POLICY "Anyone can read regional content for published courses"
   ON regional_content FOR SELECT
   USING (
@@ -62,6 +73,7 @@ CREATE POLICY "Anyone can read regional content for published courses"
     AND deleted_at IS NULL
   );
 
+DROP POLICY IF EXISTS "Admins can manage regional content" ON regional_content;
 CREATE POLICY "Admins can manage regional content"
   ON regional_content FOR ALL
   USING (
@@ -74,11 +86,13 @@ CREATE POLICY "Admins can manage regional content"
     )
   );
 
+DROP POLICY IF EXISTS "Service role can manage regional content" ON regional_content;
 CREATE POLICY "Service role can manage regional content"
   ON regional_content FOR ALL
   USING (auth.jwt() ->> 'role' = 'service_role');
 
 -- Trigger for updated_at
+DROP TRIGGER IF EXISTS regional_content_updated_at ON regional_content;
 CREATE TRIGGER regional_content_updated_at
 BEFORE UPDATE ON regional_content
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
@@ -106,13 +120,14 @@ COMMENT ON COLUMN module_files.file_size IS 'File size in bytes';
 COMMENT ON COLUMN module_files.file_type IS 'MIME type (e.g., application/pdf, application/msword)';
 
 -- Indexes
-CREATE INDEX idx_module_files_module_id ON module_files(module_id) WHERE deleted_at IS NULL;
-CREATE INDEX idx_module_files_display_order ON module_files(module_id, display_order) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_module_files_module_id ON module_files(module_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_module_files_display_order ON module_files(module_id, display_order) WHERE deleted_at IS NULL;
 
 -- Enable RLS
 ALTER TABLE module_files ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
+DROP POLICY IF EXISTS "Enrolled users can read module files" ON module_files;
 CREATE POLICY "Enrolled users can read module files"
   ON module_files FOR SELECT
   USING (
@@ -129,6 +144,7 @@ CREATE POLICY "Enrolled users can read module files"
     AND deleted_at IS NULL
   );
 
+DROP POLICY IF EXISTS "Admins can manage module files" ON module_files;
 CREATE POLICY "Admins can manage module files"
   ON module_files FOR ALL
   USING (
@@ -141,11 +157,13 @@ CREATE POLICY "Admins can manage module files"
     )
   );
 
+DROP POLICY IF EXISTS "Service role can manage module files" ON module_files;
 CREATE POLICY "Service role can manage module files"
   ON module_files FOR ALL
   USING (auth.jwt() ->> 'role' = 'service_role');
 
 -- Trigger for updated_at
+DROP TRIGGER IF EXISTS module_files_updated_at ON module_files;
 CREATE TRIGGER module_files_updated_at
 BEFORE UPDATE ON module_files
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

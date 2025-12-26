@@ -4,7 +4,7 @@
 const cspHeader = `
   default-src 'self';
   script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://*.sentry.io;
-  style-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline' blob:;
   img-src 'self' blob: data: https:;
   font-src 'self' data:;
   connect-src 'self' https://*.supabase.co https://*.sentry.io https://vercel.live wss:;
@@ -17,7 +17,7 @@ const cspHeader = `
 `;
 
 const nextConfig = {
-  reactStrictMode: true,
+  reactStrictMode: false,
 
   // Story 11.9: Browser Compatibility & Polyfills
   // Transpilation configuration for browser support (NFR49, NFR50)

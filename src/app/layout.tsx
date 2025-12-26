@@ -1,9 +1,15 @@
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
   title: 'AI Made For All',
-  description: 'AI learning platform',
+  description: 'Making AI accessible for everyone',
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
 }
 
 export default function RootLayout({
@@ -12,8 +18,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   )
 }

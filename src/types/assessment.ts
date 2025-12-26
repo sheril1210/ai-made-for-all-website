@@ -96,7 +96,7 @@ export interface AssessmentResult {
   assessment: Assessment
   questions: QuestionWithAnswers[]
   totalPoints: number
-  passingSc ore: number
+  passingScore: number
   isPartiallyGraded: boolean
   attemptsRemaining: number | null
 }
@@ -196,7 +196,7 @@ export interface StudentPerformanceItem {
   failedAttempts: number
 }
 
-export interface StrugglingStu dent extends StudentPerformanceItem {
+export interface StrugglingStudent extends StudentPerformanceItem {
   lastAttemptScore?: number
   recommendedActions?: string[]
 }

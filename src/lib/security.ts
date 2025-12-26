@@ -9,7 +9,7 @@ import DOMPurify from 'isomorphic-dompurify';
  */
 export function sanitizeInput(input: string): string {
   if (!input) return '';
-  
+
   return DOMPurify.sanitize(input, {
     ALLOWED_TAGS: [],
     ALLOWED_ATTR: [],
@@ -63,7 +63,7 @@ export function validateFileUpload(file: File) {
     };
   }
 
-  const maxSize = FILE_TYPE_LIMITS[file.type];
+  const maxSize = FILE_TYPE_LIMITS[file.type as keyof typeof FILE_TYPE_LIMITS];
   if (file.size > maxSize) {
     return {
       valid: false,
@@ -113,7 +113,7 @@ export function generateCSPNonce(): string {
 export function escapeSqlInput(input: string): string {
   return input
     .replace(/'/g, "''")
-    .replace(/\/g, '\\')
+    .replace(/\\/g, '\\\\')
     .replace(/\0/g, '\0');
 }
 
