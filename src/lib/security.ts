@@ -109,12 +109,13 @@ export function generateCSPNonce(): string {
 
 /**
  * Validate and sanitize SQL input to prevent injection
+ * (Basic escaping for strings, use parameterized queries where possible)
  */
 export function escapeSqlInput(input: string): string {
+  if (!input) return '';
   return input
     .replace(/'/g, "''")
-    .replace(/\\/g, '\\\\')
-    .replace(/\0/g, '\0');
+    .replace(/\\/g, '\\\\');
 }
 
 /**

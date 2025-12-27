@@ -1,6 +1,7 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createServerComponentClient } from '@/lib/supabase/server';
+import { cookies } from 'next/headers';
 import { ProfessionalDashboard } from '@/components/analytics/ProfessionalDashboard';
 
 /**
@@ -23,7 +24,7 @@ export const metadata = {
 };
 
 export default async function ProfessionalDashboardPage() {
-  const supabase = createClient();
+  const supabase = createServerComponentClient(cookies());
 
   // Get current user
   const {

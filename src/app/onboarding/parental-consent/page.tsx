@@ -2,246 +2,253 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/utils/supabaseClient';
-
-import { Button } from '@/components/ui/button';
+import { supabase } from '@/lib/supabase/client';
+import { Shield, Info, Loader2, CheckCircle, XCircle, Mail, ArrowRight } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Shield, Mail, CheckCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 /**
  * Story 2.4: Parental Consent Request Form
- * Student-facing page where they enter parent email to request consent
+ * Modern, simple, and clean UI design for parental consent.
  */
 export default function ParentalConsentPage() {
-  const router = useRouter();
-  const supabase = createClient();
+    const router = useRouter();
 
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [parentEmail, setParentEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [studentName, setStudentName] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [parentEmail, setParentEmail] = useState('');
+    const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState(false);
+    const [studentName, setStudentName] = useState('');
 
-  useEffect(() => {
-    checkUserStatus();
-  }, []);
+    useEffect(() => {
+        checkUserStatus();
+    }, []);
 
-  async function checkUserStatus() {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
+    async function checkUserStatus() {
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
 
-      if (!session) {
-        router.push('/login');
-        return;
-      }
+            if (!session) {
+                router.push('/login');
+                return;
+            }
 
-      // Get user profile
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('full_name, account_status')
-        .eq('id', session.user.id)
-        .single();
+            // Get user profile
+            const { data: profile, error: profileError } = await supabase
+                .from('profiles')
+                .select('full_name, account_status')
+                .eq('id', session.user.id)
+                .single();
 
-      if (profileError) {
-        console.error('Error fetching profile:', profileError);
-        setError('Failed to load profile');
-        setLoading(false);
-        return;
-      }
+            if (profileError) {
+                console.error('Error fetching profile:', profileError);
+                setError('Failed to load profile');
+                setLoading(false);
+                return;
+            }
 
-      setStudentName(profile.full_name);
+            setStudentName(profile.full_name || 'Student');
 
-      // Check if user is a student
-const { data: student, error: studentError } = await supabase
-  .from('students')
-  .select('age_group')
-  .eq('id', session.user.id)
-  .single();
+            // If account is already active, they don't need to be here
+            if (profile.account_status === 'active') {
+                router.push('/dashboard/student');
+                return;
+            }
 
-if (studentError || !student) {
-  // Not a student → send to login
-  router.push('/login');
-  return;
-}
+            setLoading(false);
 
-// Only allow under‑13 students with pending consent
-const needsConsent =
-  student.age_group === '10-13' &&
-  profile.account_status === 'pending_parental_consent';
-
-if (!needsConsent) {
-  // Any other case → go to dashboard (already active / older age)
-  router.push('/dashboard/student');
-  return;
-}
-
-setLoading(false);
-
-    } catch (err) {
-      console.error('Error checking user status:', err);
-      setError('Failed to load page');
-      setLoading(false);
+        } catch (err) {
+            console.error('Error checking user status:', err);
+            setError('Failed to load page');
+            setLoading(false);
+        }
     }
-  }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
+    async function handleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        setError(null);
+        setSubmitting(true);
 
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
+        try {
+            const { data: { session } } = await supabase.auth.getSession();
 
-      if (!session) {
-        setError('Please log in again');
-        setSubmitting(false);
-        return;
-      }
+            if (!session) {
+                setError('Please log in again');
+                setSubmitting(false);
+                return;
+            }
 
-      const response = await fetch('/api/parental-consent/request', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          studentId: session.user.id,
-          parentEmail: parentEmail,
-        }),
-      });
+            const response = await fetch('/api/parental-consent/request', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    studentId: session.user.id,
+                    parentEmail: parentEmail,
+                }),
+            });
 
-      const data = await response.json();
+            const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to send consent request');
-      }
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to send consent request');
+            }
 
-      setSuccess(true);
-    } catch (err: any) {
-      console.error('Error requesting consent:', err);
-      setError(err.message || 'Failed to send consent request');
-    } finally {
-      setSubmitting(false);
+            setSuccess(true);
+        } catch (err: any) {
+            console.error('Error requesting consent:', err);
+            setError(err.message || 'Failed to send consent request');
+        } finally {
+            setSubmitting(false);
+        }
     }
-  }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
-          <div className="text-center">
-            <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
-              Consent Request Sent!
-            </h1>
-            <p className="text-gray-600 mb-6">
-              We've sent an email to <strong>{parentEmail}</strong> with instructions to provide consent.
-            </p>
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-              <h2 className="font-semibold text-blue-900 mb-2">What happens next?</h2>
-              <ol className="text-left text-blue-800 space-y-2 text-sm">
-                <li>1. Your parent will receive an email</li>
-                <li>2. They review and sign the consent form</li>
-                <li>3. You'll get an email when approved</li>
-                <li>4. You can start learning!</li>
-              </ol>
+    if (loading) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-slate-50">
+                <div className="flex flex-col items-center gap-4 text-slate-500">
+                    <Loader2 className="w-8 h-8 animate-spin" />
+                    <p className="font-medium">Loading...</p>
+                </div>
             </div>
-            <p className="text-sm text-gray-500">
-              You can close this window. We'll email you when your account is ready.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+        );
+    }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
-        <div className="text-center mb-6">
-          <Shield className="w-12 h-12 text-blue-600 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            Parental Consent Required
-          </h1>
-          <p className="text-gray-600">
-            Hi {studentName}!
-          </p>
-        </div>
+    return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-lg">
+                <Card className="border-none shadow-xl shadow-slate-200/50 rounded-2xl overflow-hidden bg-white">
+                    <CardHeader className="bg-slate-900 text-white p-8 text-center">
+                        <CardTitle className="text-2xl font-bold tracking-tight text-white mb-2">
+                            Parental Consent Form
+                        </CardTitle>
+                        <CardDescription className="text-slate-400">
+                            Safe learning starts with parental approval
+                        </CardDescription>
+                    </CardHeader>
 
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-          <p className="text-yellow-900 text-sm">
-            Because you're under 13, we need your parent's permission to continue.
-            This helps keep you safe online.
-          </p>
-        </div>
+                    <CardContent className="p-8 space-y-8">
+                        {/* COPPA Notice */}
+                        <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-100 rounded-xl text-blue-800">
+                            <Shield className="w-5 h-5 shrink-0" />
+                            <span className="font-bold text-sm uppercase tracking-wide">COPPA Compliance Protocol</span>
+                        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <Label htmlFor="parentEmail" className="text-gray-900">
-              Parent's Email Address *
-            </Label>
-            <Input
-              id="parentEmail"
-              type="email"
-              value={parentEmail}
-              onChange={(e) => setParentEmail(e.target.value)}
-              placeholder="parent@example.com"
-              required
-              disabled={submitting}
-              className="mt-1"
-            />
-            <p className="text-sm text-gray-500 mt-1">
-              We'll send your parent a consent form. They need to approve before you can use the platform.
-            </p>
-          </div>
+                        {/* Personalized Greeting */}
+                        <div className="space-y-3">
+                            <h2 className="text-2xl font-bold text-slate-900">Hi {studentName}! 👋</h2>
+                            <p className="text-slate-600 leading-relaxed font-medium">
+                                Because you&apos;re under 13, we need your parent&apos;s permission to continue your professional AI journey.
+                            </p>
+                        </div>
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <p className="text-red-800 text-sm">{error}</p>
+                        <hr className="border-slate-100" />
+
+                        {/* Simple Form */}
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                            <div className="space-y-3">
+                                <Label htmlFor="parentEmail" className="text-slate-700 font-bold ml-1">
+                                    Parent&apos;s Email Address *
+                                </Label>
+                                <div className="relative">
+                                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                    <Input
+                                        id="parentEmail"
+                                        type="email"
+                                        value={parentEmail}
+                                        onChange={(e) => setParentEmail(e.target.value)}
+                                        placeholder="parent@example.com"
+                                        required
+                                        disabled={submitting || success}
+                                        className="pl-11 py-6 bg-slate-50/50 border-slate-200 rounded-xl focus:bg-white transition-all text-base"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Info Callout */}
+                            <div className="flex gap-4 p-4 bg-slate-50 rounded-xl text-sm leading-relaxed border border-slate-100">
+                                <Info className="w-5 h-5 text-blue-500 shrink-0" />
+                                <p className="text-slate-600 font-medium italic">
+                                    We&apos;ll send your parent a secure consent form. They need to approve before your account can be activated.
+                                </p>
+                            </div>
+
+                            {/* What Happens Next - Simplified */}
+                            <div className="space-y-4">
+                                <h3 className="font-bold text-slate-900 text-sm uppercase tracking-widest px-1">How it works:</h3>
+                                <div className="grid grid-cols-1 gap-2">
+                                    {[
+                                        "1. Email sent to your parent",
+                                        "2. They review and sign digitally",
+                                        "3. You get notified via email",
+                                        "4. Start learning immediately!"
+                                    ].map((step, i) => (
+                                        <div key={i} className="flex items-center gap-3 p-3 bg-white border border-slate-50 rounded-xl text-sm text-slate-600 font-semibold shadow-sm shadow-slate-100">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                                            {step}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* Main Button */}
+                            <div className="pt-2">
+                                {!success ? (
+                                    <Button
+                                        type="submit"
+                                        disabled={submitting || !parentEmail}
+                                        className="w-full py-7 text-lg font-bold rounded-xl shadow-lg hover:shadow-primary/20 transition-all flex items-center justify-center gap-2 group"
+                                    >
+                                        {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
+                                        Send Consent Request
+                                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                                    </Button>
+                                ) : (
+                                    <div className="bg-emerald-50 border border-emerald-100 text-emerald-700 p-6 rounded-xl text-center font-bold flex flex-col gap-2 items-center animate-in zoom-in-95">
+                                        <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center mb-1">
+                                            <CheckCircle className="w-6 h-6 text-emerald-600" />
+                                        </div>
+                                        Request Sent Successfully!
+                                        <p className="text-sm font-medium text-emerald-600/70">Check your parent&apos;s terminal/email.</p>
+                                    </div>
+                                )}
+                            </div>
+                        </form>
+
+                        {/* Error Handling */}
+                        {error && (
+                            <div className="p-4 bg-rose-50 border border-rose-100 rounded-xl text-rose-600 text-sm font-bold flex items-center gap-3">
+                                <XCircle className="w-5 h-5" />
+                                Error: {error}
+                            </div>
+                        )}
+
+                        <div className="pt-6 border-t border-slate-50 flex flex-col items-center gap-4">
+                            {success && (
+                                <button
+                                    onClick={() => router.push('/login')}
+                                    className="text-slate-500 hover:text-slate-900 text-sm font-bold transition-colors underline"
+                                >
+                                    Back to Login
+                                </button>
+                            )}
+                            <button
+                                onClick={async () => {
+                                    await supabase.auth.signOut();
+                                    router.push('/login');
+                                }}
+                                className="text-xs text-slate-400 font-bold hover:text-slate-600 uppercase tracking-widest transition-colors"
+                            >
+                                Differrent Account? Log out
+                            </button>
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
-          )}
-
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h2 className="font-semibold text-blue-900 mb-2">What happens next:</h2>
-            <ol className="text-blue-800 space-y-2 text-sm">
-              <li>1. We'll email your parent</li>
-              <li>2. They review and sign the form</li>
-              <li>3. You'll get an email when approved</li>
-              <li>4. You can start learning!</li>
-            </ol>
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={submitting || !parentEmail}
-          >
-            {submitting ? (
-              <>
-                <Mail className="w-4 h-4 mr-2 animate-pulse" />
-                Sending...
-              </>
-            ) : (
-              <>
-                <Mail className="w-4 h-4 mr-2" />
-                Send Consent Request
-              </>
-            )}
-          </Button>
-        </form>
-      </div>
-    </div>
-  );
+        </div>
+    );
 }

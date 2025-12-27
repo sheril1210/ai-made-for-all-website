@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getChildQAActivity } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
-import { getProfile } from '@/lib/db/queries';
+import { getProfileForSelf } from '@/lib/db/queries';
 
 /**
  * GET /api/parent/activity/qa?childId={childId}
@@ -15,7 +15,7 @@ import { getProfile } from '@/lib/db/queries';
 export async function GET(req: NextRequest) {
   try {
     // Get authenticated parent
-    const supabase = createServerClient();
+    const supabase = await createServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Verify user is a parent
-    const profile = await getProfile(user.id);
+    const profile = await getProfileForSelf(user.id);
     if (!profile || profile.role !== 'parent') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

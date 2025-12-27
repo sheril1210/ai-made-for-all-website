@@ -6,9 +6,9 @@
  */
 
 import DOMPurify from 'isomorphic-dompurify';
-import BadWords from 'bad-words';
+import { Filter } from 'bad-words';
 
-const profanityFilter = new BadWords();
+const profanityFilter = new Filter();
 
 /**
  * Sanitize HTML content to prevent XSS attacks

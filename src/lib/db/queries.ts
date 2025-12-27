@@ -108,3 +108,14 @@ export async function getProfileForAdmin(userId: string) {
   if (error) throw new Error(`Failed to fetch profile: ${error.message}`);
   return data;
 }
+
+export async function getUserRole(userId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("profile_roles")
+    .select("role:roles(name)")
+    .eq("user_id", userId)
+    .single();
+
+  if (error || !data) return null;
+  return (data.role as any)?.name || null;
+}

@@ -1,29 +1,7 @@
-
-
-
-
-
-
-
 'use client'
 
 /**
  * Sign Up Page (Story 2.2: Multi-Role Registration Flow)
- *
- * This page allows new users to create an account by:
- * - Entering email, password, and full name
- * - Selecting their role (student, teacher, parent, professional)
- * - Creating a profile in Supabase Auth and profiles table
- * - Assigning the selected role via profile_roles table
- *
- * Flow:
- * 1. User fills registration form
- * 2. Form validates with Zod schema
- * 3. Supabase Auth creates user account
- * 4. Profile created in profiles table
- * 5. Role assigned in profile_roles table
- * 6. If student is selected, redirect to age verification (Story 2.3)
- * 7. Otherwise, redirect to role-specific onboarding
  */
 
 import { useState } from 'react'
@@ -34,10 +12,25 @@ import { signupSchema, SignupFormData } from '@/lib/validations/auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  GraduationCap,
+  Presentation,
+  Users,
+  Briefcase,
+  ArrowRight,
+  ArrowLeft,
+  Sparkles,
+  Loader2,
+  CheckCircle2,
+  Calendar
+} from 'lucide-react'
+
+type SignupStep = 'role' | 'details'
 
 export default function SignupPage() {
   const router = useRouter()
+  const [step, setStep] = useState<SignupStep>('role')
   const [formData, setFormData] = useState<SignupFormData>({
     email: '',
     password: '',
@@ -52,25 +45,18 @@ export default function SignupPage() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
-    // Clear error for this field when user starts typing
     if (errors[name as keyof SignupFormData]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }))
     }
   }
 
-  const handleRoleChange = (role: SignupFormData['role']) => {
+  const handleRoleSelect = (role: SignupFormData['role']) => {
     setFormData((prev) => ({ ...prev, role }))
-
-    if (errors.role) {
-      setErrors((prev) => ({ ...prev, role: undefined }))
-    }
+    setStep('details')
   }
-
-
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    console.log('SIGNUP SUBMIT FIRED');
     setGeneralError('')
     setErrors({})
     setIsLoading(true)
@@ -87,16 +73,13 @@ export default function SignupPage() {
           data: {
             full_name: validatedData.fullName,
           },
-          emailRedirectTo: `${window.location.origin}/verify-email`,
+          emailRedirectTo: `${window.location.origin}/login`,
         },
       })
 
       if (authError) {
-        // Handle common auth errors
         if (authError.message.includes('already registered')) {
-          setGeneralError('This email is already in use. Please log in or use a different email.')
-        } else if (authError.message.includes('Password')) {
-          setGeneralError('Password is too weak. Please choose a stronger password.')
+          setGeneralError('This email is already in use. Please log in instead.')
         } else {
           setGeneralError(authError.message)
         }
@@ -124,242 +107,236 @@ export default function SignupPage() {
         })
 
       if (profileError) {
-        console.error('Profile creation error:', profileError)
         setGeneralError('Failed to create profile. Please contact support.')
         setIsLoading(false)
         return
       }
 
-
-      // Step 3: Get role_id from roles table
-      const { data: roleData, error: roleLookupError } = await supabase
+      // Step 3: Assign role
+      const { data: roleData } = await supabase
         .from('roles')
         .select('id')
         .eq('name', validatedData.role)
         .single()
 
-      if (roleLookupError || !roleData) {
-        setGeneralError('Failed to find role. Please contact support.')
-        console.error('Role lookup error:', roleLookupError)
-        setIsLoading(false)
-        return
+      if (roleData) {
+        await supabase
+          .from('profile_roles')
+          .insert({
+            user_id: authData.user.id,
+            role_id: roleData.id,
+          })
       }
 
-      // Step 4: Assign role in profile_roles table
-      const { error: roleError } = await supabase
-        .from('profile_roles')
-        .insert({
-          user_id: authData.user.id,
-          role_id: roleData.id,
-        })
-
-      if (roleError) {
-        setGeneralError('Failed to assign role. Please contact support.')
-        console.error('Role assignment error:', roleError)
-        setIsLoading(false)
-        return
+      // Redirect based on role
+      if (validatedData.role === 'student') {
+        router.push('/onboarding/age-verification')
+      } else if (validatedData.role === 'teacher') {
+        router.push('/dashboard/teacher')
+      } else if (validatedData.role === 'parent') {
+        router.push('/dashboard/parent')
+      } else if (validatedData.role === 'professional') {
+        router.push('/dashboard/professional')
+      } else {
+        router.push('/dashboard')
       }
 
-
-      // Step 5: Redirect based on role
-      // After signup → ALWAYS go to verify email
-      router.push('/verify-email')
-      setIsLoading(false)
-    } catch (error) {
-      if (error instanceof Error && error.name === 'ZodError') {
-        // Handle Zod validation errors
-        const zodError = error as any
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
         const fieldErrors: Partial<Record<keyof SignupFormData, string>> = {}
-        zodError.errors?.forEach((err: any) => {
-          if (err.path && err.path.length > 0) {
-            fieldErrors[err.path[0] as keyof SignupFormData] = err.message
-          }
+        error.errors?.forEach((err: any) => {
+          if (err.path?.[0]) fieldErrors[err.path[0] as keyof SignupFormData] = err.message
         })
         setErrors(fieldErrors)
       } else {
         setGeneralError('An unexpected error occurred. Please try again.')
-        console.error('Signup error:', error)
       }
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="text-4xl font-bold text-indigo-600">AI Made for All</div>
+    <div className="min-h-screen flex items-center justify-center bg-background relative overflow-hidden p-4">
+      {/* Background shapes */}
+      <div className="absolute top-0 right-0 w-[50%] h-[50%] bg-blue-50/50 rounded-full blur-[100px] -z-10 animate-pulse" />
+      <div className="absolute bottom-0 left-0 w-[50%] h-[50%] bg-indigo-50/50 rounded-full blur-[100px] -z-10 animate-pulse" style={{ animationDelay: '3s' }} />
+
+      <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+        {/* Left Side: Branding/Visual */}
+        <div className="hidden lg:flex flex-col space-y-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium w-fit">
+            <Sparkles className="w-4 h-4" />
+            <span>Join 10,000+ AI Learners</span>
           </div>
-          <CardTitle className="text-2xl font-bold">Join AI Made for All</CardTitle>
-          <CardDescription>Start your AI literacy journey today</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* General Error Message */}
-            {generalError && (
-              <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
-                {generalError}
-              </div>
-            )}
-
-            {/* Full Name */}
-            <div className="space-y-2">
-              <Label htmlFor="fullName">Full Name</Label>
-              <Input
-                id="fullName"
-                name="fullName"
-                type="text"
-                placeholder="John Doe"
-                value={formData.fullName}
-                onChange={handleChange}
-                aria-invalid={!!errors.fullName}
-                aria-describedby={errors.fullName ? 'fullName-error' : undefined}
-              />
-              {errors.fullName && (
-                <p id="fullName-error" className="text-sm text-red-600">
-                  {errors.fullName}
-                </p>
-              )}
-            </div>
-
-            {/* Email */}
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@example.com"
-                value={formData.email}
-                onChange={handleChange}
-                aria-invalid={!!errors.email}
-                aria-describedby={errors.email ? 'email-error' : undefined}
-              />
-              {errors.email && (
-                <p id="email-error" className="text-sm text-red-600">
-                  {errors.email}
-                </p>
-              )}
-            </div>
-
-            {/* Password */}
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="Min. 8 characters"
-                value={formData.password}
-                onChange={handleChange}
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? 'password-error' : undefined}
-              />
-              <p className="text-xs text-gray-500">Min. 8 characters</p>
-              {errors.password && (
-                <p id="password-error" className="text-sm text-red-600">
-                  {errors.password}
-                </p>
-              )}
-            </div>
-
-            {/* Confirm Password */}
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                placeholder="Re-enter password"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                aria-invalid={!!errors.confirmPassword}
-                aria-describedby={errors.confirmPassword ? 'confirmPassword-error' : undefined}
-              />
-              {errors.confirmPassword && (
-                <p id="confirmPassword-error" className="text-sm text-red-600">
-                  {errors.confirmPassword}
-                </p>
-              )}
-            </div>
-
-            {/* Role Selection */}
-            <div className="space-y-3">
-              <Label>I am a...</Label>
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => handleRoleChange('student')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'student'
-                      ? 'border-indigo-600 bg-indigo-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  aria-pressed={formData.role === 'student'}
-                >
-                  <div className="font-medium">Student</div>
-                  <div className="text-sm text-gray-600">Learning AI concepts</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleRoleChange('teacher')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'teacher'
-                      ? 'border-indigo-600 bg-indigo-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  aria-pressed={formData.role === 'teacher'}
-                >
-                  <div className="font-medium">Teacher</div>
-                  <div className="text-sm text-gray-600">Teaching AI literacy</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleRoleChange('parent')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'parent'
-                      ? 'border-indigo-600 bg-indigo-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  aria-pressed={formData.role === 'parent'}
-                >
-                  <div className="font-medium">Parent</div>
-                  <div className="text-sm text-gray-600">Supporting my child&apos;s learning</div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleRoleChange('professional')}
-                  className={`w-full p-3 text-left border-2 rounded-lg transition-colors ${formData.role === 'professional'
-                      ? 'border-indigo-600 bg-indigo-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  aria-pressed={formData.role === 'professional'}
-                >
-                  <div className="font-medium">Professional</div>
-                  <div className="text-sm text-gray-600">Advancing my career with AI</div>
-                </button>
-              </div>
-              {errors.role && (
-                <p className="text-sm text-red-600">{errors.role}</p>
-              )}
-            </div>
-
-            {/* Submit Button */}
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Creating Account...' : 'Create Account'}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex justify-center">
-          <p className="text-sm text-gray-600">
-            Already have an account?{' '}
-            <Link href="/login" className="text-indigo-600 hover:underline font-medium">
-              Log in
-            </Link>
+          <h1 className="text-5xl font-extrabold tracking-tight text-neutral-900 leading-tight">
+            The Future of <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-blue-600">AI Education</span> <br />
+            is Here.
+          </h1>
+          <p className="text-xl text-neutral-600 max-w-md">
+            Personalized learning paths for everyone, from middle school to professional careers.
           </p>
-        </CardFooter>
-      </Card>
+
+          <div className="space-y-4 pt-8">
+            {[
+              "Age-appropriate curricula",
+              "Interactive AI simulations",
+              "Career-ready certifications",
+              "Safe & COPPA compliant"
+            ].map((feature, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-secondary" />
+                <span className="text-neutral-700 font-medium">{feature}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right Side: Signup Form */}
+        <div className="w-full max-w-md mx-auto">
+          <div className="text-center lg:hidden mb-8">
+            <h1 className="text-3xl font-bold">Join AI Made for All</h1>
+            <p className="text-neutral-500 mt-2">Start your journey today</p>
+          </div>
+
+          <Card className="border-none shadow-[0_20px_50px_rgba(0,0,0,0.08)] bg-white/90 backdrop-blur-xl">
+            <CardHeader>
+              <div className="flex items-center justify-between mb-2">
+                {step === 'details' && (
+                  <button
+                    onClick={() => setStep('role')}
+                    className="flex items-center text-sm text-neutral-500 hover:text-primary transition-colors"
+                  >
+                    <ArrowLeft className="w-4 h-4 mr-1" />
+                    Back
+                  </button>
+                )}
+                <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                  {step === 'role' ? 'Step 1 of 2' : 'Step 2 of 2'}
+                </div>
+              </div>
+              <CardTitle className="text-2xl font-bold">
+                {step === 'role' ? "I'm joining as a..." : 'Create your account'}
+              </CardTitle>
+              <CardDescription>
+                {step === 'role' ? 'Select the role that fits you best' : `Signing up as a ${formData.role}`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {step === 'role' ? (
+                <div className="grid grid-cols-1 gap-3">
+                  {[
+                    { id: 'student', title: 'Student', desc: 'Learning AI concepts', icon: GraduationCap, color: 'text-blue-600', bg: 'bg-blue-50' },
+                    { id: 'teacher', title: 'Teacher', desc: 'Educating others', icon: Presentation, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+                    { id: 'parent', title: 'Parent', desc: 'Supporting my child', icon: Users, color: 'text-green-600', bg: 'bg-green-50' },
+                    { id: 'professional', title: 'Professional', desc: 'Advancing career', icon: Briefcase, color: 'text-amber-600', bg: 'bg-amber-50' }
+                  ].map((role) => (
+                    <button
+                      key={role.id}
+                      onClick={() => handleRoleSelect(role.id as any)}
+                      className="flex items-center p-4 border-2 border-neutral-100 rounded-2xl hover:border-primary hover:bg-primary/[0.02] transition-all group text-left"
+                    >
+                      <div className={`p-3 rounded-xl ${role.bg} ${role.color} mr-4 transition-transform group-hover:scale-110`}>
+                        <role.icon className="w-6 h-6" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="font-bold text-neutral-900">{role.title}</div>
+                        <div className="text-xs text-neutral-500">{role.desc}</div>
+                      </div>
+                      <ArrowRight className="w-5 h-5 text-neutral-300 group-hover:text-primary transition-colors" />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {generalError && (
+                    <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl animate-in fade-in slide-in-from-top-1">
+                      {generalError}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Label htmlFor="fullName">Full Name</Label>
+                    <Input
+                      id="fullName"
+                      name="fullName"
+                      placeholder="Jane Doe"
+                      value={formData.fullName}
+                      onChange={handleChange}
+                      className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                    />
+                    {errors.fullName && <p className="text-xs text-red-500">{errors.fullName}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email Address</Label>
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      placeholder="jane@example.com"
+                      value={formData.email}
+                      onChange={handleChange}
+                      className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                    />
+                    {errors.email && <p className="text-xs text-red-500">{errors.email}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="password">Password</Label>
+                      <Input
+                        id="password"
+                        name="password"
+                        type="password"
+                        placeholder="••••••••"
+                        value={formData.password}
+                        onChange={handleChange}
+                        className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                      />
+                      {errors.password && <p className="text-xs text-red-500">{errors.password}</p>}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="confirmPassword">Confirm</Label>
+                      <Input
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        type="password"
+                        placeholder="••••••••"
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                        className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                      />
+                      {errors.confirmPassword && <p className="text-xs text-red-500">{errors.confirmPassword}</p>}
+                    </div>
+                  </div>
+
+                  {formData.role === 'student' && (
+                    <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex gap-3 text-sm text-blue-800">
+                      <Calendar className="w-5 h-5 flex-shrink-0" />
+                      <p>Note: Students will be asked to verify their age in the next step to ensure safe learning.</p>
+                    </div>
+                  )}
+
+                  <Button type="submit" className="w-full py-6 text-base font-semibold rounded-xl hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]" disabled={isLoading}>
+                    {isLoading ? (
+                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating Account...</>
+                    ) : (
+                      'Create Account'
+                    )}
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+
+          <p className="mt-8 text-center text-sm text-neutral-500">
+            Already have an account?{' '}
+            <Link href="/login" className="text-primary font-bold hover:underline underline-offset-4">Log in</Link>
+          </p>
+        </div>
+      </div>
     </div>
   )
 }

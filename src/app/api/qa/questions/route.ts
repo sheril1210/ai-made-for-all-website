@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createQuestion, getQuestionsForCourse } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
-import { getProfile } from '@/lib/db/queries';
+import { getProfileForSelf } from '@/lib/db/queries';
 
 /**
  * POST /api/qa/questions
@@ -16,7 +16,7 @@ import { getProfile } from '@/lib/db/queries';
 export async function POST(req: NextRequest) {
   try {
     // Get authenticated user
-    const supabase = createServerClient();
+    const supabase = await createServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get user profile for age
-    const profile = await getProfile(user.id);
+    const profile = await getProfileForSelf(user.id);
     if (!profile) {
       return NextResponse.json(
         { error: 'User profile not found' },

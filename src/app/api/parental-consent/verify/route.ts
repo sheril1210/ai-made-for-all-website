@@ -1,5 +1,4 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
+import { createAdminClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -18,7 +17,7 @@ const verifyConsentSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const supabase = createAdminClient();
 
     // Parse and validate request body
     const body = await request.json();
@@ -87,21 +86,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get student name for confirmation email
+    // Get student details for notification email
     const { data: student } = await supabase
       .from('profiles')
-      .select('full_name, email')
+      .select('email, full_name')
       .eq('id', consentRecord.student_id)
       .single();
 
-    // TODO: Send confirmation email to student
-    // "Your account is now active!"
+    // Send confirmation email to student
+    if (student?.email) {
+      try {
+        const { emailService } = await import('@/lib/email-service');
+        await emailService.sendAccountActivatedEmail(student.email, student.full_name || 'Student');
+      } catch (emailErr) {
+        console.error('Failed to send activation email:', emailErr);
+      }
+    }
     console.log('Student account activated:', student?.email);
 
     return NextResponse.json({
       success: true,
       message: 'Consent granted successfully. The student account is now active.',
-      studentName: student?.full_name,
+      studentName: (student as any)?.full_name,
     });
 
   } catch (error) {
@@ -127,7 +133,7 @@ export async function POST(request: NextRequest) {
  */
 export async function GET(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const supabase = createAdminClient();
 
     const searchParams = request.nextUrl.searchParams;
     const token = searchParams.get('token');

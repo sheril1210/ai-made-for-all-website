@@ -74,37 +74,81 @@ export function generateUniqueFilename(originalName: string): string {
 }
 
 /**
- * Upload video
+ * Validates file for a specific context
+ */
+export function validateFile(
+  file: File,
+  context: 'course-videos' | 'course-documents' | 'course-thumbnails' | 'module-images'
+): { valid: boolean; error?: string } {
+  const type = context === 'course-videos' ? 'video' :
+    context === 'course-documents' ? 'document' :
+      'image';
+
+  const typeValidation = validateFileType(file, ALLOWED_TYPES[type as keyof typeof ALLOWED_TYPES]);
+  if (!typeValidation.valid) return typeValidation;
+
+  const sizeValidation = validateFileSize(file, FILE_SIZE_LIMITS[type as keyof typeof FILE_SIZE_LIMITS]);
+  if (!sizeValidation.valid) return sizeValidation;
+
+  return { valid: true };
+}
+
+/**
+ * Formats file size to human readable string
+ */
+export function formatFileSize(bytes: number): string {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+/**
+ * Delete file wrapper
+ */
+export async function deleteFile(bucket: string, path: string) {
+  return deleteStorageFile(bucket, path);
+}
+
+/**
+ * Upload video with progress and signal support
  */
 export async function uploadVideo(
-  file: File
-): Promise<{ path: string; size: number; error?: string }> {
-  const typeValidation = validateFileType(file, ALLOWED_TYPES.video)
-  if (!typeValidation.valid) {
-    return { path: '', size: 0, error: typeValidation.error }
-  }
-
-  const sizeValidation = validateFileSize(file, FILE_SIZE_LIMITS.video)
-  if (!sizeValidation.valid) {
-    return { path: '', size: 0, error: sizeValidation.error }
+  file: File,
+  onProgress?: (progress: number) => void,
+  signal?: AbortSignal
+): Promise<{ success: boolean; url: string; error?: string }> {
+  const validation = validateFile(file, 'course-videos');
+  if (!validation.valid) {
+    return { success: false, url: '', error: validation.error };
   }
 
   try {
-    const filename = generateUniqueFilename(file.name)
-    const path = `videos/${filename}`
+    const filename = generateUniqueFilename(file.name);
+    const path = `videos/${filename}`;
 
     const { error, data } = await supabase.storage
       .from('course-videos')
-      .upload(path, file, { cacheControl: '3600', upsert: false })
+      .upload(path, file, {
+        cacheControl: '3600',
+        upsert: false,
+      });
 
     if (error) {
-      return { path: '', size: 0, error: error.message }
+      return { success: false, url: '', error: error.message };
     }
 
-    return { path: data?.path || path, size: file.size }
+    if (onProgress) onProgress(100);
+
+    const { data: { publicUrl } } = supabase.storage
+      .from('course-videos')
+      .getPublicUrl(path);
+
+    return { success: true, url: publicUrl };
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-    return { path: '', size: 0, error: errorMessage }
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    return { success: false, url: '', error: errorMessage };
   }
 }
 
@@ -113,33 +157,32 @@ export async function uploadVideo(
  */
 export async function uploadDocument(
   file: File
-): Promise<{ path: string; size: number; error?: string }> {
-  const typeValidation = validateFileType(file, ALLOWED_TYPES.document)
-  if (!typeValidation.valid) {
-    return { path: '', size: 0, error: typeValidation.error }
-  }
-
-  const sizeValidation = validateFileSize(file, FILE_SIZE_LIMITS.document)
-  if (!sizeValidation.valid) {
-    return { path: '', size: 0, error: sizeValidation.error }
+): Promise<{ success: boolean; url: string; error?: string }> {
+  const validation = validateFile(file, 'course-documents');
+  if (!validation.valid) {
+    return { success: false, url: '', error: validation.error };
   }
 
   try {
-    const filename = generateUniqueFilename(file.name)
-    const path = `documents/${filename}`
+    const filename = generateUniqueFilename(file.name);
+    const path = `documents/${filename}`;
 
     const { error, data } = await supabase.storage
       .from('course-documents')
-      .upload(path, file, { cacheControl: '3600', upsert: false })
+      .upload(path, file, { cacheControl: '3600', upsert: false });
 
     if (error) {
-      return { path: '', size: 0, error: error.message }
+      return { success: false, url: '', error: error.message };
     }
 
-    return { path: data?.path || path, size: file.size }
+    const { data: { publicUrl } } = supabase.storage
+      .from('course-documents')
+      .getPublicUrl(path);
+
+    return { success: true, url: publicUrl };
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-    return { path: '', size: 0, error: errorMessage }
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    return { success: false, url: '', error: errorMessage };
   }
 }
 
@@ -149,33 +192,32 @@ export async function uploadDocument(
 export async function uploadImage(
   file: File,
   bucket: 'course-thumbnails' | 'module-images' = 'course-thumbnails'
-): Promise<{ path: string; size: number; error?: string }> {
-  const typeValidation = validateFileType(file, ALLOWED_TYPES.image)
-  if (!typeValidation.valid) {
-    return { path: '', size: 0, error: typeValidation.error }
-  }
-
-  const sizeValidation = validateFileSize(file, FILE_SIZE_LIMITS.image)
-  if (!sizeValidation.valid) {
-    return { path: '', size: 0, error: sizeValidation.error }
+): Promise<{ success: boolean; url: string; error?: string }> {
+  const validation = validateFile(file, bucket);
+  if (!validation.valid) {
+    return { success: false, url: '', error: validation.error };
   }
 
   try {
-    const filename = generateUniqueFilename(file.name)
-    const path = `images/${filename}`
+    const filename = generateUniqueFilename(file.name);
+    const path = `images/${filename}`;
 
     const { error, data } = await supabase.storage
       .from(bucket)
-      .upload(path, file, { cacheControl: '3600', upsert: false })
+      .upload(path, file, { cacheControl: '3600', upsert: false });
 
     if (error) {
-      return { path: '', size: 0, error: error.message }
+      return { success: false, url: '', error: error.message };
     }
 
-    return { path: data?.path || path, size: file.size }
+    const { data: { publicUrl } } = supabase.storage
+      .from(bucket)
+      .getPublicUrl(path);
+
+    return { success: true, url: publicUrl };
   } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-    return { path: '', size: 0, error: errorMessage }
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    return { success: false, url: '', error: errorMessage };
   }
 }
 

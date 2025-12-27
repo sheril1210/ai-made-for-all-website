@@ -1,4 +1,4 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ const requestConsentSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
+    const supabase = createRouteHandlerClient(cookies());
 
     // Verify user is authenticated
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -31,15 +31,16 @@ export async function POST(request: NextRequest) {
     const { studentId, parentEmail } = requestConsentSchema.parse(body);
 
     // Verify the requesting user is the student or an admin
+    // This read operation uses the user's Supabase client to enforce ownership RLS
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('id')
+      .select('id, full_name')
       .eq('id', studentId)
       .single();
 
     if (profileError || !profile) {
       return NextResponse.json(
-        { error: 'Student not found' },
+        { error: 'Student profile access denied or not found' },
         { status: 404 }
       );
     }
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
 
     if (studentError || !student) {
       return NextResponse.json(
-        { error: 'Student record not found' },
+        { error: 'Student record not found or access denied' },
         { status: 404 }
       );
     }
@@ -65,13 +66,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // USE ADMIN CLIENT FOR WRITE OPERATIONS
+    // This bypasses RLS for sensitive system operations after validation
+    const adminSupabase = createAdminClient();
+
     // Generate unique consent token
     const consentToken = crypto.randomUUID();
     const tokenExpiresAt = new Date();
     tokenExpiresAt.setDate(tokenExpiresAt.getDate() + 7); // 7 days expiry
 
     // Check if consent request already exists
-    const { data: existingConsent } = await supabase
+    const { data: existingConsent } = await adminSupabase
       .from('parental_consents')
       .select('id, consent_given_at')
       .eq('student_id', studentId)
@@ -84,44 +89,61 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create or update consent record
-    const { data: consent, error: consentError } = await supabase
-      .from('parental_consents')
-      .upsert({
-        student_id: studentId,
-        parent_email: parentEmail,
-        consent_token: consentToken,
-        token_expires_at: tokenExpiresAt.toISOString(),
-      }, {
-        onConflict: 'student_id'
-      })
-      .select()
-      .single();
+    // Get student name for the email
+    const studentName = (profile as any).full_name || 'Your child';
 
-    if (consentError) {
-      console.error('Error creating consent record:', consentError);
-      return NextResponse.json(
-        { error: 'Failed to create consent request' },
-        { status: 500 }
-      );
+    // Create or update consent record using a manual upsert pattern if student_id uniquely identifies the record
+    // Note: If no unique constraint exists on student_id, upsert with onConflict will fail.
+    // We'll use a standard insert or update based on existence.
+    let consent;
+    if (existingConsent) {
+      const { data, error: updateErr } = await adminSupabase
+        .from('parental_consents')
+        .update({
+          parent_email: parentEmail,
+          consent_token: consentToken,
+          token_expires_at: tokenExpiresAt.toISOString(),
+        })
+        .eq('id', existingConsent.id)
+        .select()
+        .single();
+
+      if (updateErr) throw updateErr;
+      consent = data;
+    } else {
+      const { data, error: insertErr } = await adminSupabase
+        .from('parental_consents')
+        .insert({
+          student_id: studentId,
+          parent_email: parentEmail,
+          consent_token: consentToken,
+          token_expires_at: tokenExpiresAt.toISOString(),
+        })
+        .select()
+        .single();
+
+      if (insertErr) throw insertErr;
+      consent = data;
     }
 
-    // Send consent email via Supabase Auth
-    // Note: This uses Supabase's email service with custom template
-    const consentUrl = `${process.env.NEXT_PUBLIC_APP_URL}/parental-consent/verify?token=${consentToken}`;
+    // Send consent email
+    const consentUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/parental-consent/verify?token=${consentToken}`;
 
-    // TODO: Implement email sending via Supabase or email service
-    // For now, we'll log the URL (in production, this would send an actual email)
-    console.log('Consent URL:', consentUrl);
+    try {
+      const { emailService } = await import('@/lib/email-service');
+      await emailService.sendParentalConsentEmail(parentEmail, studentName, consentUrl);
+    } catch (emailErr) {
+      console.error('Failed to send consent email:', emailErr);
+    }
 
     // Update profile status to pending_parental_consent
-    const { error: updateError } = await supabase
+    const { error: profileUpdateErr } = await adminSupabase
       .from('profiles')
       .update({ account_status: 'pending_parental_consent' })
       .eq('id', studentId);
 
-    if (updateError) {
-      console.error('Error updating profile status:', updateError);
+    if (profileUpdateErr) {
+      console.error('Error updating profile status:', profileUpdateErr);
     }
 
     return NextResponse.json({

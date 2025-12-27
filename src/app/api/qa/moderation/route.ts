@@ -24,7 +24,7 @@ import { getUserRole } from '@/lib/db/queries';
 export async function GET(req: NextRequest) {
   try {
     // Get authenticated user
-    const supabase = createServerClient();
+    const supabase = await createServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -119,7 +119,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     // Get authenticated user
-    const supabase = createServerClient();
+    const supabase = await createServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();

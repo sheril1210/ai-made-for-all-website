@@ -197,8 +197,8 @@ export interface StudentPerformanceItem {
 }
 
 export interface StrugglingStudent extends StudentPerformanceItem {
-  lastAttemptScore?: number
-  recommendedActions?: string[]
+  lastAttemptScore?: number;
+  recommendedActions?: string[];
 }
 
 export interface RecentAssessmentItem {

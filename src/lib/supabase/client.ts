@@ -28,7 +28,8 @@
  * @see docs/architecture/enforcement/service-role-boundary.md
  */
 
-import { createClient } from '@supabase/supabase-js'
+// Use @supabase/ssr for better session management and cookie syncing
+import { createBrowserClient } from '@supabase/ssr'
 import { assertNoServiceKey } from './assertNoServiceKey'
 
 // Get environment variables
@@ -36,36 +37,17 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 // Validate environment variables exist
-if (!supabaseUrl) {
-  throw new Error(
-    'Missing NEXT_PUBLIC_SUPABASE_URL environment variable.\n' +
-    'Please set it in your .env.local file.\n' +
-    'Example: NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co'
-  )
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Missing Supabase environment variables')
 }
-
-if (!supabaseAnonKey) {
-  throw new Error(
-    'Missing NEXT_PUBLIC_SUPABASE_ANON_KEY environment variable.\n' +
-    'Please set it in your .env.local file.\n' +
-    'You can find this key in your Supabase project settings.'
-  )
-}
-
-// Security check: Ensure we're not using service role key on client side
-//assertNoServiceKey(supabaseAnonKey)
 
 // Create and export the Supabase client
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-  },
-})
+export const supabase = createBrowserClient(supabaseUrl, supabaseAnonKey)
 
 // Export alternate names for compatibility
 export const supabaseClient = supabase
 
-// Export createClient function for use in other modules
-export { createClient }
+// Export createClient function that returns the existing instance
+export function createClient() {
+  return supabase
+}
