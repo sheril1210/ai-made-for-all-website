@@ -1,4 +1,4 @@
-# Story 2.12: Universal Soft Delete Pattern & Documentation
+# Story 2.12: Universal Soft Delete Pattern & Documentation [COMPLETED]
 
 **Epic:** Epic 2 - Multi-Role Authentication System
 

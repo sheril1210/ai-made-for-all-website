@@ -57,7 +57,7 @@ So that **the platform can apply age-appropriate policies and COPPA compliance**
 │  └──────┘  └──────┘  └──────────┘         │
 │                                             │
 │  [i] We use this to show you age-          │
-│      appropriate content and ensure        │
+│      appropriate content and ensure     
 │      COPPA compliance                      │
 │                                             │
 │  [validation error message area]           │

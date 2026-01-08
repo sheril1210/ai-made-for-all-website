@@ -13,7 +13,6 @@ const cspHeader = `
   base-uri 'self';
   form-action 'self';
   frame-ancestors 'none';
-  upgrade-insecure-requests;
 `;
 
 const nextConfig = {
@@ -30,6 +29,14 @@ const nextConfig = {
   // Enable image optimization for Core Web Vitals (LCP improvement)
   images: {
     formats: ['image/webp', 'image/avif'],
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'kxbckhnufifkdcjxfjlz.supabase.co',
+        port: '',
+        pathname: '/storage/v1/object/public/**',
+      },
+    ],
   },
 
   // Enable compression for gzip and brotli

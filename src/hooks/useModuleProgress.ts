@@ -2,18 +2,17 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   getCourseModules,
   getModuleProgress,
   upsertModuleProgress,
-  updateProgressPercentage,
   markModuleComplete,
-  startLearningSession,
-  endLearningSession,
   getCourseProgress,
   getLastAccessedCourse,
   getLearningHistory,
   getLearningStatistics,
+  getContinueLearningNode,
 } from '@/lib/api/modules';
 import type { ModuleWithProgress, ModuleProgress, LearningSession } from '@/types/module';
 
@@ -104,9 +103,34 @@ export function useMarkModuleComplete() {
   });
 }
 
+export function useMarkSupplementaryViewed() {
+  const queryClient = useQueryClient();
+  const router = useRouter(); // Requires import from next/navigation
+
+  return useMutation({
+    mutationFn: ({
+      moduleId,
+      courseId,
+    }: {
+      moduleId: string;
+      courseId: string;
+    }) => markSupplementaryViewedAction(moduleId, courseId),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: ['module-progress', undefined, variables.moduleId],
+      });
+      queryClient.invalidateQueries({ queryKey: ['module-progress'] });
+      router.refresh();
+    },
+  });
+}
+
 // ============================================================================
 // Autosave Hook
 // ============================================================================
+
+import { updateProgressAction, startSessionAction, endSessionAction, heartbeatSessionAction, markSupplementaryViewedAction } from '@/actions/progress-actions';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 
 /**
  * Automatically save progress at intervals
@@ -127,6 +151,7 @@ export function useProgressAutosave({
 }) {
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const progressRef = useRef<number>(0);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -136,8 +161,18 @@ export function useProgressAutosave({
     if (!enabled || progressRef.current === 0) return;
 
     setIsSaving(true);
+    setError(null);
     try {
-      await updateProgressPercentage(userId, moduleId, progressRef.current);
+      if (!navigator.onLine) {
+        throw new Error('Offline');
+      }
+
+      const result = await updateProgressAction(moduleId, courseId, progressRef.current);
+
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to save progress');
+      }
+
       setLastSaved(new Date());
 
       // Invalidate queries
@@ -147,8 +182,9 @@ export function useProgressAutosave({
       queryClient.invalidateQueries({
         queryKey: ['course-progress', userId, courseId],
       });
-    } catch (error) {
-      console.error('Failed to save progress:', error);
+    } catch (err) {
+      console.error('Failed to save progress:', err);
+      setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setIsSaving(false);
     }
@@ -158,16 +194,26 @@ export function useProgressAutosave({
     (percentage: number) => {
       progressRef.current = Math.min(100, Math.max(0, percentage));
 
-      // Debounce: Clear existing timeout and set new one
+      // Throttle: Only save if enough time has passed since last save
+      // AND we are not currently saving
+      const now = Date.now();
+      const lastSavedTime = lastSaved ? lastSaved.getTime() : 0;
+
+      if (!isSaving && (now - lastSavedTime >= interval)) {
+        saveProgress();
+      }
+
+      // Also ensure we save if this is likely the final update (e.g. paused or ended)
+      // We use a trailing debounce for this case to catch the "last" update
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
 
       timeoutRef.current = setTimeout(() => {
         saveProgress();
-      }, interval);
+      }, 1000); // 1 second trailing debounce
     },
-    [saveProgress, interval]
+    [saveProgress, interval, isSaving, lastSaved]
   );
 
   // Save on unmount
@@ -186,6 +232,7 @@ export function useProgressAutosave({
     updateProgress,
     isSaving,
     lastSaved,
+    error
   };
 }
 
@@ -206,17 +253,29 @@ export function useLearningSession({
   enabled?: boolean;
 }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
   const [sessionDuration, setSessionDuration] = useState(0);
+  const durationRef = useRef(0);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Sync ref
+  useEffect(() => {
+    durationRef.current = sessionDuration;
+  }, [sessionDuration]);
+
+  // Handle session lifecycle
   useEffect(() => {
     if (!enabled || !userId || !moduleId) return;
 
-    // Start session
+    let isActive = true;
+
     const startSession = async () => {
       try {
-        const session = await startLearningSession(userId, moduleId);
-        setSessionId(session.id);
+        const result = await startSessionAction(moduleId);
+        if (isActive && result.success && result.sessionId) {
+          setSessionId(result.sessionId);
+          sessionIdRef.current = result.sessionId;
+        }
       } catch (error) {
         console.error('Failed to start learning session:', error);
       }
@@ -224,21 +283,42 @@ export function useLearningSession({
 
     startSession();
 
-    // Track duration
+    // Track duration & heartbeat
     intervalRef.current = setInterval(() => {
-      setSessionDuration((prev) => prev + 1);
+      setSessionDuration((prev) => {
+        const newDuration = prev + 1;
+
+        // Heartbeat every 30 seconds
+        if (newDuration % 30 === 0 && sessionIdRef.current) {
+          heartbeatSessionAction(sessionIdRef.current).catch(err =>
+            console.error('Heartbeat failed', err)
+          );
+        }
+        return newDuration;
+      });
     }, 1000);
 
-    // End session on unmount
     return () => {
-      if (sessionId) {
-        endLearningSession(sessionId).catch((error) =>
+      isActive = false;
+      const currentSessionId = sessionIdRef.current;
+      const finalDuration = durationRef.current;
+
+      if (currentSessionId && finalDuration > 0) {
+        // Optimistically clean up
+        endSessionAction(currentSessionId, finalDuration).catch((error) =>
           console.error('Failed to end learning session:', error)
         );
       }
+
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }
+
+      // Reset state for next session if any (component reuse)
+      sessionIdRef.current = null;
+      setSessionId(null);
+      setSessionDuration(0);
+      durationRef.current = 0;
     };
   }, [userId, moduleId, enabled]);
 
@@ -260,6 +340,8 @@ export function useLastAccessedCourse(userId: string) {
   });
 }
 
+
+
 // ============================================================================
 // Learning History Hook
 // ============================================================================
@@ -267,7 +349,7 @@ export function useLastAccessedCourse(userId: string) {
 export function useLearningHistory(userId: string, limit = 50) {
   return useQuery({
     queryKey: ['learning-history', userId, limit],
-    queryFn: () => getLearningHistory(userId, limit),
+    queryFn: () => getLearningHistory(userId, { limit }),
     enabled: !!userId,
   });
 }

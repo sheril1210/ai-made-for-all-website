@@ -1,0 +1,175 @@
+// Overall Progress Component (Epic 4, Story 4.10)
+'use client';
+
+import * as React from 'react';
+import { CircularProgress } from '@/components/ui/circular-progress';
+import { Card, CardContent } from '@/components/ui/card';
+import { Trophy, Clock, BookOpen, Star } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { useQuery } from '@tanstack/react-query';
+
+interface OverallStats {
+    totalModulesCompleted: number;
+    totalModulesTotal: number;
+    totalTimeSeconds: number;
+    overallPercentage: number;
+    currentStage: string;
+}
+
+export function OverallProgress({ userId }: { userId: string }) {
+    const supabase = createClient();
+
+    // Fetch overall progress stats
+    const { data: stats, isLoading } = useQuery({
+        queryKey: ['overall-progress', userId],
+        queryFn: async (): Promise<OverallStats> => {
+            // 1. Get all enrollments for total courses/modules calculation
+            // For simplicity/performance, we might want a dedicated RPC for this stats aggregation
+            // But let's try to compose it from available tables first or assume an RPC exists/we create one.
+            // Given constraints, I'll simulate "All Modules" from enrollments + module_progress
+
+            // Fetch all module progress for this user
+            const { data: progressData, error: progressError } = await supabase
+                .from('module_progress')
+                .select('status, time_spent_seconds, module_id')
+                .eq('user_id', userId)
+                .is('deleted_at', null);
+
+            if (progressError) throw progressError;
+
+            // Calculate totals
+            const totalModulesCompleted = progressData?.filter(p => p.status === 'completed').length || 0;
+            const totalTimeSeconds = progressData?.reduce((acc, curr) => acc + (curr.time_spent_seconds || 0), 0) || 0;
+
+            // For "Total Modules" count, we ideally need count of modules in *enrolled* courses.
+            const { data: enrollments } = await supabase
+                .from('enrollments')
+                .select('course_id')
+                .eq('user_id', userId)
+                .is('deleted_at', null);
+
+            let totalModulesTotal = 0;
+            if (enrollments && enrollments.length > 0) {
+                // This assumes we can get total modules count easily. 
+                // A simple approach: count distinct modules in these courses.
+                // Let's rely on an estimate or separate query.
+                // Better: Use a simple RPC or assume a fixed "Target" for now if RPC is complex to add in this step.
+                // Let's use a rough estimate based on enrollment * avg modules or fetch. 
+                // Let's fetch actual count of modules for enrolled courses.
+                const courseIds = enrollments.map(e => e.course_id);
+                const { count } = await supabase
+                    .from('modules')
+                    .select('*', { count: 'exact', head: true })
+                    .in('course_id', courseIds)
+                    .is('deleted_at', null); // Assuming modules table has course_id
+
+                totalModulesTotal = count || 0;
+            }
+
+            // Percentage
+            const overallPercentage = totalModulesTotal > 0
+                ? Math.round((totalModulesCompleted / totalModulesTotal) * 100)
+                : 0;
+
+            // Mock Stage for now (Epic 6 dependency)
+            let currentStage = 'Novice';
+            if (overallPercentage > 20) currentStage = 'Advanced Beginner';
+            if (overallPercentage > 40) currentStage = 'Competent';
+            if (overallPercentage > 60) currentStage = 'Proficient';
+            if (overallPercentage > 80) currentStage = 'Expert';
+
+            return {
+                totalModulesCompleted,
+                totalModulesTotal,
+                totalTimeSeconds,
+                overallPercentage,
+                currentStage
+            };
+        },
+        enabled: !!userId,
+    });
+
+    if (isLoading) {
+        return (
+            <Card className="border-none shadow-xl shadow-slate-200/50 bg-white h-full min-h-[200px] animate-pulse">
+                <CardContent className="p-6 flex items-center justify-center">
+                    <div className="h-32 w-32 rounded-full bg-slate-100" />
+                </CardContent>
+            </Card>
+        );
+    }
+
+    if (!stats) return null;
+
+    const hours = Math.floor(stats.totalTimeSeconds / 3600);
+
+    return (
+        <Card className="border-none shadow-xl shadow-slate-200/50 bg-white relative overflow-hidden h-full">
+            {/* Background decoration */}
+            <div className="absolute top-0 right-0 -mr-12 -mt-12 h-40 w-40 rounded-full bg-indigo-50 opacity-50 blur-3xl" />
+
+            <CardContent className="p-6 relative z-10">
+                <h3 className="text-lg font-black text-slate-900 mb-6 flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-amber-500" />
+                    Overall Statistics
+                </h3>
+
+                <div className="flex flex-col sm:flex-row items-center gap-8">
+                    {/* Circular Progress */}
+                    <div className="flex-shrink-0">
+                        <CircularProgress
+                            value={stats.overallPercentage}
+                            size={140}
+                            strokeWidth={12}
+                            showPercentage={true}
+                            label="Complete"
+                        />
+                    </div>
+
+                    {/* Stats List */}
+                    <div className="flex-1 space-y-5 w-full">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
+                                    <BookOpen size={18} />
+                                </div>
+                                <div>
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Modules</div>
+                                    <div className="font-bold text-slate-900">
+                                        <span className="text-blue-600">{stats.totalModulesCompleted}</span>
+                                        <span className="text-slate-400 mx-1">/</span>
+                                        {stats.totalModulesTotal} completed
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 rounded-lg bg-purple-50 text-purple-600">
+                                    <Clock size={18} />
+                                </div>
+                                <div>
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Time Spent</div>
+                                    <div className="font-bold text-slate-900">{hours} hours learning</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                                    <Star size={18} />
+                                </div>
+                                <div>
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Current Stage</div>
+                                    <div className="font-bold text-slate-900">{stats.currentStage} 🌿</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}

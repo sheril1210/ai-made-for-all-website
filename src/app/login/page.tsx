@@ -1,285 +1,294 @@
-'use client'
+'use client';
 
 /**
- * Login Page (Story 2.6: User Login Flow & Authentication)
+ * Story 2.6: User Login Flow & Authentication
+ * Fully refined and high-end login experience.
  */
 
-import { useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
-import { z } from 'zod'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Shield, Sparkles, Mail, Lock, ArrowRight, Loader2 } from 'lucide-react'
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase/client';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useSearchParams } from 'next/navigation';
+import { Shield, Sparkles, Mail, Lock, ArrowRight, Loader2, Info } from 'lucide-react';
 
-// Define schema locally to allow for easy adjustments and type safety within the component
 const loginSchema = z.object({
-  email: z.string().email('Invalid email format'),
+  email: z.string().email('Please enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
   rememberMe: z.boolean().optional(),
-})
+});
 
-type LoginFormData = z.infer<typeof loginSchema>
+type LoginFormData = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const router = useRouter()
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectPath = searchParams.get('redirect');
+  const errorCode = searchParams.get('error');
 
   const [formData, setFormData] = useState<LoginFormData>({
     email: '',
     password: '',
     rememberMe: false,
-  })
-  const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({})
-  const [generalError, setGeneralError] = useState<string>('')
-  const [isLoading, setIsLoading] = useState(false)
+  });
+  const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({});
+  const [generalError, setGeneralError] = useState<string>(
+    errorCode === 'account_deactivated' ? 'Your account has been deactivated. Please contact support.' : ''
+  );
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type } = e.target
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }))
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name as keyof LoginFormData]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }))
+      setErrors((prev) => ({ ...prev, [name]: undefined }));
     }
-  }
+  };
 
   const handleCheckboxChange = (checked: boolean) => {
-    setFormData((prev) => ({
-      ...prev,
-      rememberMe: checked,
-    }))
-  }
+    console.log('Checkbox changed:', checked);
+    setFormData((prev) => ({ ...prev, rememberMe: checked }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setGeneralError('')
-    setErrors({})
-    setIsLoading(true)
+    e.preventDefault();
+    setGeneralError('');
+    setErrors({});
+    setIsLoading(true);
 
     try {
-      const validatedData = loginSchema.parse(formData)
+      const validatedData = loginSchema.parse(formData);
 
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: validatedData.email,
         password: validatedData.password,
-      })
+      });
 
       if (authError || !authData.user) {
-        setGeneralError('Invalid email or password. Please try again.')
-        setIsLoading(false)
-        return
+        console.error('Auth error:', authError);
+        // Security: Generic error message to prevent account enumeration
+        setGeneralError('Invalid email or password');
+        setIsLoading(false);
+        return;
       }
+      console.log('Auth success, user ID:', authData.user.id);
 
-      // Load profile
+      // Fetch profile and roles to check status and redirect correctly
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select('id, account_status, deleted_at')
         .eq('id', authData.user.id)
-        .single()
+        .single();
 
       if (profileError || !profile) {
-        setGeneralError('Unable to load profile. Please contact support.')
-        setIsLoading(false)
-        return
+        console.error('Profile error:', profileError);
+        setGeneralError('Unable to load account profile. Please contact support.');
+        setIsLoading(false);
+        return;
       }
+      console.log('Profile loaded:', profile);
 
+      // Check for deactivated account (Soft Delete)
       if (profile.deleted_at) {
-        await supabase.auth.signOut()
-        setGeneralError('Your account has been deactivated.')
-        setIsLoading(false)
-        return
+        await supabase.auth.signOut();
+        setGeneralError('Your account has been deactivated. Please contact support.');
+        setIsLoading(false);
+        return;
       }
 
-      if (profile.account_status === 'pending_age_verification') {
-        router.push('/onboarding/age-verification')
-        return
-      }
-
+      // Check for pending parental consent
       if (profile.account_status === 'pending_parental_consent') {
-        router.push('/onboarding/parental-consent')
-        return
+        // Redirect to pending page
+        router.push('/consent-pending');
+        return;
       }
 
-      // Get roles
-      const { data: roles, error: rolesError } = await supabase
+      // If redirect param exists, use it
+      if (redirectPath) {
+        router.push(redirectPath);
+        return;
+      }
+
+      // Get user's primary role for default redirection
+      const { data: roles } = await supabase
         .from('profile_roles')
         .select('roles(name)')
         .eq('user_id', authData.user.id)
-        .is('deleted_at', null)
+        .is('deleted_at', null);
 
-      if (rolesError) {
-        setGeneralError('Unable to determine your role.')
-        setIsLoading(false)
-        return
-      }
+      const primaryRole = (roles?.[0] as any)?.roles?.name || '';
 
-      const primaryRole = (roles?.[0] as any)?.roles?.name || ''
-
-      if (primaryRole === 'student') router.push('/dashboard/student')
-      else if (primaryRole === 'teacher') router.push('/dashboard/teacher')
-      else if (primaryRole === 'parent') router.push('/dashboard/parent')
-      else if (primaryRole === 'professional') router.push('/dashboard/professional')
-      else if (primaryRole === 'admin') router.push('/admin/dashboard')
-      else router.push('/dashboard')
-
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const fieldErrors: Partial<Record<keyof LoginFormData, string>> = {}
-        error.errors.forEach((err) => {
-          if (err.path[0]) fieldErrors[err.path[0] as keyof LoginFormData] = err.message
-        })
-        setErrors(fieldErrors)
+      // Role-specific dashboard redirection
+      if (primaryRole === 'student') {
+        if (profile.account_status === 'pending_age_verification') {
+          router.push('/onboarding/age-verification');
+        } else {
+          router.push('/dashboard/student');
+        }
+      } else if (primaryRole === 'teacher') {
+        router.push('/teacher/dashboard');
+      } else if (primaryRole === 'parent') {
+        router.push('/dashboard/parent');
+      } else if (primaryRole === 'admin' || primaryRole === 'professional') {
+        router.push('/admin/users');
       } else {
-        setGeneralError('An unexpected error occurred. Please try again.')
-        console.error(error)
+        console.log('Redirecting to dashboard (default)');
+        router.push('/dashboard');
       }
-      setIsLoading(false)
+
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        const fieldErrors: Partial<Record<keyof LoginFormData, string>> = {};
+        error.errors.forEach((err) => {
+          if (err.path[0]) fieldErrors[err.path[0] as keyof LoginFormData] = err.message;
+        });
+        setErrors(fieldErrors);
+      } else {
+        setGeneralError('An unexpected error occurred. Please try again.');
+      }
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background relative overflow-hidden">
-      {/* Dynamic Background Elements */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden -z-10">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-100/40 rounded-full blur-[100px] animate-pulse" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-100/40 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '2s' }} />
+    <div className="min-h-screen bg-[#F8FAFF] flex flex-col items-center justify-center p-6 relative overflow-hidden">
+      {/* Dynamic Abstract Background */}
+      <div className="absolute top-0 left-0 w-full h-full -z-10 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.08),transparent_40%),radial-gradient(circle_at_bottom_left,rgba(99,102,241,0.08),transparent_40%)]" />
+
+      {/* Logo Section */}
+      <div className="flex flex-col items-center mb-10 animate-in fade-in slide-in-from-top-4 duration-700">
+        <div className="w-16 h-16 bg-blue-600 rounded-[1.5rem] flex items-center justify-center mb-4 shadow-xl shadow-blue-200">
+          <Shield className="w-8 h-8 text-white" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 tracking-tight">AI MADE FOR ALL</h2>
       </div>
 
-      <div className="w-full max-w-md px-4">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-2xl mb-4 group transition-transform hover:scale-105">
-            <Sparkles className="w-8 h-8 text-primary animate-bounce-slow" />
+      <Card className="max-w-md w-full border-none shadow-[0_20px_60px_rgba(30,41,59,0.08)] rounded-[3rem] bg-white overflow-hidden animate-in zoom-in-95 duration-500">
+        <CardContent className="p-10 md:p-12">
+          <div className="text-center mb-10">
+            <h1 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Welcome Back</h1>
+            <p className="text-slate-500 font-medium italic">Continue your AI learning journey</p>
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-neutral-900">Welcome Back</h1>
-          <p className="text-neutral-500 mt-2">Continue your AI learning journey today</p>
-        </div>
 
-        <Card className="border-none shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white/80 backdrop-blur-xl">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-xl">Log In</CardTitle>
-            <CardDescription>Enter your credentials to access your account</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {generalError && (
-                <div className="p-3 text-sm text-red-600 bg-red-50/50 border border-red-100 rounded-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-1">
-                  <span className="w-1.5 h-1.5 bg-red-500 rounded-full flex-shrink-0" />
-                  {generalError}
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
-                <div className="relative group">
-                  <div className="absolute left-3 top-3 text-neutral-400 group-focus-within:text-primary transition-colors">
-                    <Mail className="w-4 h-4" />
-                  </div>
-                  <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    placeholder="name@example.com"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="pl-10 bg-neutral-50/50 border-neutral-200 focus:bg-white transition-all rounded-xl py-6"
-                    aria-invalid={!!errors.email}
-                  />
-                </div>
-                {errors.email && <p className="text-xs text-red-500 ml-1">{errors.email}</p>}
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {generalError && (
+              <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
+                <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                <p className="text-sm font-bold text-rose-700 leading-snug">{generalError}</p>
               </div>
+            )}
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  <Link
-                    href="/reset-password"
-                    className="text-xs font-medium text-primary hover:text-primary/80 transition-colors"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-                <div className="relative group">
-                  <div className="absolute left-3 top-3 text-neutral-400 group-focus-within:text-primary transition-colors">
-                    <Lock className="w-4 h-4" />
-                  </div>
-                  <Input
-                    id="password"
-                    name="password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className="pl-10 bg-neutral-50/50 border-neutral-200 focus:bg-white transition-all rounded-xl py-6"
-                    aria-invalid={!!errors.password}
-                  />
-                </div>
-                {errors.password && <p className="text-xs text-red-500 ml-1">{errors.password}</p>}
-              </div>
-
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="rememberMe"
-                  checked={formData.rememberMe}
-                  onCheckedChange={(checked) => handleCheckboxChange(checked as boolean)}
-                  className="rounded-md border-neutral-300 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+            <div className="space-y-3">
+              <Label htmlFor="email" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+                Email Address
+              </Label>
+              <div className="relative group">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="name@example.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+                  aria-invalid={!!errors.email}
                 />
-                <Label htmlFor="rememberMe" className="text-sm font-normal text-neutral-600 cursor-pointer select-none">
-                  Remember me for 30 days
-                </Label>
               </div>
+              {errors.email && <p className="text-xs font-bold text-rose-500 ml-1">{errors.email}</p>}
+            </div>
 
-              <Button type="submit" className="w-full py-6 text-base font-semibold rounded-xl transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98]" disabled={isLoading}>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <Label htmlFor="password" className="text-slate-700 font-bold uppercase text-[10px] tracking-widest">
+                  Password
+                </Label>
+                <Link
+                  href="/reset-password"
+                  className="text-[10px] font-black text-blue-600 hover:text-blue-700 uppercase tracking-widest transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative group">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+                  aria-invalid={!!errors.password}
+                />
+              </div>
+              {errors.password && <p className="text-xs font-bold text-rose-500 ml-1">{errors.password}</p>}
+            </div>
+
+            <div className="flex items-center gap-3 px-1">
+              <Checkbox
+                id="rememberMe"
+                checked={formData.rememberMe}
+                onCheckedChange={(checked) => handleCheckboxChange(checked as boolean)}
+                className="w-5 h-5 rounded-lg border-2 border-slate-200 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 transition-all"
+              />
+              <Label htmlFor="rememberMe" className="text-sm font-bold text-slate-500 cursor-pointer select-none">
+                Remember me for 30 days
+              </Label>
+            </div>
+
+            <div className="pt-4">
+              <Button
+                type="submit"
+                className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
+                disabled={isLoading}
+              >
                 {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Logging in...
-                  </>
+                  <Loader2 className="w-6 h-6 animate-spin" />
                 ) : (
                   <>
-                    Sign In
-                    <ArrowRight className="ml-2 w-4 h-4" />
+                    Log In
+                    <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </>
                 )}
               </Button>
-            </form>
-
-            <div className="relative my-8">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-neutral-100"></div>
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="px-3 bg-white/80 text-neutral-400 font-medium">
-                  Don't have an account?
-                </span>
-              </div>
             </div>
+          </form>
 
-            <Button variant="outline" className="w-full py-6 font-semibold border-neutral-200 hover:bg-neutral-50 rounded-xl transition-all" asChild>
-              <Link href="/signup">
-                Create Free Account
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+          <div className="relative my-10">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-100"></div>
+            </div>
+            <div className="relative flex justify-center">
+              <span className="px-4 bg-white text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">
+                New to AI Made for All?
+              </span>
+            </div>
+          </div>
 
-        <p className="mt-8 text-center text-xs text-neutral-400">
-          By continuing, you agree to our{' '}
-          <Link href="/terms" className="underline hover:text-neutral-600">Terms of Service</Link>
-          {' '}and{' '}
-          <Link href="/privacy" className="underline hover:text-neutral-600">Privacy Policy</Link>.
-        </p>
-      </div>
+          <Button
+            variant="outline"
+            className="w-full h-16 py-6 font-black border-2 border-slate-100 hover:bg-slate-50 rounded-2xl transition-all text-slate-600"
+            asChild
+          >
+            <Link href="/signup">
+              Create Account
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Accessibility / Bottom Info */}
+      <p className="mt-12 text-center text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] opacity-60">
+        Safe & Secure Environment • COPPA Compliant
+      </p>
     </div>
-  )
+  );
 }

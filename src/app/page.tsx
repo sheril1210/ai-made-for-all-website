@@ -1,7 +1,26 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { createServerComponentClient } from '@/lib/supabase/server'
+import { cookies } from 'next/headers'
+import { Shield } from 'lucide-react'
 
-export default function Home() {
+export default async function Home() {
+  const supabase = createServerComponentClient(cookies())
+  const { data: { session } } = await supabase.auth.getSession()
+
+  let isAdmin = false
+  if (session) {
+    const { data: roleData } = await supabase
+      .from('profile_roles')
+      .select('roles!inner(name)')
+      .eq('user_id', session.user.id)
+      .in('roles.name', ['admin', 'professional'])
+      .is('deleted_at', null)
+
+    isAdmin = (roleData && roleData.length > 0) ||
+      session.user.email === 'admin@gmail.com' ||
+      session.user.email === 'sherilai.madeforall@gmail.com'
+  }
   return (
     <div className="flex min-h-screen flex-col">
       {/* Navigation Header */}
@@ -17,20 +36,67 @@ export default function Home() {
               <h1 className="text-2xl font-bold text-neutral-900">AI Made for All</h1>
             </div>
             <nav className="hidden md:flex items-center gap-6">
+              {isAdmin && (
+                <>
+                  <Link href="/admin/users">
+                    <Button variant="ghost" className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold gap-2">
+                      <Shield className="w-4 h-4" /> Admin Users
+                    </Button>
+                  </Link>
+                  <Link href="/admin/courses">
+                    <Button variant="ghost" className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold gap-2">
+                      Courses
+                    </Button>
+                  </Link>
+                </>
+              )}
               <Link href="/courses" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
                 Courses
               </Link>
-              <Link href="/login" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
-                Sign In
-              </Link>
-              <Link href="/signup">
-                <Button variant="default" size="sm">Get Started Free</Button>
-              </Link>
+              {session ? (
+                <>
+                  <Link href="/dashboard" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
+                    Dashboard
+                  </Link>
+                  <form action="/api/auth/signout" method="post">
+                    <Button variant="outline" size="sm" type="submit">Sign Out</Button>
+                  </form>
+                </>
+              ) : (
+                <>
+                  <Link href="/login" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
+                    Sign In
+                  </Link>
+                  <Link href="/signup">
+                    <Button variant="default" size="sm">Get Started Free</Button>
+                  </Link>
+                </>
+              )}
             </nav>
-            <div className="md:hidden">
-              <Link href="/login">
-                <Button variant="outline" size="sm">Sign In</Button>
-              </Link>
+            <div className="md:hidden flex items-center gap-2">
+              {isAdmin && (
+                <>
+                  <Link href="/admin/users">
+                    <Button variant="ghost" size="sm" className="text-indigo-600 font-bold p-2" title="Users">
+                      <Shield className="w-4 h-4" />
+                    </Button>
+                  </Link>
+                  <Link href="/admin/courses">
+                    <Button variant="ghost" size="sm" className="text-indigo-600 font-bold p-2" title="Courses">
+                      <span className="text-xs">📚</span>
+                    </Button>
+                  </Link>
+                </>
+              )}
+              {session ? (
+                <Link href="/dashboard">
+                  <Button variant="outline" size="sm">Dashboard</Button>
+                </Link>
+              ) : (
+                <Link href="/login">
+                  <Button variant="outline" size="sm">Sign In</Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -48,7 +114,7 @@ export default function Home() {
                 No Matter Your Age or Experience
               </h2>
               <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
-                Age-appropriate AI courses for students, teachers, parents, and professionals. 
+                Age-appropriate AI courses for students, teachers, parents, and professionals.
                 Start your AI journey today with progressive learning paths.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">

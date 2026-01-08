@@ -3,17 +3,19 @@
  * Story 3.8: Course Enrollment with Prerequisites
  */
 
-import { supabase } from '@/lib/supabase/client'
+import { supabase as defaultSupabase } from '@/lib/supabase/client'
 import type { Enrollment } from '@/types/course'
+import { SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Get user enrollments
  */
 export async function getUserEnrollments(
-  userId: string
+  userId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ data: Enrollment[]; error: Error | null }> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('enrollments')
       .select('*')
       .eq('user_id', userId)
@@ -38,10 +40,11 @@ export async function getUserEnrollments(
  */
 export async function isUserEnrolledInCourse(
   userId: string,
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ enrolled: boolean; enrollment?: Enrollment; error?: Error }> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('enrollments')
       .select('*')
       .eq('user_id', userId)
@@ -65,12 +68,53 @@ export async function isUserEnrolledInCourse(
 /**
  * Create enrollment
  */
-export async function createEnrollment(input: {
-  user_id: string
-  course_id: string
-}): Promise<{ data: Enrollment | null; error: Error | null }> {
+export async function createEnrollment(
+  input: {
+    user_id: string
+    course_id: string
+  },
+  client: SupabaseClient = defaultSupabase
+): Promise<{ data: Enrollment | null; error: Error | null }> {
   try {
-    const { data, error } = await supabase
+    // Check if a soft-deleted enrollment exists
+    const { data: existing, error: fetchError } = await client
+      .from('enrollments')
+      .select('*')
+      .eq('user_id', input.user_id)
+      .eq('course_id', input.course_id)
+      .maybeSingle()
+
+    if (fetchError) {
+      return { data: null, error: new Error(fetchError.message) }
+    }
+
+    if (existing) {
+      if (existing.deleted_at === null) {
+        return { data: existing as Enrollment, error: null }
+      }
+
+      // Reactivate soft-deleted enrollment
+      const { data, error } = await client
+        .from('enrollments')
+        .update({
+          deleted_at: null,
+          status: 'active',
+          progress_percentage: 0, // Reset progress on re-enrollment as per typical pattern, or keep if required
+          enrolled_at: new Date().toISOString(),
+        })
+        .eq('id', existing.id)
+        .select()
+        .single()
+
+      if (error) {
+        return { data: null, error: new Error(error.message) }
+      }
+
+      return { data: data as Enrollment, error: null }
+    }
+
+    // Create new enrollment
+    const { data, error } = await client
       .from('enrollments')
       .insert({
         user_id: input.user_id,
@@ -81,6 +125,36 @@ export async function createEnrollment(input: {
       })
       .select()
       .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data: data as Enrollment, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get the first module for a course
+ */
+export async function getFirstModuleForCourse(
+  courseId: string,
+  client: SupabaseClient = defaultSupabase
+): Promise<{ data: { id: string; slug: string } | null; error: Error | null }> {
+  try {
+    const { data, error } = await client
+      .from('modules')
+      .select('id, slug')
+      .eq('course_id', courseId)
+      .is('deleted_at', null)
+      .order('sequence', { ascending: true })
+      .limit(1)
+      .maybeSingle()
 
     if (error) {
       return { data: null, error: new Error(error.message) }
@@ -99,10 +173,11 @@ export async function createEnrollment(input: {
  * Get course enrollments count
  */
 export async function getCourseEnrollmentCount(
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ count: number; error: Error | null }> {
   try {
-    const { count, error } = await supabase
+    const { count, error } = await client
       .from('enrollments')
       .select('id', { count: 'exact', head: true })
       .eq('course_id', courseId)
@@ -127,10 +202,11 @@ export async function getCourseEnrollmentCount(
  */
 export async function updateEnrollmentProgress(
   enrollmentId: string,
-  progressPercentage: number
+  progressPercentage: number,
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ success: boolean; error: Error | null }> {
   try {
-    const { error } = await supabase
+    const { error } = await client
       .from('enrollments')
       .update({
         progress_percentage: progressPercentage,
@@ -155,10 +231,11 @@ export async function updateEnrollmentProgress(
  * Mark enrollment as completed
  */
 export async function completeEnrollment(
-  enrollmentId: string
+  enrollmentId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ success: boolean; error: Error | null }> {
   try {
-    const { error } = await supabase
+    const { error } = await client
       .from('enrollments')
       .update({
         status: 'completed',
@@ -184,10 +261,11 @@ export async function completeEnrollment(
  * Soft delete enrollment
  */
 export async function deleteEnrollment(
-  enrollmentId: string
+  enrollmentId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ success: boolean; error: Error | null }> {
   try {
-    const { error } = await supabase
+    const { error } = await client
       .from('enrollments')
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', enrollmentId)

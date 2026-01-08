@@ -132,11 +132,11 @@ export default function SignupPage() {
       if (validatedData.role === 'student') {
         router.push('/onboarding/age-verification')
       } else if (validatedData.role === 'teacher') {
-        router.push('/dashboard/teacher')
+        router.push('/teacher/dashboard')
+      } else if (validatedData.role === 'admin') {
+        router.push('/admin/users')
       } else if (validatedData.role === 'parent') {
         router.push('/dashboard/parent')
-      } else if (validatedData.role === 'professional') {
-        router.push('/dashboard/professional')
       } else {
         router.push('/dashboard')
       }

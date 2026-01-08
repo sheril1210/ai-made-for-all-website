@@ -146,11 +146,26 @@ function ParentalConsentVerifyContent() {
             <p className="text-slate-600 font-medium mb-8">
               Thank you for trusting us with <strong>{consentData?.studentName}</strong>'s AI education. Their account is now active.
             </p>
-            <div className="bg-emerald-50/50 border border-emerald-100 rounded-3xl p-6 mb-2">
+            <div className="bg-emerald-50/50 border border-emerald-100 rounded-3xl p-6 mb-6">
               <p className="text-emerald-800 text-sm font-bold flex items-center justify-center gap-2">
                 <Sparkles className="w-4 h-4" />
                 Notification sent to student!
               </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4">
+              <a
+                href="/"
+                className="flex-1 py-4 px-6 bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold rounded-2xl transition-all text-center"
+              >
+                Go to Home
+              </a>
+              <a
+                href="/login"
+                className="flex-1 py-4 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all text-center shadow-lg shadow-blue-200"
+              >
+                Student Login
+              </a>
             </div>
           </CardContent>
         </Card>
@@ -168,7 +183,7 @@ function ParentalConsentVerifyContent() {
           </div>
           <h1 className="text-4xl font-black text-slate-900 mb-4 tracking-tight">Parental Consent Request</h1>
           <p className="text-lg text-slate-500 font-medium max-w-xl mx-auto">
-            Your child <strong>{consentData?.studentName}</strong> wants to join our platform to explore the world of Artificial Intelligence.
+            Your child <strong>{consentData?.studentName}</strong> wants to join <strong>AI Made For All</strong> to learn about AI.
           </p>
         </div>
 
@@ -181,10 +196,10 @@ function ParentalConsentVerifyContent() {
             <h3 className="text-xl font-bold text-slate-900 mb-4">What We Collect</h3>
             <ul className="space-y-4">
               {[
-                "Name and email address",
-                "Age group (no birthdates)",
-                "Learning progress & badges",
-                "Course enrollments"
+                "Name and email",
+                "Age group (no exact birthdate)",
+                "Learning progress",
+                "Course enrollment"
               ].map((item, i) => (
                 <li key={i} className="flex items-center gap-3 text-slate-600 font-semibold text-sm">
                   <div className="w-1.5 h-1.5 rounded-full bg-blue-400" />
@@ -199,13 +214,13 @@ function ParentalConsentVerifyContent() {
             <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center mb-6">
               <Users className="w-6 h-6 text-emerald-600" />
             </div>
-            <h3 className="text-xl font-bold text-slate-900 mb-4">Our Commitment</h3>
+            <h3 className="text-xl font-bold text-slate-900 mb-4">How We Protect Your Child</h3>
             <ul className="space-y-4">
               {[
-                "Full COPPA compliance",
+                "COPPA compliant",
                 "No third-party marketing",
-                "Minimal data footprint",
-                "Parent review accessible"
+                "Minimal data collection",
+                "You can review/delete anytime"
               ].map((item, i) => (
                 <li key={i} className="flex items-center gap-3 text-slate-600 font-semibold text-sm">
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -221,7 +236,7 @@ function ParentalConsentVerifyContent() {
             <form onSubmit={handleSubmit} className="space-y-10">
               <div className="space-y-4">
                 <Label htmlFor="parentName" className="text-slate-800 font-bold text-base ml-1">
-                  Parent/Guardian Full Name
+                  Parent's Full Name *
                 </Label>
                 <Input
                   id="parentName"
@@ -235,7 +250,7 @@ function ParentalConsentVerifyContent() {
                 />
               </div>
 
-              <div className="flex items-start gap-4 p-6 bg-slate-50/50 rounded-3xl border border-slate-100 group cursor-pointer" onClick={() => setConsentChecked(!consentChecked)}>
+              <div className="flex items-start gap-4 p-6 bg-slate-50/50 rounded-3xl border border-slate-100">
                 <Checkbox
                   id="consent"
                   checked={consentChecked}
@@ -270,13 +285,12 @@ function ParentalConsentVerifyContent() {
             </form>
 
             <div className="mt-12 pt-10 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-6">
-              <a href="/privacy" className="text-sm font-bold text-slate-400 hover:text-blue-600 transition-colors flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                Privacy Policy
+              <a href="/privacy" className="text-sm font-bold text-slate-400 hover:text-blue-600 transition-colors">
+                View full privacy policy
               </a>
-              <div className="hidden sm:block w-1.5 h-1.5 rounded-full bg-slate-200" />
+              <div className="w-px h-4 bg-slate-200" />
               <a href="/contact" className="text-sm font-bold text-slate-400 hover:text-blue-600 transition-colors">
-                Contact Support
+                Contact us
               </a>
             </div>
           </CardContent>

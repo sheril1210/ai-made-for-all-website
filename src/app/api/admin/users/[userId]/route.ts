@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/supabase/server';
 import { z } from 'zod';
 import { createServerClient } from '@supabase/ssr';
 
@@ -48,35 +49,41 @@ export async function GET(
       );
     }
 
-    // Verify user is admin
-    const { data: adminRole } = await supabase
+    // Verify user is admin or professional
+    const { data: userRoles } = await supabase
       .from('profile_roles')
-      .select('role_name')
+      .select('roles!inner(name)')
       .eq('user_id', session.user.id)
-      .eq('role_name', 'admin')
-      .eq('deleted_at', null)
-      .maybeSingle();
+      .in('roles.name', ['admin', 'professional'])
+      .is('deleted_at', null);
 
-    if (!adminRole) {
+    const isAdminOrProfessional = userRoles && userRoles.length > 0;
+
+    if (!isAdminOrProfessional) {
       return NextResponse.json(
-        { error: 'Access denied. Admin role required.' },
+        { error: 'Access denied. Admin or Professional role required.' },
         { status: 403 }
       );
     }
 
+    // Use admin client for detail fetching
+    const { createAdminClient } = await import('@/lib/supabase/server');
+    const adminClient = createAdminClient();
+
     // Get user profile (including deactivated users)
-    const { data: profile, error: profileError } = await supabase
+    const { data: profile, error: profileError } = await adminClient
       .from('profiles')
       .select(`
         id,
         full_name,
-        email,
         account_status,
         created_at,
         deleted_at,
         profile_roles (
-          role_name,
-          assigned_at
+          assigned_at,
+          roles (
+            name
+          )
         )
       `)
       .eq('id', params.userId)
@@ -88,6 +95,32 @@ export async function GET(
         { status: 404 }
       );
     }
+
+    // Enrich with auth data
+    let enrichedUser = { ...profile };
+    try {
+      const { data: { user: authUser }, error: authError } = await adminClient.auth.admin.getUserById(params.userId);
+      if (!authError && authUser) {
+        enrichedUser = {
+          ...enrichedUser,
+          email: authUser.email,
+          last_sign_in_at: authUser.last_sign_in_at
+        };
+      }
+    } catch (e) {
+      console.error('Failed to enrich user with auth data:', e);
+    }
+
+    // Audit log: View Profile
+    await supabase.from('admin_actions').insert({
+      admin_id: session.user.id,
+      target_user_id: params.userId,
+      action: 'view_profile',
+      metadata: {
+        userName: profile.full_name,
+        viewedAt: new Date().toISOString()
+      }
+    });
 
     // Get student info if applicable
     const { data: student } = await supabase
@@ -145,18 +178,19 @@ export async function POST(
       );
     }
 
-    // Verify user is admin
-    const { data: adminRole } = await supabase
+    // Verify user is admin or professional
+    const { data: userRoles } = await supabase
       .from('profile_roles')
-      .select('role_name')
+      .select('roles!inner(name)')
       .eq('user_id', session.user.id)
-      .eq('role_name', 'admin')
-      .eq('deleted_at', null)
-      .maybeSingle();
+      .in('roles.name', ['admin', 'professional'])
+      .is('deleted_at', null);
 
-    if (!adminRole) {
+    const isAdminOrProfessional = userRoles && userRoles.length > 0;
+
+    if (!isAdminOrProfessional) {
       return NextResponse.json(
-        { error: 'Access denied. Admin role required.' },
+        { error: 'Access denied. Admin or Professional role required.' },
         { status: 403 }
       );
     }
@@ -165,10 +199,13 @@ export async function POST(
     const body = await request.json();
     const { action, reason, roleToAdd, roleToRemove } = userActionSchema.parse(body);
 
+    // Use admin client for operations to bypass RLS (needed for soft-deleted users)
+    const adminClient = createAdminClient();
+
     // Verify target user exists
-    const { data: targetUser } = await supabase
+    const { data: targetUser } = await adminClient
       .from('profiles')
-      .select('id, deleted_at, full_name')
+      .select('id, deleted_at, full_name, email')
       .eq('id', params.userId)
       .single();
 
@@ -199,7 +236,7 @@ export async function POST(
       }
 
       // Soft delete: set deleted_at
-      const { error: updateError } = await supabase
+      const { error: updateError } = await adminClient
         .from('profiles')
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', params.userId);
@@ -212,11 +249,18 @@ export async function POST(
         );
       }
 
-      result.message = 'Account deactivated successfully';
+      // Invalidate all user sessions (Story 2.10 requirement)
+      const { error: signOutError } = await adminClient.auth.admin.signOut(params.userId);
+
+      if (signOutError) {
+        console.error('Error invalidating sessions:', signOutError);
+      }
+
+      result.message = 'Account deactivated successfully and sessions invalidated';
     }
 
     // Handle reactivate action
-    if (action === 'reactivate') {
+    else if (action === 'reactivate') {
       if (targetUser.deleted_at === null) {
         return NextResponse.json(
           { error: 'Account is already active' },
@@ -225,7 +269,7 @@ export async function POST(
       }
 
       // Restore: set deleted_at to null
-      const { error: updateError } = await supabase
+      const { error: updateError } = await adminClient
         .from('profiles')
         .update({ deleted_at: null })
         .eq('id', params.userId);
@@ -242,10 +286,10 @@ export async function POST(
     }
 
     // Handle reset password action
-    if (action === 'reset_password') {
+    else if (action === 'reset_password') {
       // Use Supabase Auth API to reset password
-      // This would send a password reset email
-      const { error: resetError } = await supabase.auth.admin.generateLink({
+      const adminClient = createAdminClient();
+      const { error: resetError } = await adminClient.auth.admin.generateLink({
         type: 'recovery',
         email: targetUser.email || '',
       });
@@ -262,7 +306,7 @@ export async function POST(
     }
 
     // Handle add role action
-    if (action === 'add_role') {
+    else if (action === 'add_role') {
       if (!roleToAdd) {
         return NextResponse.json(
           { error: 'Role name is required' },
@@ -270,13 +314,24 @@ export async function POST(
         );
       }
 
+      // Get role ID
+      const { data: roleRecord } = await supabase
+        .from('roles')
+        .select('id')
+        .eq('name', roleToAdd)
+        .single();
+
+      if (!roleRecord) {
+        return NextResponse.json({ error: `Role ${roleToAdd} not found` }, { status: 400 });
+      }
+
       // Check if role already exists
       const { data: existingRole } = await supabase
         .from('profile_roles')
-        .select('role_name')
+        .select('id')
         .eq('user_id', params.userId)
-        .eq('role_name', roleToAdd)
-        .eq('deleted_at', null)
+        .eq('role_id', roleRecord.id)
+        .is('deleted_at', null)
         .maybeSingle();
 
       if (existingRole) {
@@ -291,7 +346,7 @@ export async function POST(
         .from('profile_roles')
         .insert({
           user_id: params.userId,
-          role_name: roleToAdd,
+          role_id: roleRecord.id,
         });
 
       if (roleError) {
@@ -306,7 +361,7 @@ export async function POST(
     }
 
     // Handle remove role action
-    if (action === 'remove_role') {
+    else if (action === 'remove_role') {
       if (!roleToRemove) {
         return NextResponse.json(
           { error: 'Role name is required' },
@@ -314,12 +369,23 @@ export async function POST(
         );
       }
 
+      // Get role ID
+      const { data: roleRecord } = await supabase
+        .from('roles')
+        .select('id')
+        .eq('name', roleToRemove)
+        .single();
+
+      if (!roleRecord) {
+        return NextResponse.json({ error: `Role ${roleToRemove} not found` }, { status: 400 });
+      }
+
       // Soft delete the role (set deleted_at)
       const { error: roleError } = await supabase
         .from('profile_roles')
         .update({ deleted_at: new Date().toISOString() })
         .eq('user_id', params.userId)
-        .eq('role_name', roleToRemove);
+        .eq('role_id', roleRecord.id);
 
       if (roleError) {
         console.error('Error removing role:', roleError);
@@ -332,13 +398,22 @@ export async function POST(
       result.message = `Role '${roleToRemove}' removed successfully`;
     }
 
+    // Map API action to DB action
+    const dbActionMap: Record<string, string> = {
+      'deactivate': 'deactivate_account',
+      'reactivate': 'reactivate_account',
+      'reset_password': 'reset_password',
+      'add_role': 'add_role',
+      'remove_role': 'remove_role'
+    };
+
     // Log admin action
     const { error: logError } = await supabase
       .from('admin_actions')
       .insert({
         admin_id: session.user.id,
         target_user_id: params.userId,
-        action,
+        action: dbActionMap[action] || action,
         reason: reason || null,
         metadata: {
           roleToAdd,
@@ -352,7 +427,6 @@ export async function POST(
     }
 
     return NextResponse.json({
-      success: true,
       ...result,
     });
 

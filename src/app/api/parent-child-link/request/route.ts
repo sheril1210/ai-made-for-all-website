@@ -1,4 +1,4 @@
-import { createRouteHandlerClient } from '@/lib/supabase/server';
+import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ const linkRequestSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const supabase = createRouteHandlerClient(cookies());
+    const adminSupabase = createAdminClient();
 
     // Verify user is authenticated
     const { data: { session }, error: sessionError } = await supabase.auth.getSession();
@@ -26,13 +27,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify user has parent role
+    // Verify user has parent role - correctly join with roles table
     const { data: parentRole } = await supabase
       .from('profile_roles')
-      .select('role_name')
+      .select(`
+        roles!inner (
+          name
+        )
+      `)
       .eq('user_id', session.user.id)
-      .eq('role_name', 'parent')
-      .eq('deleted_at', null)
+      .eq('roles.name', 'parent')
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (!parentRole) {
@@ -46,12 +51,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { childEmail, relationship } = linkRequestSchema.parse(body);
 
-    // Find child user by email
-    const { data: childProfile, error: childError } = await supabase
+    // Find child user by email - Use adminSupabase to bypass RLS
+    const { data: childProfile, error: childError } = await adminSupabase
       .from('profiles')
       .select('id, full_name, email')
       .eq('email', childEmail)
-      .eq('deleted_at', null)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (childError || !childProfile) {
@@ -61,13 +66,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify child has student role
-    const { data: studentRole } = await supabase
+    // Verify child has student role - Use adminSupabase
+    const { data: studentRole } = await adminSupabase
       .from('profile_roles')
-      .select('role_name')
+      .select(`
+        roles!inner (
+          name
+        )
+      `)
       .eq('user_id', childProfile.id)
-      .eq('role_name', 'student')
-      .eq('deleted_at', null)
+      .eq('roles.name', 'student')
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (!studentRole) {
@@ -83,7 +92,7 @@ export async function POST(request: NextRequest) {
       .select('id, status')
       .eq('parent_id', session.user.id)
       .eq('child_id', childProfile.id)
-      .eq('deleted_at', null)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (existingLink) {
@@ -120,9 +129,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // TODO: Send invitation email to child
+    // Get parent name for the email
+    const { data: parentProfile } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', session.user.id)
+      .single();
+
+    const parentName = parentProfile?.full_name || 'A parent';
+
+    // Send invitation email to child
     // Email should include link to accept/reject: /parent-child-link/accept?linkId={link.id}
-    console.log('Link request created:', link.id);
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const inviteUrl = `${appUrl}/parent-child-link/accept?linkId=${link.id}`;
+
+    try {
+      const { emailService } = await import('@/lib/email-service');
+      await emailService.sendChildLinkInvitationEmail(childEmail, parentName, inviteUrl);
+    } catch (emailErr) {
+      console.error('Failed to send link invitation email:', emailErr);
+    }
+
+    console.log('Link request created and email sent:', link.id);
 
     return NextResponse.json({
       success: true,

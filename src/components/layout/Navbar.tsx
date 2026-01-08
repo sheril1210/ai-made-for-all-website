@@ -1,0 +1,107 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { Shield, User, LogOut, Settings, ChevronDown, Bell } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+
+export function Navbar() {
+    const supabase = createClient();
+    const router = useRouter();
+    const [profile, setProfile] = useState<any>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        async function getProfile() {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                const { data: profileData } = await supabase
+                    .from('profiles')
+                    .select('full_name, avatar_url')
+                    .eq('id', session.user.id)
+                    .single();
+
+                const { data: role } = await supabase.rpc('get_primary_role', { p_user_id: session.user.id });
+
+                setProfile({
+                    name: profileData?.full_name || session.user.email?.split('@')[0],
+                    avatarUrl: profileData?.avatar_url,
+                    role: role || 'User'
+                });
+            }
+            setLoading(false);
+        }
+        getProfile();
+    }, []);
+
+    const handleLogout = async () => {
+        await supabase.auth.signOut();
+        router.push('/login');
+    };
+
+    return (
+        <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-slate-100 shadow-sm">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+                {/* Logo Section */}
+                <Link href="/dashboard" className="flex items-center gap-3 group transition-transform hover:scale-[1.02]">
+                    <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                        <Shield className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="hidden sm:block">
+                        <h1 className="text-xl font-black text-slate-900 tracking-tight leading-none">AI MADE FOR ALL</h1>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Education Journey</p>
+                    </div>
+                </Link>
+
+                {/* Desktop Navigation */}
+                <nav className="hidden md:flex items-center gap-8 px-8 py-2 bg-slate-50/50 rounded-2xl border border-slate-100">
+                    <Link href="/dashboard" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">Dashboard</Link>
+                    <Link href="/courses" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">Courses</Link>
+                    <Link href="/my-learning" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">My Learning</Link>
+                    {profile?.role === 'admin' && (
+                        <Link href="/admin/courses" className="text-sm font-black text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-widest border-l border-slate-200 pl-8">Admin Panel</Link>
+                    )}
+                </nav>
+
+                {/* User Section */}
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" size="icon" className="rounded-xl text-slate-400 hover:bg-slate-50 relative">
+                        <Bell className="w-5 h-5" />
+                        <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full border-2 border-white" />
+                    </Button>
+
+                    <div className="h-8 w-px bg-slate-100 hidden sm:block" />
+
+                    {loading ? (
+                        <div className="w-32 h-10 bg-slate-50 animate-pulse rounded-xl" />
+                    ) : profile ? (
+                        <Link href="/profile" className="flex items-center gap-3 p-1 pr-3 hover:bg-slate-50 rounded-2xl transition-all group border border-transparent hover:border-slate-100">
+                            <div className="w-10 h-10 rounded-xl bg-indigo-50 border-2 border-indigo-100 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-95 shadow-sm">
+                                {profile.avatarUrl ? (
+                                    <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                                ) : (
+                                    <User className="w-5 h-5 text-indigo-500" />
+                                )}
+                            </div>
+                            <div className="hidden sm:block">
+                                <p className="text-xs font-black text-slate-900 leading-none">{profile.name}</p>
+                                <div className="flex items-center gap-1.5 mt-1">
+                                    <span className="text-[9px] font-black text-indigo-600 uppercase tracking-tighter bg-indigo-50 px-1.5 py-0.5 rounded-md">
+                                        {profile.role}
+                                    </span>
+                                </div>
+                            </div>
+                            <ChevronDown className="w-4 h-4 text-slate-300 transition-transform group-hover:translate-y-0.5 hidden sm:block" />
+                        </Link>
+                    ) : (
+                        <Link href="/login">
+                            <Button className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold">Sign In</Button>
+                        </Link>
+                    )}
+                </div>
+            </div>
+        </header>
+    );
+}

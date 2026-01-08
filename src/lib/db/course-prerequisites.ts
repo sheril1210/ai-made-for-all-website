@@ -3,17 +3,19 @@
  * Epic 3: Story 3.3 - Course Metadata & Configuration
  */
 
-import { supabase } from '@/lib/supabase/client'
+import { supabase as defaultSupabase } from '@/lib/supabase/client'
 import type { CoursePrerequisite } from '@/types/course'
+import { SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Get prerequisites for a course
  */
 export async function getCoursePrerequisites(
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<CoursePrerequisite[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('course_prerequisites')
       .select('*')
       .eq('course_id', courseId)
@@ -35,11 +37,12 @@ export async function getCoursePrerequisites(
  */
 export async function setCoursePrerequisites(
   courseId: string,
-  prerequisiteIds: string[]
+  prerequisiteIds: string[],
+  client: SupabaseClient = defaultSupabase
 ): Promise<{ success: boolean; error: Error | null }> {
   try {
     // Delete existing prerequisites
-    const { error: deleteError } = await supabase
+    const { error: deleteError } = await client
       .from('course_prerequisites')
       .delete()
       .eq('course_id', courseId)
@@ -50,7 +53,7 @@ export async function setCoursePrerequisites(
 
     // Insert new prerequisites
     if (prerequisiteIds.length > 0) {
-      const { error: insertError } = await supabase
+      const { error: insertError } = await client
         .from('course_prerequisites')
         .insert(
           prerequisiteIds.map((prerequisiteId) => ({
@@ -78,11 +81,12 @@ export async function setCoursePrerequisites(
  */
 export async function hasCompletedPrerequisites(
   userId: string,
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<boolean> {
   try {
     // Get prerequisites for the course
-    const { data: prerequisites, error: prereqError } = await supabase
+    const { data: prerequisites, error: prereqError } = await client
       .from('course_prerequisites')
       .select('prerequisite_course_id')
       .eq('course_id', courseId)
@@ -93,7 +97,7 @@ export async function hasCompletedPrerequisites(
     }
 
     // Check if user has completed all prerequisites
-    const { data: completedCourses, error: enrollError } = await supabase
+    const { data: completedCourses, error: enrollError } = await client
       .from('enrollments')
       .select('course_id')
       .eq('user_id', userId)
@@ -122,7 +126,8 @@ export async function hasCompletedPrerequisites(
  */
 export async function hasCircularDependency(
   courseId: string,
-  prerequisiteCourseId: string
+  prerequisiteCourseId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<boolean> {
   try {
     // BFS to check if prerequisiteCourseId depends on courseId
@@ -144,7 +149,7 @@ export async function hasCircularDependency(
       visited.add(currentCourseId)
 
       // Get prerequisites of current course
-      const { data: prerequisites } = await supabase
+      const { data: prerequisites } = await client
         .from('course_prerequisites')
         .select('prerequisite_course_id')
         .eq('course_id', currentCourseId)
@@ -165,10 +170,11 @@ export async function hasCircularDependency(
  * Get courses that depend on this course (reverse prerequisites)
  */
 export async function getCourseDependents(
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = defaultSupabase
 ): Promise<CoursePrerequisite[]> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('course_prerequisites')
       .select('*')
       .eq('prerequisite_course_id', courseId)

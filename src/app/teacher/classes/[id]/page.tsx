@@ -69,7 +69,7 @@ export default function ClassDetailPage() {
         setSharedCourses(courses)
       }
 
-      const { data: allCourses } = await listCourses()
+      const { data: allCourses } = await listCourses({ status: 'published' })
       setAvailableCourses(allCourses)
     } catch (err) {
       console.error('Error loading class data:', err)

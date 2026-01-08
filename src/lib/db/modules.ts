@@ -1,20 +1,28 @@
 /**
- * Database operations for Module Management
- * Epic 3: Story 3.4 - Module Creation & Organization
+ * Database operations for Course Modules
+ * Epic 3: Course Content Management
+ * Story 3.4: Module Creation & Organization
  */
 
 import { supabase } from '@/lib/supabase/client'
-import type { Module, CreateModuleInput, UpdateModuleInput } from '@/types/course'
-import { generateSlug } from './courses'
+import type {
+  Module,
+  CreateModuleInput,
+  UpdateModuleInput,
+  RegionalContent,
+  ModuleFile,
+} from '@/types/course'
+import { SupabaseClient } from '@supabase/supabase-js'
 
 /**
- * Get modules for a course
+ * Get all modules for a course, ordered by sequence
  */
 export async function getModulesByCourseId(
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = supabase
 ): Promise<{ data: Module[]; error: Error | null }> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('modules')
       .select('*')
       .eq('course_id', courseId)
@@ -29,13 +37,13 @@ export async function getModulesByCourseId(
   } catch (err) {
     return {
       data: [],
-      error: err instanceof Error ? err : new Error('Unknown error'),
+      error: err instanceof Error ? err : new Error('Unknown error loading modules'),
     }
   }
 }
 
 /**
- * Get a single module by ID
+ * Get module by ID
  */
 export async function getModuleById(
   moduleId: string
@@ -56,67 +64,123 @@ export async function getModuleById(
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err : new Error('Unknown error'),
+      error: err instanceof Error ? err : new Error('Unknown error loading module'),
     }
   }
 }
 
 /**
- * Check if module slug is unique within a course
+ * Get module by slug within a course
+ */
+export async function getModuleBySlug(
+  courseSlug: string,
+  moduleSlug: string,
+  client: any = supabase
+): Promise<{ data: any | null; error: Error | null }> {
+  try {
+    const { data, error } = await client
+      .from('modules')
+      .select('*, courses!inner(*)')
+      .eq('slug', moduleSlug)
+      .eq('courses.slug', courseSlug)
+      .is('deleted_at', null)
+      .single()
+
+    if (error) {
+      return { data: null, error: new Error(error.message) }
+    }
+
+    return { data, error: null }
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err : new Error('Unknown error loading module by slug'),
+    }
+  }
+}
+
+/**
+ * Get regional content for a module, prioritized by user region
+ */
+export async function getRegionalContent(
+  moduleId: string,
+  userRegion: string = 'Global',
+  client: any = supabase
+): Promise<{ data: RegionalContent[]; error: Error | null }> {
+  try {
+    const { data, error } = await client.rpc('get_regional_content_for_user', {
+      p_module_id: moduleId,
+      p_user_region: userRegion,
+    })
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    return { data: data || [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error loading regional content'),
+    }
+  }
+}
+
+/**
+ * Get supplementary files for a module
+ */
+export async function getModuleFiles(
+  moduleId: string,
+  client: any = supabase
+): Promise<{ data: ModuleFile[]; error: Error | null }> {
+  try {
+    const { data, error } = await client
+      .from('module_files')
+      .select('*')
+      .eq('module_id', moduleId)
+      .is('deleted_at', null)
+      .order('display_order', { ascending: true })
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    return { data: data || [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error loading module files'),
+    }
+  }
+}
+
+/**
+ * Check if a module slug is unique within a course
  */
 export async function isModuleSlugUnique(
   courseId: string,
   slug: string,
   excludeModuleId?: string
 ): Promise<boolean> {
-  try {
-    const query = supabase
-      .from('modules')
-      .select('id')
-      .eq('course_id', courseId)
-      .eq('slug', slug)
-      .is('deleted_at', null)
+  const query = supabase
+    .from('modules')
+    .select('id')
+    .eq('course_id', courseId)
+    .eq('slug', slug)
+    .is('deleted_at', null)
 
-    if (excludeModuleId) {
-      query.neq('id', excludeModuleId)
-    }
+  if (excludeModuleId) {
+    query.neq('id', excludeModuleId)
+  }
 
-    const { data, error } = await query
+  const { data, error } = await query
 
-    if (error) {
-      console.error('Error checking module slug uniqueness:', error)
-      return false
-    }
-
-    return data.length === 0
-  } catch (err) {
-    console.error('Error checking module slug uniqueness:', err)
+  if (error) {
+    console.error('Error checking module slug uniqueness:', error)
     return false
   }
-}
 
-/**
- * Get next sequence number for a course
- */
-async function getNextSequence(courseId: string): Promise<number> {
-  try {
-    const { data, error } = await supabase
-      .from('modules')
-      .select('sequence')
-      .eq('course_id', courseId)
-      .is('deleted_at', null)
-      .order('sequence', { ascending: false })
-      .limit(1)
-
-    if (error || !data || data.length === 0) {
-      return 1
-    }
-
-    return (data[0].sequence || 0) + 1
-  } catch (err) {
-    console.error('Error getting next sequence:', err)
-    return 1
-  }
+  return data.length === 0
 }
 
 /**
@@ -126,36 +190,28 @@ export async function createModule(
   input: CreateModuleInput
 ): Promise<{ data: Module | null; error: Error | null }> {
   try {
-    // Generate slug if not provided
-    const slug = input.slug || generateSlug(input.title)
+    // If sequence is not provided, get the next one
+    let sequence = input.sequence
+    if (!sequence) {
+      const { count } = await supabase
+        .from('modules')
+        .select('*', { count: 'exact', head: true })
+        .eq('course_id', input.course_id)
+        .is('deleted_at', null)
 
-    // Check slug uniqueness within course
-    const slugIsUnique = await isModuleSlugUnique(input.course_id, slug)
-    if (!slugIsUnique) {
-      return {
-        data: null,
-        error: new Error(`Slug "${slug}" is already taken in this course`),
-      }
+      sequence = (count || 0) + 1
     }
 
-    // Get next sequence if not provided
-    const sequence =
-      input.sequence !== undefined
-        ? input.sequence
-        : await getNextSequence(input.course_id)
-
-    // Insert module
     const { data, error } = await supabase
       .from('modules')
       .insert({
         course_id: input.course_id,
         title: input.title,
-        slug,
+        slug: input.slug,
         description: input.description || null,
         sequence,
         content_type: input.content_type,
         estimated_duration: input.estimated_duration || null,
-        content_url: null,
       })
       .select()
       .single()
@@ -168,13 +224,13 @@ export async function createModule(
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err : new Error('Unknown error'),
+      error: err instanceof Error ? err : new Error('Unknown error creating module'),
     }
   }
 }
 
 /**
- * Update module
+ * Update an existing module
  */
 export async function updateModule(
   input: UpdateModuleInput
@@ -182,30 +238,12 @@ export async function updateModule(
   try {
     const { id, ...updates } = input
 
-    // If slug is being updated, check uniqueness
-    if (updates.slug) {
-      // Get the module to find its course_id
-      const { data: module } = await getModuleById(id)
-      if (!module) {
-        return { data: null, error: new Error('Module not found') }
-      }
-
-      const slugIsUnique = await isModuleSlugUnique(
-        module.course_id,
-        updates.slug,
-        id
-      )
-      if (!slugIsUnique) {
-        return {
-          data: null,
-          error: new Error(`Slug "${updates.slug}" is already taken in this course`),
-        }
-      }
-    }
-
     const { data, error } = await supabase
       .from('modules')
-      .update(updates)
+      .update({
+        ...updates,
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', id)
       .select()
       .single()
@@ -218,55 +256,20 @@ export async function updateModule(
   } catch (err) {
     return {
       data: null,
-      error: err instanceof Error ? err : new Error('Unknown error'),
+      error: err instanceof Error ? err : new Error('Unknown error updating module'),
     }
   }
 }
 
 /**
- * Reorder modules (update sequences)
- */
-export async function reorderModules(
-  courseId: string,
-  moduleSequences: { id: string; sequence: number }[]
-): Promise<{ success: boolean; error: Error | null }> {
-  try {
-    // Update each module's sequence
-    for (const { id, sequence } of moduleSequences) {
-      const { error } = await supabase
-        .from('modules')
-        .update({ sequence })
-        .eq('id', id)
-        .eq('course_id', courseId)
-
-      if (error) {
-        return { success: false, error: new Error(error.message) }
-      }
-    }
-
-    return { success: true, error: null }
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err : new Error('Unknown error'),
-    }
-  }
-}
-
-/**
- * Soft delete module and recalculate sequences
+ * Soft delete a module and recalculate sequences
  */
 export async function deleteModule(
-  moduleId: string
+  moduleId: string,
+  courseId: string
 ): Promise<{ success: boolean; error: Error | null }> {
   try {
-    // Get the module
-    const { data: module, error: getError } = await getModuleById(moduleId)
-    if (getError || !module) {
-      return { success: false, error: new Error('Module not found') }
-    }
-
-    // Soft delete the module
+    // 1. Soft delete the module
     const { error: deleteError } = await supabase
       .from('modules')
       .update({ deleted_at: new Date().toISOString() })
@@ -276,72 +279,83 @@ export async function deleteModule(
       return { success: false, error: new Error(deleteError.message) }
     }
 
-    // Recalculate sequences for remaining modules
-    const { data: remainingModules } = await getModulesByCourseId(
-      module.course_id
-    )
+    // 2. Get remaining modules to recalculate sequences
+    const { data: remainingModules, error: listError } = await getModulesByCourseId(courseId)
 
+    if (listError) return { success: true, error: null } // Delete succeeded even if reordering fails
+
+    // 3. Batch update sequences
     if (remainingModules && remainingModules.length > 0) {
-      const sequences = remainingModules.map((m, index) => ({
+      const updates = remainingModules.map((m, index) => ({
         id: m.id,
+        course_id: courseId,
+        title: m.title,
+        slug: m.slug,
         sequence: index + 1,
+        content_type: m.content_type,
+        updated_at: new Date().toISOString(),
       }))
-      await reorderModules(module.course_id, sequences)
+
+      // Supabase supports upsert for batch updates if ID is provided
+      const { error: reorderError } = await supabase
+        .from('modules')
+        .upsert(updates)
+
+      if (reorderError) {
+        console.error('Error reordering modules after delete:', reorderError)
+      }
     }
 
     return { success: true, error: null }
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err : new Error('Unknown error'),
+      error: err instanceof Error ? err : new Error('Unknown error deleting module'),
     }
   }
 }
 
 /**
- * Get module count for a course
+ * Reorder modules for a course
  */
-export async function getModuleCount(courseId: string): Promise<number> {
+export async function reorderModules(
+  courseId: string,
+  moduleIds: string[]
+): Promise<{ success: boolean; error: Error | null }> {
   try {
-    const { count, error } = await supabase
+    // Get current modules to preserve their data
+    const { data: currentModules, error: fetchError } = await supabase
       .from('modules')
-      .select('*', { count: 'exact', head: true })
+      .select('*')
       .eq('course_id', courseId)
       .is('deleted_at', null)
 
-    if (error) {
-      console.error('Error getting module count:', error)
-      return 0
-    }
+    if (fetchError) throw new Error(fetchError.message)
 
-    return count || 0
-  } catch (err) {
-    console.error('Error getting module count:', err)
-    return 0
-  }
-}
+    const updates = moduleIds.map((id, index) => {
+      const existing = currentModules.find(m => m.id === id)
+      if (!existing) throw new Error(`Module ${id} not found in course ${courseId}`)
 
-/**
- * Get total estimated duration for all modules in a course
- */
-export async function getTotalDuration(courseId: string): Promise<number> {
-  try {
-    const { data, error } = await supabase
+      return {
+        ...existing,
+        sequence: index + 1,
+        updated_at: new Date().toISOString(),
+      }
+    })
+
+    const { error: upsertError } = await supabase
       .from('modules')
-      .select('estimated_duration')
-      .eq('course_id', courseId)
-      .is('deleted_at', null)
+      .upsert(updates)
 
-    if (error || !data) {
-      return 0
+    if (upsertError) {
+      return { success: false, error: new Error(upsertError.message) }
     }
 
-    return data.reduce(
-      (total, module) => total + (module.estimated_duration || 0),
-      0
-    )
+    return { success: true, error: null }
   } catch (err) {
-    console.error('Error getting total duration:', err)
-    return 0
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error reordering modules'),
+    }
   }
 }

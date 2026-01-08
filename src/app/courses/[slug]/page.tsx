@@ -1,0 +1,158 @@
+import { Suspense } from 'react'
+import { cookies } from 'next/headers'
+import { notFound } from 'next/navigation'
+import { createServerComponentClient } from '@/lib/supabase/server'
+import { getCourseBySlug } from '@/lib/db/courses'
+import { getModulesByCourseId } from '@/lib/db/modules'
+import { isUserEnrolledInCourse } from '@/lib/db/enrollments'
+import { getCourseProgress } from '@/lib/db/progress'
+import { getCoursePrerequisites } from '@/lib/db/course-prerequisites'
+import { CourseHero } from '@/components/courses/CourseHero'
+import { CourseOverview } from '@/components/courses/CourseOverview'
+import { ModuleAccordion } from '@/components/courses/ModuleAccordion'
+import { RegionalAvailability } from '@/components/courses/RegionalAvailability'
+import { InstructorBio } from '@/components/courses/InstructorBio'
+import { ChevronLeft } from 'lucide-react'
+import Link from 'next/link'
+import '../courses.css'
+
+interface PageProps {
+    params: {
+        slug: string
+    }
+    searchParams?: {
+        error?: string
+    }
+}
+
+export async function generateMetadata({ params }: PageProps) {
+    const { data: course } = await getCourseBySlug(params.slug)
+
+    if (!course) return {}
+
+    return {
+        title: `${course.title} | AI Made For All`,
+        description: course.short_description,
+        openGraph: {
+            title: course.title,
+            description: course.short_description,
+            images: course.thumbnail_url ? [course.thumbnail_url] : [],
+            type: 'article',
+        },
+    }
+}
+
+export default async function CourseDetailPage({ params, searchParams }: PageProps) {
+    const cookieStore = cookies()
+    const supabase = createServerComponentClient(cookieStore)
+
+    // 1. Fetch Course Data
+    const { data: course, error: courseError } = await getCourseBySlug(params.slug)
+
+    if (courseError || !course) {
+        notFound()
+    }
+
+    // Only allow viewing published courses (unless admin)
+    const { data: { session } } = await supabase.auth.getSession()
+    const user = session?.user
+
+    // Fetch roles for admin check
+    let isAdmin = false
+    if (user) {
+        const { data: roles } = await supabase.rpc('get_user_roles', { user_id: user.id })
+        isAdmin = Array.isArray(roles) && roles.includes('admin')
+    }
+
+    if (course.status !== 'published' && !isAdmin) {
+        notFound()
+    }
+
+    // 2. Fetch enrollment status
+    let enrollmentData = null
+    if (user) {
+        const { enrolled, enrollment } = await isUserEnrolledInCourse(user.id, course.id, supabase)
+        if (enrolled) {
+            enrollmentData = enrollment || null
+        }
+    }
+
+    // 3. Fetch modules, prerequisites, and progress in parallel
+    const [modulesRes, prerequisites, moduleProgressRes] = await Promise.all([
+        getModulesByCourseId(course.id),
+        getCoursePrerequisites(course.id),
+        user ? getCourseProgress(user.id, course.id) : Promise.resolve({ data: [] })
+    ])
+
+    const modules = modulesRes.data || []
+    const moduleProgress = moduleProgressRes.data || []
+
+    return (
+        <div className="course-detail-container min-h-screen">
+            <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 relative z-10">
+                <Link
+                    href="/courses"
+                    className="inline-flex items-center gap-3 text-xs font-black uppercase tracking-widest text-slate-500 hover:text-indigo-600 transition-all group"
+                >
+                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-100 group-hover:border-indigo-200 group-hover:bg-indigo-50 transition-all">
+                        <ChevronLeft size={18} />
+                    </div>
+                    Back to Catalog
+                </Link>
+            </div>
+
+            <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
+                <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-12">
+                    {/* Main Content */}
+                    <div className="lg:col-span-2 space-y-12">
+                        <CourseHero
+                            course={course}
+                            isEnrolled={!!enrollmentData}
+                            isAuthenticated={!!user}
+                            initialError={searchParams?.error}
+                        />
+
+                        <CourseOverview
+                            course={course}
+                            prerequisites={prerequisites}
+                        />
+
+                        <ModuleAccordion
+                            modules={modules}
+                            isEnrolled={!!enrollmentData}
+                            enrollment={enrollmentData}
+                            courseSlug={course.slug}
+                            moduleProgress={moduleProgress}
+                        />
+                    </div>
+
+                    {/* Sidebar */}
+                    <div className="space-y-8">
+                        <RegionalAvailability regions={course.region} />
+                        <InstructorBio instructorId={course.created_by} />
+
+                        {/* Quick Actions (Sticky on scroll could be added later) */}
+                        <div className="sticky top-8 p-6 rounded-3xl bg-white/50 backdrop-blur-xl border border-white/20 shadow-xl overflow-hidden group">
+                            <div className="absolute inset-0 bg-gradient-to-br from-indigo-50/50 to-purple-50/50 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <div className="relative z-10 space-y-4">
+                                <h3 className="text-sm font-black uppercase tracking-widest text-slate-900">Summary</h3>
+                                <div className="space-y-2">
+                                    <div className="flex justify-between text-sm font-medium">
+                                        <span className="text-slate-500">Modules</span>
+                                        <span className="text-slate-900">{modules.length}</span>
+                                    </div>
+                                    <div className="flex justify-between text-sm font-medium">
+                                        <span className="text-slate-500">Duration</span>
+                                        <span className="text-slate-900">
+                                            {modules.reduce((acc, m) => acc + (m.estimated_duration || 0), 0)} mins
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    )
+}

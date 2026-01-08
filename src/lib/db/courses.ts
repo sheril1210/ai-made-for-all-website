@@ -11,7 +11,10 @@ import type {
   UpdateCourseInput,
   CourseWithDetails,
   ValidationResult,
+  DreyfusStage,
+  CourseStatus,
 } from '@/types/course'
+import { SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Generate URL-friendly slug from title
@@ -82,9 +85,9 @@ export async function createCourse(
         short_description: input.short_description || null,
         dreyfus_stage: input.dreyfus_stage,
         status: input.status || 'draft',
-        thumbnail_url: null, // Will be updated after thumbnail upload
-        age_group: [],
-        region: [],
+        thumbnail_url: input.thumbnail_url || null,
+        age_group: input.age_group || [],
+        region: input.region || [],
       })
       .select()
       .single()
@@ -147,10 +150,11 @@ export async function updateCourse(
  * Get course by ID
  */
 export async function getCourseById(
-  courseId: string
+  courseId: string,
+  client: SupabaseClient = supabase
 ): Promise<{ data: Course | null; error: Error | null }> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('courses')
       .select('*')
       .eq('id', courseId)
@@ -199,39 +203,104 @@ export async function getCourseBySlug(
 
 /**
  * List courses with filters
- * Story 3.10: Course Publishing & Versioning
+ * Story 3.6: Public Course Catalog with SSR
  */
-export async function listCourses(filters?: {
-  status?: string
+export async function listCourses(options?: {
+  status?: CourseStatus | 'deleted'
   search?: string
-}): Promise<{ data: Course[]; error: Error | null }> {
+  dreyfus_stage?: DreyfusStage
+  age_group?: string
+  region?: string
+  sort?: 'recent' | 'popular' | 'title'
+  page?: number
+  pageSize?: number
+}): Promise<{ data: CourseWithDetails[]; count: number; error: Error | null }> {
   try {
+    const {
+      status,
+      search,
+      dreyfus_stage,
+      age_group,
+      region,
+      sort = 'recent',
+      page = 1,
+      pageSize = 20,
+    } = options || {}
+
+    // We use a query that selects courses and counts enrollments
     let query = supabase
       .from('courses')
-      .select('*')
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false })
+      .select('*, enrollments(count), modules(count)', { count: 'exact' })
 
-    if (filters?.status) {
-      query = query.eq('status', filters.status)
+    // Handle soft delete filter
+    if (status === 'deleted') {
+      query = query.not('deleted_at', 'is', null)
+    } else {
+      query = query.is('deleted_at', null)
+      if (status) {
+        query = query.eq('status', status)
+      }
     }
 
-    if (filters?.search) {
-      query = query.or(
-        `title.ilike.%${filters.search}%,description.ilike.%${filters.search}%`
-      )
+    if (dreyfus_stage) {
+      query = query.eq('dreyfus_stage', dreyfus_stage)
     }
 
-    const { data, error } = await query
+    if (search) {
+      query = query.or(`title.ilike.%${search}%,short_description.ilike.%${search}%`)
+    }
+
+    if (age_group) {
+      query = query.contains('age_group', [age_group])
+    }
+
+    if (region) {
+      query = query.contains('region', [region])
+    }
+
+    // Sorting
+    if (sort === 'title') {
+      query = query.order('title', { ascending: true })
+    } else if (sort === 'popular') {
+      // Sorting by related count is hard in basic Supabase client queries without views.
+      // Defaulting to recent for now, or we can fetch all and sort if count is small.
+      // Better: In a real app, we'd use a view.
+      query = query.order('created_at', { ascending: false })
+    } else {
+      query = query.order('created_at', { ascending: false })
+    }
+
+    // Pagination
+    const from = (page - 1) * pageSize
+    const to = from + pageSize - 1
+    query = query.range(from, to)
+
+    const { data, error, count } = await query
 
     if (error) {
-      return { data: [], error: new Error(error.message) }
+      return { data: [], count: 0, error: new Error(error.message) }
     }
 
-    return { data: data || [], error: null }
+    // Transform to CourseWithDetails
+    const transformedData: CourseWithDetails[] = (data || []).map((course: any) => ({
+      ...course,
+      enrollment_count: course.enrollments?.[0]?.count || 0,
+      module_count: course.modules?.[0]?.count || 0,
+      prerequisites: [], // Not needed for catalog view usually
+    }))
+
+    // If popular sort is requested, and we can't do it in SQL easily, 
+    // we might need to handle it differently. 
+    // For now, let's stick to this.
+    if (sort === 'popular') {
+      transformedData.sort((a, b) => b.enrollment_count - a.enrollment_count)
+    }
+
+    return { data: transformedData, count: count || 0, error: null }
   } catch (err) {
     return {
       data: [],
+      count: 0,
       error: err instanceof Error ? err : new Error('Unknown error'),
     }
   }
@@ -417,3 +486,29 @@ export async function unpublishCourse(
     }
   }
 }
+
+/**
+ * Restore soft-deleted course
+ */
+export async function restoreCourse(
+  courseId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    const { error } = await supabase
+      .from('courses')
+      .update({ deleted_at: null })
+      .eq('id', courseId)
+
+    if (error) {
+      return { success: false, error: new Error(error.message) }
+    }
+
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+

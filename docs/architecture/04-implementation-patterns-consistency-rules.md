@@ -444,12 +444,14 @@ USING (parent_user_id = auth.uid());
 
 ✅ **Soft deletes for compliance audit trail**
 
+For detailed implementation standards, query patterns, and RLS requirements, see the [Soft Delete Pattern Documentation](file:///d:/git/ai-made-for-all/docs/architecture/security/soft-delete-pattern.md).
+
 **Schema:**
 ```sql
 ALTER TABLE users ADD COLUMN deleted_at TIMESTAMPTZ;
 ALTER TABLE courses ADD COLUMN deleted_at TIMESTAMPTZ;
 
--- RLS Policy excludes soft-deleted records
+-- RLS Policy excludes soft-deleted records for normal users
 CREATE POLICY "Exclude soft-deleted records"
 ON users FOR SELECT
 USING (deleted_at IS NULL);
@@ -758,4 +760,4 @@ export function logEvent(
 - Breaking pattern changes require migration plan
 
 ---
-
+

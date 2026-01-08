@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
       .from('parent_child_links')
       .select('id, parent_id, child_id, status, profiles!parent_child_links_parent_id_fkey(full_name)')
       .eq('id', linkId)
-      .eq('deleted_at', null)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (linkError || !link) {
@@ -156,7 +156,7 @@ export async function GET(request: NextRequest) {
         )
       `)
       .eq('id', linkId)
-      .eq('deleted_at', null)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (linkError || !link) {

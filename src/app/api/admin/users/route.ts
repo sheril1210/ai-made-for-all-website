@@ -29,18 +29,19 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Verify user is admin
-    const { data: adminRole } = await supabase
+    // Verify user is admin or professional
+    const { data: userRoles } = await supabase
       .from('profile_roles')
-      .select('role_name')
+      .select('roles!inner(name)')
       .eq('user_id', session.user.id)
-      .eq('role_name', 'admin')
-      .eq('deleted_at', null)
-      .maybeSingle();
+      .in('roles.name', ['admin', 'professional'])
+      .is('deleted_at', null);
 
-    if (!adminRole) {
+    const isAdminOrProfessional = userRoles && userRoles.length > 0;
+
+    if (!isAdminOrProfessional) {
       return NextResponse.json(
-        { error: 'Access denied. Admin role required.' },
+        { error: 'Access denied. Admin or Professional role required.' },
         { status: 403 }
       );
     }
@@ -53,55 +54,108 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
 
-    // Build query
-    let query = supabase
+    // Use admin client for data fetching after verifying requester is admin
+    const { createAdminClient } = await import('@/lib/supabase/server');
+    const adminClient = createAdminClient();
+
+    // 1. Build and execute query for profiles
+    let profilesQuery = adminClient
       .from('profiles')
       .select(`
         id,
         full_name,
-        email,
         account_status,
         created_at,
+        updated_at,
         deleted_at,
-        profile_roles!inner(
-          role_name
+        profile_roles (
+          roles (
+            name
+          )
         )
       `, { count: 'exact' });
 
     // Apply filters
-    if (role) {
-      query = query.eq('profile_roles.role_name', role);
+    if (role && role !== 'all') {
+      profilesQuery = profilesQuery.filter('profile_roles.roles.name', 'eq', role);
     }
 
     if (status === 'active') {
-      query = query.is('deleted_at', null);
+      profilesQuery = profilesQuery.is('deleted_at', null);
     } else if (status === 'deactivated') {
-      query = query.not('deleted_at', 'is', null);
+      profilesQuery = profilesQuery.not('deleted_at', 'is', null);
     }
 
     if (search) {
-      query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(search);
+      if (isUuid) {
+        profilesQuery = profilesQuery.eq('id', search);
+      } else {
+        profilesQuery = profilesQuery.ilike('full_name', `%${search}%`);
+      }
     }
 
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1);
-    query = query.order('created_at', { ascending: false });
+    profilesQuery = profilesQuery.order('created_at', { ascending: false });
+    profilesQuery = profilesQuery.range(offset, offset + limit - 1);
 
-    const { data: users, error: queryError, count } = await query;
+    const { data: profiles, error: profilesError, count } = await profilesQuery;
 
-    if (queryError) {
-      console.error('Error fetching users:', queryError);
+    console.log(`[DEBUG] Profiles found for search "${search}":`, profiles?.length || 0);
+    if (profilesError) console.error('[DEBUG] Profiles query error:', profilesError);
+
+    if (profilesError) {
+      console.error('API Profiles Fetch Error:', profilesError);
       return NextResponse.json(
-        { error: 'Failed to fetch users' },
+        { error: `Query failed: ${profilesError.message}` },
         { status: 500 }
       );
     }
 
+    // 2. Fetch basic totals for the header stats
+    const { count: absoluteTotal, error: totalError } = await adminClient
+      .from('profiles')
+      .select('*', { count: 'exact', head: true });
+
+    console.log('[DEBUG] Absolute total profiles count:', absoluteTotal);
+    if (totalError) console.error('[DEBUG] Total count error:', totalError);
+
+    // 3. Enrichment: Fetch emails from auth.users (if any profiles found)
+    let enrichedUsers = profiles || [];
+    if (enrichedUsers.length > 0) {
+      try {
+        const userIds = enrichedUsers.map(u => u.id);
+        const { data: { users: authUsers }, error: authError } = await adminClient.auth.admin.listUsers();
+
+        if (!authError && authUsers) {
+          const emailMap = new Map(authUsers.map(u => [u.id, { email: u.email, last_sign_in: u.last_sign_in_at }]));
+          enrichedUsers = enrichedUsers.map(user => ({
+            ...user,
+            email: emailMap.get(user.id)?.email || 'Unknown',
+            last_sign_in_at: emailMap.get(user.id)?.last_sign_in || null
+          }));
+
+          // Post-fetch filtering if searching by email (since we can't search auth schema easily)
+          if (search && !/^[0-9a-f]{8}-/.test(search)) {
+            const filteredByEmail = enrichedUsers.filter(u =>
+              u.full_name?.toLowerCase().includes(search.toLowerCase()) ||
+              (u as any).email?.toLowerCase().includes(search.toLowerCase())
+            );
+            // If we filtered out items that matched the email, we might have fewer than 'limit'
+            // but this is a reasonable compromise for now.
+            enrichedUsers = filteredByEmail;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to enrich users with auth data:', e);
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      users: users || [],
+      users: enrichedUsers,
       pagination: {
-        total: count || 0,
+        total: absoluteTotal || 0,
+        filteredCount: count || 0,
         limit,
         offset,
         hasMore: offset + limit < (count || 0),

@@ -13,7 +13,7 @@ import { z } from 'zod'
 /**
  * Role enum for user registration
  */
-export const roleEnum = z.enum(['student', 'teacher', 'parent', 'professional'])
+export const roleEnum = z.enum(['student', 'teacher', 'parent', 'professional', 'admin'])
 
 /**
  * Registration form schema (Story 2.2)

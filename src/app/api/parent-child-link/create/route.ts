@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createServerClient } from '@supabase/ssr';
+import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/server';
 
 const createChildSchema = z.object({
   fullName: z.string().min(2).max(100),
@@ -19,19 +19,7 @@ const createChildSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = cookies();
-
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-        },
-      }
-    );
+    const supabase = createRouteHandlerClient(cookies());
 
     // 1) Verify user is authenticated (get session)
     const {
@@ -46,7 +34,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2) Get parent profile
+    // 2) Verify user has parent role - correctly join with roles table
+    const { data: parentRole } = await supabase
+      .from('profile_roles')
+      .select(`
+        id,
+        roles!inner (
+          name
+        )
+      `)
+      .eq('user_id', session.user.id)
+      .eq('roles.name', 'parent')
+      .is('deleted_at', null)
+      .maybeSingle();
+
+    if (!parentRole) {
+      return NextResponse.json(
+        { error: 'Only parent users can create child accounts' },
+        { status: 403 }
+      );
+    }
+
+    // 3) Get parent profile details
     const { data: parentProfile, error: parentError } = await supabase
       .from('profiles')
       .select('full_name, email')
@@ -57,22 +66,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Parent profile not found' },
         { status: 404 }
-      );
-    }
-
-    // 3) Verify user has parent role
-    const { data: parentRole } = await supabase
-      .from('profile_roles')
-      .select('role_name')
-      .eq('user_id', session.user.id)
-      .eq('role_name', 'parent')
-      .eq('deleted_at', null)
-      .maybeSingle();
-
-    if (!parentRole) {
-      return NextResponse.json(
-        { error: 'Only parent users can create child accounts' },
-        { status: 403 }
       );
     }
 
@@ -113,27 +106,27 @@ export async function POST(request: NextRequest) {
     // 6) Generate temporary email if not provided
     const childEmail =
       email ||
-      `${fullName.toLowerCase().replace(/\s+/g, '')}+${
-        Date.now()
+      `${fullName.toLowerCase().replace(/\s+/g, '')}+${Date.now()
       }@temp.aimadeforall.com`;
 
-    // 7) Create auth user (temporary password)
-    const tempPassword = crypto.randomUUID();
+    // 7) Create auth user using ADMIN client
+    // This avoids signing out the current parent user
+    const adminSupabase = createAdminClient();
+    const tempPassword = Math.random().toString(36).slice(-12);
 
-    const { data: authData, error: authError } = await supabase.auth.signUp({
+    const { data: authData, error: authError } = await adminSupabase.auth.admin.createUser({
       email: childEmail,
       password: tempPassword,
-      options: {
-        data: {
-          full_name: fullName,
-        },
+      email_confirm: true,
+      user_metadata: {
+        full_name: fullName,
       },
     });
 
     if (authError || !authData.user) {
       console.error('Error creating auth user:', authError);
       return NextResponse.json(
-        { error: 'Failed to create student account' },
+        { error: `Failed to create student account: ${authError?.message}` },
         { status: 500 }
       );
     }
@@ -141,13 +134,13 @@ export async function POST(request: NextRequest) {
     const childId = authData.user.id;
 
     // 8) Create or update profile
-    const { error: profileError } = await supabase
+    const { error: profileError } = await adminSupabase
       .from('profiles')
       .upsert({
         id: childId,
         full_name: fullName,
         email: childEmail,
-        account_status: 'active', // Auto-active since parent created it
+        account_status: 'active',
       });
 
     if (profileError) {
@@ -159,20 +152,24 @@ export async function POST(request: NextRequest) {
     }
 
     // 9) Add student role
-    const { error: roleError } = await supabase
-      .from('profile_roles')
-      .insert({
-        user_id: childId,
-        role_name: 'student',
-      });
+    // First find the student role ID
+    const { data: roleData } = await adminSupabase
+      .from('roles')
+      .select('id')
+      .eq('name', 'student')
+      .single();
 
-    if (roleError) {
-      console.error('Error adding student role:', roleError);
-      // continue; not fatal
+    if (roleData) {
+      await adminSupabase
+        .from('profile_roles')
+        .insert({
+          user_id: childId,
+          role_id: roleData.id,
+        });
     }
 
     // 10) Create student record
-    const { error: studentError } = await supabase.from('students').insert({
+    const { error: studentError } = await adminSupabase.from('students').insert({
       id: childId,
       date_of_birth: dateOfBirth,
       age_group: ageGroup,
@@ -188,7 +185,7 @@ export async function POST(request: NextRequest) {
 
     // 11) If under 13, auto-grant parental consent
     if (ageGroup === '10-13') {
-      const { error: consentError } = await supabase
+      const { error: consentError } = await adminSupabase
         .from('parental_consents')
         .insert({
           student_id: childId,
@@ -199,12 +196,11 @@ export async function POST(request: NextRequest) {
 
       if (consentError) {
         console.error('Error creating consent record:', consentError);
-        // continue; not fatal for linking
       }
     }
 
     // 12) Create parent-child link with active status
-    const { data: link, error: linkError } = await supabase
+    const { data: link, error: linkError } = await adminSupabase
       .from('parent_child_links')
       .insert({
         parent_id: session.user.id,

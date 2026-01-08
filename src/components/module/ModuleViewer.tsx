@@ -14,8 +14,9 @@ import {
   useMarkModuleComplete,
   useLearningSession,
 } from '@/hooks/useModuleProgress';
-import type { Module, ModuleWithProgress } from '@/types/module';
-import { ChevronLeft, ChevronRight, CheckCircle, Lock, Play, BookOpen } from 'lucide-react';
+import type { Module, ModuleWithProgress, RegionalContent, ModuleFile } from '@/types/module';
+import { ChevronLeft, ChevronRight, CheckCircle, Lock, Play, BookOpen, FileText, Download, Globe, ExternalLink, Loader2 } from 'lucide-react';
+import { supabase } from '@/lib/supabase/client';
 
 export interface ModuleViewerProps {
   courseId: string;
@@ -23,6 +24,8 @@ export interface ModuleViewerProps {
   module: Module;
   userId: string;
   ageGroup?: '10-13' | '14-17' | '18-22';
+  regionalContent?: RegionalContent[];
+  supplementaryFiles?: ModuleFile[];
   className?: string;
 }
 
@@ -32,6 +35,8 @@ export function ModuleViewer({
   module,
   userId,
   ageGroup = '14-17',
+  regionalContent = [],
+  supplementaryFiles = [],
   className,
 }: ModuleViewerProps) {
   const router = useRouter();
@@ -83,13 +88,20 @@ export function ModuleViewer({
 
   const handleMarkComplete = async () => {
     try {
-      await markComplete.mutateAsync({
+      const res = await markComplete.mutateAsync({
         userId,
         moduleId: module.id,
         courseId,
       });
-      setShowCompletionCelebration(true);
-      setTimeout(() => setShowCompletionCelebration(false), 3000);
+
+      if (res.status === 'completed') {
+        setShowCompletionCelebration(true);
+        setTimeout(() => setShowCompletionCelebration(false), 3000);
+      } else if (res.message) {
+        // Use a simple alert or console for now, assuming toast not readily available in this scope
+        // Ideally use toast()
+        alert(res.message);
+      }
     } catch (error) {
       console.error('Failed to mark module complete:', error);
     }
@@ -153,7 +165,10 @@ export function ModuleViewer({
           {module.title}
         </h1>
         {module.description && (
-          <p className="mt-2 text-neutral-600 dark:text-neutral-400">{module.description}</p>
+          <div
+            className="mt-2 text-neutral-600 dark:text-neutral-400"
+            dangerouslySetInnerHTML={{ __html: module.description }}
+          />
         )}
       </div>
 
@@ -198,10 +213,12 @@ export function ModuleViewer({
               style.fontSize
             )}
           >
-            {/* TODO: Render rich text content from database */}
-            <p className="text-neutral-600 dark:text-neutral-400">
-              Text content would be rendered here from the module's text field.
-            </p>
+            {module.description && (
+              <div
+                className="text-neutral-600 dark:text-neutral-400"
+                dangerouslySetInnerHTML={{ __html: module.description }}
+              />
+            )}
           </div>
         )}
 
@@ -322,6 +339,77 @@ export function ModuleViewer({
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Component to handle signed URL generation and file download
+ */
+function FileDownloadItem({ file }: { file: ModuleFile }) {
+  const [isGettingUrl, setIsGettingUrl] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const handleDownload = async () => {
+    setIsGettingUrl(true);
+    setError(null);
+    try {
+      const { data, error: signedError } = await supabase.storage
+        .from('course-documents')
+        .createSignedUrl(file.file_url, 60);
+
+      if (signedError) throw signedError;
+      if (data?.signedUrl) {
+        window.open(data.signedUrl, '_blank');
+      }
+    } catch (err) {
+      console.error('Error getting download URL:', err);
+      setError('Failed to get download link');
+      setTimeout(() => setError(null), 3000);
+    } finally {
+      setIsGettingUrl(false);
+    }
+  };
+
+  const formatSize = (bytes: number) => {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+  };
+
+  return (
+    <div className="flex items-center justify-between rounded-xl border bg-white p-4 shadow-sm transition-all hover:shadow-md dark:bg-neutral-800">
+      <div className="flex items-center gap-3 overflow-hidden">
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30">
+          <FileText className="h-5 w-5" />
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-neutral-900 dark:text-neutral-100">
+            {file.file_name}
+          </p>
+          <p className="text-xs text-neutral-500">{formatSize(file.file_size)}</p>
+        </div>
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={handleDownload}
+        disabled={isGettingUrl}
+        className={cn(
+          'flex-shrink-0',
+          error ? 'text-red-500 hover:text-red-600' : 'text-blue-600 hover:text-blue-700'
+        )}
+      >
+        {isGettingUrl ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : error ? (
+          'Error'
+        ) : (
+          <Download className="h-4 w-4" />
+        )}
+      </Button>
     </div>
   );
 }

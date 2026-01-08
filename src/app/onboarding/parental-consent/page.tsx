@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
-import { Shield, Info, Loader2, CheckCircle, XCircle, Mail, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { Shield, Info, Loader2, CheckCircle, XCircle, Mail, ArrowRight, Home, LogIn, UserPlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -119,8 +120,30 @@ export default function ParentalConsentPage() {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-            <div className="w-full max-w-lg">
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center p-4">
+            {/* Top Navigation Bar */}
+            <div className="w-full max-w-6xl flex items-center justify-between mb-8 py-4 px-2">
+                <div className="flex items-center gap-2">
+                    <Shield className="w-8 h-8 text-blue-600" />
+                    <span className="font-black text-xl text-slate-900 tracking-tight">AI MADE FOR ALL</span>
+                </div>
+                <div className="flex items-center gap-6">
+                    <Link href="/" className="text-sm font-bold text-slate-500 hover:text-blue-600 transition-colors flex items-center gap-2">
+                        <Home className="w-4 h-4" />
+                        <span className="hidden sm:inline">Home</span>
+                    </Link>
+                    <Link href="/login" className="text-sm font-bold text-slate-500 hover:text-blue-600 transition-colors flex items-center gap-2">
+                        <LogIn className="w-4 h-4" />
+                        <span className="hidden sm:inline">Login</span>
+                    </Link>
+                    <Link href="/signup" className="text-sm font-bold text-slate-500 hover:text-blue-600 transition-colors flex items-center gap-2">
+                        <UserPlus className="w-4 h-4" />
+                        <span className="hidden sm:inline">Signup</span>
+                    </Link>
+                </div>
+            </div>
+
+            <div className="w-full max-w-lg flex-1 flex items-center justify-center">
                 <Card className="border-none shadow-xl shadow-slate-200/50 rounded-2xl overflow-hidden bg-white">
                     <CardHeader className="bg-slate-900 text-white p-8 text-center">
                         <CardTitle className="text-2xl font-bold tracking-tight text-white mb-2">

@@ -1,0 +1,191 @@
+/* Refined Course Catalog Styles */
+:root {
+  --catalog-accent: #4f46e5;
+  --catalog-accent-soft: rgba(79, 70, 229, 0.08);
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.5);
+  --card-bg: #ffffff;
+  --card-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.05);
+  --card-shadow-hover: 0 30px 60px -15px rgba(0, 0, 0, 0.12);
+}
+
+.catalog-container {
+  background: radial-gradient(circle at 100% 0%, #f1f5f9 0%, #f8fafc 100%);
+  min-height: 100vh;
+}
+
+.catalog-hero {
+  position: relative;
+  overflow: hidden;
+  background: transparent;
+  padding: 6rem 0;
+}
+
+.catalog-hero h1 {
+  background: linear-gradient(135deg, #0f172a 0%, #4338ca 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+.catalog-sticky-bar {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--glass-border);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.catalog-card {
+  transition: all 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+  background: var(--card-bg);
+  border: 1px solid #f1f5f9;
+  border-radius: 24px;
+}
+
+.catalog-card:hover {
+  transform: translateY(-12px);
+  box-shadow: var(--card-shadow-hover);
+  border-color: var(--catalog-accent-soft);
+}
+
+.course-thumbnail-container {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  margin: 12px;
+  aspect-ratio: 16 / 9;
+}
+
+.course-thumbnail-container img {
+  transition: transform 0.8s cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.catalog-card:hover .course-thumbnail-container img {
+  transform: scale(1.1);
+}
+
+.filter-dropdown-trigger {
+  height: 3rem;
+  border-radius: 12px;
+  border: 2px solid #f1f5f9;
+  font-weight: 700;
+  color: #475569;
+  transition: all 0.2s;
+}
+
+.filter-dropdown-trigger:hover {
+  border-color: var(--catalog-accent);
+  color: var(--catalog-accent);
+  background: var(--catalog-accent-soft);
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  opacity: 0;
+  animation: fadeInUp 0.8s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+}
+
+.stagger-1 {
+  animation-delay: 0.1s;
+}
+
+.stagger-2 {
+  animation-delay: 0.2s;
+}
+
+.stagger-3 {
+  animation-delay: 0.3s;
+}
+
+/* Responsive Grid Layout: Mobile (1), Tablet (2), Desktop (3) */
+.catalog-grid {
+  display: grid;
+  gap: 2.5rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .catalog-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .catalog-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Course Detail Page Styles */
+.course-detail-container {
+  background: radial-gradient(circle at 0% 0%, #f8fafc 0%, #f1f5f9 100%);
+  position: relative;
+}
+
+.course-detail-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 600px;
+  background: linear-gradient(180deg, rgba(79, 70, 229, 0.03) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes shake {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-4px);
+  }
+
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+/* Prose refinements for description */
+.prose-slate {
+  --tw-prose-body: #64748b;
+  --tw-prose-headings: #0f172a;
+}
+
+.prose p {
+  margin-bottom: 1.5rem;
+}
+
+/* Hero responsive adjustments */
+@media (max-width: 768px) {
+  .course-detail-container .grid {
+    gap: 2rem;
+  }
+}
+
+/* Scroll margin for section links if used */
+section {
+  scroll-margin-top: 2rem;
+}

@@ -13,8 +13,13 @@ export const dreyfusStageEnum = z.enum([
   'Competent',
   'Proficient',
   'Expert',
+  'beginner',
+  'intermediate',
+  'competent',
+  'proficient',
+  'expert',
 ]);
-export const contentTypeEnum = z.enum(['Video', 'Text', 'Mixed']);
+export const contentTypeEnum = z.enum(['video', 'text', 'mixed']);
 export const courseStatusEnum = z.enum(['draft', 'published', 'archived']);
 
 /**
@@ -22,11 +27,11 @@ export const courseStatusEnum = z.enum(['draft', 'published', 'archived']);
  */
 export const courseMetadataSchema = z.object({
   dreyfus_stage: dreyfusStageEnum,
-  age_groups: z
+  age_group: z
     .array(ageGroupEnum)
     .min(1, 'At least one age group must be selected')
     .max(3, 'Cannot select more than 3 age groups'),
-  regions: z
+  region: z
     .array(regionEnum)
     .min(1, 'At least one region must be selected')
     .max(3, 'Cannot select more than 3 regions'),

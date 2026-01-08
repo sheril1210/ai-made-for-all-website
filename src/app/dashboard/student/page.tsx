@@ -1,0 +1,121 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { Navbar } from '@/components/layout/Navbar';
+import { ContinueLearningWidget } from '@/components/dashboard/ContinueLearningWidget';
+import { OverallProgress } from '@/components/dashboard/OverallProgress';
+import { MyCoursesList } from '@/components/dashboard/MyCoursesList';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Trophy, Clock, ArrowRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+export default function StudentDashboard() {
+    const [userId, setUserId] = useState<string | null>(null);
+    const supabase = createClient();
+
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data }) => {
+            setUserId(data.user?.id || null);
+        });
+    }, [supabase]);
+
+    if (!userId) {
+        return (
+            <div className="min-h-screen bg-[#F8FAFF] flex items-center justify-center">
+                <div className="animate-pulse flex flex-col items-center">
+                    <div className="h-12 w-12 bg-indigo-200 rounded-full mb-4"></div>
+                    <div className="h-4 w-32 bg-slate-200 rounded"></div>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen bg-[#F8FAFF]">
+            <Navbar />
+
+            <main className="max-w-7xl mx-auto py-12 px-6">
+                <div className="mb-8">
+                    <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
+                    <p className="text-slate-500 font-medium text-lg">Continue your journey and track your progress.</p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+                    {/* Main Hero Widget - Spans 2 columns on large screens */}
+                    <div className="lg:col-span-2">
+                        <ContinueLearningWidget userId={userId} className="h-full" />
+                    </div>
+
+                    {/* Sidebar Stats & Activity */}
+                    <div className="space-y-6">
+                        {/* Overall Progress & Stats */}
+                        <OverallProgress userId={userId} />
+
+                        {/* Activity Card */}
+                        <Card className="border-none shadow-xl shadow-slate-200/50 bg-white">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <Clock className="w-5 h-5 text-indigo-600" />
+                                    <span className="text-lg font-black text-slate-900">Recent Activity</span>
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="space-y-4">
+                                    {[1, 2].map((i) => (
+                                        <div key={i} className="flex gap-4 p-2">
+                                            <div className="w-2 h-2 bg-indigo-600 rounded-full mt-2" />
+                                            <div>
+                                                <p className="text-sm font-bold text-slate-900">Completed "Prompt Basics"</p>
+                                                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">2 hours ago</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                            <div className="p-4 border-t border-slate-100 bg-slate-50/50 rounded-b-xl">
+                                <Button
+                                    variant="ghost"
+                                    className="w-full text-indigo-600 font-bold hover:text-indigo-700 hover:bg-indigo-50"
+                                    onClick={() => window.location.href = '/dashboard/student/history'}
+                                >
+                                    View Full History
+                                </Button>
+                            </div>
+                        </Card>
+                    </div>
+                </div>
+
+
+
+                {/* My Courses Section */}
+                <div className="mb-12">
+                    <MyCoursesList userId={userId} />
+                </div>
+
+                <div className="flex justify-between items-center mb-6">
+                    <h2 className="text-2xl font-black text-slate-900">Recommended Courses</h2>
+                    <Button variant="ghost" className="text-indigo-600 font-black flex items-center gap-2">
+                        View Catalog <ArrowRight className="w-4 h-4" />
+                    </Button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                    {[1, 2, 3, 4].map((i) => (
+                        <Card key={i} className="group cursor-pointer hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 border-none shadow-lg shadow-slate-200/50 overflow-hidden">
+                            <div className="h-40 bg-slate-100 transition-colors group-hover:bg-indigo-50" />
+                            <CardContent className="p-6">
+                                <h4 className="font-black text-slate-900 mb-2">Ethics in AI</h4>
+                                <p className="text-sm text-slate-500 font-bold mb-4">Master the foundational concepts</p>
+                                <div className="flex items-center gap-4 text-xs font-black text-slate-400 uppercase tracking-widest">
+                                    <span>12 Modules</span>
+                                    <span>4.5 ★</span>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </div>
+            </main>
+        </div>
+    );
+}

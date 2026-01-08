@@ -148,26 +148,31 @@ export async function GET(request: NextRequest) {
     // Find consent record by token
     const { data: consentRecord, error: findError } = await supabase
       .from('parental_consents')
-      .select(`
-        id,
-        student_id,
-        parent_email,
-        consent_given_at,
-        token_expires_at,
-        profiles!parental_consents_student_id_fkey (
-          full_name,
-          email
-        )
-      `)
+      .select('id, student_id, parent_email, consent_given_at, token_expires_at')
       .eq('consent_token', token)
       .maybeSingle();
 
-    if (findError || !consentRecord) {
+    if (findError) {
+      console.error('Error finding consent record:', findError);
       return NextResponse.json(
         { error: 'Invalid consent token' },
         { status: 404 }
       );
     }
+
+    if (!consentRecord) {
+      return NextResponse.json(
+        { error: 'Invalid consent token' },
+        { status: 404 }
+      );
+    }
+
+    // Get student name separately
+    const { data: studentProfile } = await supabase
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', consentRecord.student_id)
+      .single();
 
     // Check if consent already granted
     if (consentRecord.consent_given_at) {
@@ -175,6 +180,7 @@ export async function GET(request: NextRequest) {
         alreadyGranted: true,
         message: 'Consent has already been granted for this student',
         grantedAt: consentRecord.consent_given_at,
+        studentName: studentProfile?.full_name,
       });
     }
 
@@ -186,7 +192,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       valid: !isExpired,
       expired: isExpired,
-      studentName: (consentRecord.profiles as any)?.full_name,
+      studentName: studentProfile?.full_name,
       parentEmail: consentRecord.parent_email,
       expiresAt: consentRecord.token_expires_at,
     });

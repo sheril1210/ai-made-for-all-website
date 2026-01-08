@@ -27,6 +27,7 @@ export interface ModuleProgress {
   status: ModuleProgressStatus;
   progress_percentage: number; // 0-100
   time_spent_seconds: number;
+  supplementary_viewed: boolean;
   last_accessed_at: string;
   started_at: string | null;
   completed_at: string | null;
@@ -53,11 +54,14 @@ export interface ModuleWithProgress extends Module {
 export interface RegionalContent {
   id: string;
   module_id: string;
-  region: string;
+  region: 'UAE' | 'India' | 'Global';
+  content_type: 'case_study' | 'real_world_example' | 'cultural_context';
+  title: string;
   content: string;
   sequence: number;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
 }
 
 export interface ModuleFile {
@@ -67,7 +71,15 @@ export interface ModuleFile {
   file_url: string;
   file_size: number;
   file_type: string;
+  display_order: number;
   created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface ModuleWithDetails extends Module {
+  regional_content: RegionalContent[];
+  files: ModuleFile[];
 }
 
 export interface CourseProgress {

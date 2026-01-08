@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -13,9 +13,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { courseMetadataSchema, type CourseMetadata } from '@/lib/validations/course';
+import { courseMetadataSchema } from '@/lib/validations/course';
 import { createClient } from '@/lib/supabase/client';
-import { AlertCircle, Info } from 'lucide-react';
+import { AlertCircle, Info, Trash2, Search, ArrowRight, Loader2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { AccessibleModal, AccessibleAlert } from '@/components/ui/AccessibleModal';
 
 /**
  * Story 3.3: Course Metadata & Configuration
@@ -35,11 +37,11 @@ const REGIONS = [
 ] as const;
 
 const DREYFUS_STAGES = [
-  { value: 'Beginner', label: 'Beginner' },
-  { value: 'Intermediate', label: 'Intermediate' },
-  { value: 'Competent', label: 'Competent' },
-  { value: 'Proficient', label: 'Proficient' },
-  { value: 'Expert', label: 'Expert' },
+  { value: 'beginner', label: 'Beginner' },
+  { value: 'intermediate', label: 'Intermediate' },
+  { value: 'competent', label: 'Competent' },
+  { value: 'proficient', label: 'Proficient' },
+  { value: 'expert', label: 'Expert' },
 ] as const;
 
 interface Course {
@@ -61,12 +63,17 @@ export default function CourseMetadataPage() {
   const [errors, setErrors] = useState<string[]>([]);
   const [course, setCourse] = useState<Course | null>(null);
 
-  const [dreyfusStage, setDreyfusStage] = useState<string>('Beginner');
+  const [dreyfusStage, setDreyfusStage] = useState<string>('beginner');
   const [selectedAgeGroups, setSelectedAgeGroups] = useState<string[]>([]);
   const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
   const [selectedPrerequisites, setSelectedPrerequisites] = useState<string[]>([]);
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
-  const [circularDependencyError, setCircularDependencyError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Circular Dependency State
+  const [circularDepModalOpen, setCircularDepModalOpen] = useState(false);
+  const [circularDepPath, setCircularDepPath] = useState<string[]>([]);
+  const [pendingPrereqId, setPendingPrereqId] = useState<string | null>(null);
 
   useEffect(() => {
     loadCourseData();
@@ -85,10 +92,19 @@ export default function CourseMetadataPage() {
       if (error) throw error;
 
       setCourse(data);
-      setDreyfusStage(data.dreyfus_stage || 'Beginner');
-      setSelectedAgeGroups(data.age_groups || []);
-      setSelectedRegions(data.regions || []);
-      setSelectedPrerequisites(data.prerequisites || []);
+      setDreyfusStage(data.dreyfus_stage || 'beginner');
+      setSelectedAgeGroups(data.age_group || []);
+      setSelectedRegions(data.region || []);
+
+      // Load prerequisites
+      const { data: prereqData, error: prereqError } = await supabase
+        .from('course_prerequisites')
+        .select('prerequisite_course_id')
+        .eq('course_id', courseId);
+
+      if (!prereqError && prereqData) {
+        setSelectedPrerequisites(prereqData.map(p => p.prerequisite_course_id));
+      }
     } catch (error) {
       console.error('Error loading course:', error);
       setErrors(['Failed to load course data']);
@@ -114,6 +130,14 @@ export default function CourseMetadataPage() {
     }
   }
 
+  const filteredAvailableCourses = useMemo(() => {
+    return availableCourses.filter(c =>
+      !selectedPrerequisites.includes(c.id) &&
+      (c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.slug.toLowerCase().includes(searchQuery.toLowerCase()))
+    );
+  }, [availableCourses, selectedPrerequisites, searchQuery]);
+
   function toggleAgeGroup(value: string) {
     setSelectedAgeGroups((prev) =>
       prev.includes(value) ? prev.filter((g) => g !== value) : [...prev, value]
@@ -126,70 +150,67 @@ export default function CourseMetadataPage() {
     );
   }
 
-  async function checkCircularDependency(prerequisiteId: string): Promise<boolean> {
-    // Check if adding this prerequisite would create a circular dependency
-    const visited = new Set<string>();
-    const queue: string[] = [prerequisiteId];
+  async function checkCircularDependency(targetCourseId: string, currentCourseId: string, visited: string[] = []): Promise<string[] | null> {
+    if (visited.includes(currentCourseId)) return null;
 
-    while (queue.length > 0) {
-      const current = queue.shift()!;
+    // Get prerequisites of currentCourseId
+    const { data: prereqs, error } = await supabase
+      .from('course_prerequisites')
+      .select('prerequisite_course_id')
+      .eq('course_id', currentCourseId);
 
-      if (current === courseId) {
-        return true; // Circular dependency detected
-      }
+    if (error || !prereqs) return null;
 
-      if (visited.has(current)) continue;
-      visited.add(current);
+    const prereqIds = prereqs.map(p => p.prerequisite_course_id);
 
-      // Get prerequisites of current course
-      const { data, error } = await supabase
-        .from('courses')
-        .select('prerequisites')
-        .eq('id', current)
-        .single();
-
-      if (!error && data?.prerequisites) {
-        queue.push(...data.prerequisites);
-      }
+    if (prereqIds.includes(targetCourseId)) {
+      return [...visited, currentCourseId, targetCourseId];
     }
 
-    return false;
+    for (const pId of prereqIds) {
+      const path = await checkCircularDependency(targetCourseId, pId, [...visited, currentCourseId]);
+      if (path) return path;
+    }
+
+    return null;
   }
 
-  async function handlePrerequisiteChange(prerequisiteId: string) {
-    // Check for circular dependency before adding
-    if (!selectedPrerequisites.includes(prerequisiteId)) {
-      const hasCircularDep = await checkCircularDependency(prerequisiteId);
-      if (hasCircularDep) {
-        setCircularDependencyError(
-          'Cannot add this prerequisite: it would create a circular dependency'
-        );
-        return;
-      }
+  async function handleAddPrerequisite(prerequisiteId: string) {
+    setLoading(true);
+    // Logic: If we add Course B as prereq for Course A, we must ensure Course A is NOT 
+    // already a prerequisite for Course B (directly or indirectly).
+    const path = await checkCircularDependency(courseId, prerequisiteId);
+    setLoading(false);
+
+    if (path) {
+      setCircularDepPath(path);
+      setPendingPrereqId(prerequisiteId);
+      setCircularDepModalOpen(true);
+      return;
     }
 
-    setCircularDependencyError(null);
-    setSelectedPrerequisites((prev) =>
-      prev.includes(prerequisiteId)
-        ? prev.filter((p) => p !== prerequisiteId)
-        : [...prev, prerequisiteId]
-    );
+    setSelectedPrerequisites(prev => [...prev, prerequisiteId]);
+    setSearchQuery('');
+  }
+
+  function handleRemovePrerequisite(prerequisiteId: string) {
+    setSelectedPrerequisites(prev => prev.filter(id => id !== prerequisiteId));
   }
 
   async function handleSave() {
     setErrors([]);
-    setCircularDependencyError(null);
 
     // Validate
     const result = courseMetadataSchema.safeParse({
       dreyfus_stage: dreyfusStage,
-      age_groups: selectedAgeGroups,
-      regions: selectedRegions,
+      age_group: selectedAgeGroups,
+      region: selectedRegions,
       prerequisites: selectedPrerequisites,
     });
 
     if (!result.success) {
       setErrors(result.error.errors.map((e) => e.message));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
@@ -199,16 +220,34 @@ export default function CourseMetadataPage() {
         .from('courses')
         .update({
           dreyfus_stage: dreyfusStage,
-          age_groups: selectedAgeGroups,
-          regions: selectedRegions,
-          prerequisites: selectedPrerequisites,
+          age_group: selectedAgeGroups,
+          region: selectedRegions,
           updated_at: new Date().toISOString(),
         })
         .eq('id', courseId);
 
       if (error) throw error;
 
-      router.push(`/admin/courses/${courseId}`);
+      // Update prerequisites
+      // Delete existing
+      await supabase
+        .from('course_prerequisites')
+        .delete()
+        .eq('course_id', courseId);
+
+      // Insert new
+      if (selectedPrerequisites.length > 0) {
+        const prereqs = selectedPrerequisites.map(pId => ({
+          course_id: courseId,
+          prerequisite_course_id: pId
+        }));
+        const { error: pError } = await supabase
+          .from('course_prerequisites')
+          .insert(prereqs);
+        if (pError) throw pError;
+      }
+
+      router.push(`/admin/courses`);
     } catch (error) {
       console.error('Error saving metadata:', error);
       setErrors(['Failed to save course metadata']);
@@ -217,184 +256,321 @@ export default function CourseMetadataPage() {
     }
   }
 
-  if (loading) {
-    return <div className="p-8">Loading course data...</div>;
+  if (loading && !course) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-4">
+        <Loader2 className="h-12 w-12 animate-spin text-indigo-600" />
+        <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Loading course data...</p>
+      </div>
+    );
   }
 
   if (!course) {
-    return <div className="p-8">Course not found</div>;
+    return <div className="p-8 text-center text-rose-600 font-bold uppercase tracking-widest">Course not found</div>;
   }
 
+  const selectedPrereqDetails = selectedPrerequisites.map(id => availableCourses.find(c => c.id === id)).filter(Boolean) as Course[];
+
   return (
-    <div className="container mx-auto p-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">Course Metadata & Configuration</h1>
-        <p className="text-muted-foreground">Course: {course.title}</p>
+    <div className="container mx-auto py-8 px-4 max-w-5xl">
+      {/* Header & Tabs */}
+      <div className="mb-8 space-y-4">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight uppercase italic flex items-center gap-3">
+            <span className="text-indigo-600">Admin:</span> Course Builder
+          </h1>
+          <p className="text-slate-500 font-medium">Course: "{course.title}"</p>
+        </div>
+
+        <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
+          <button onClick={() => router.push(`/admin/courses/${courseId}/edit`)} className="px-6 py-3 text-slate-500 font-bold uppercase tracking-widest text-[10px] border-b-2 border-transparent hover:text-indigo-600 hover:border-slate-300 transition-all">Basic Info</button>
+          <button className="px-6 py-3 text-indigo-600 font-bold uppercase tracking-widest text-[10px] border-b-2 border-indigo-600">Metadata</button>
+          <button onClick={() => router.push(`/admin/courses/${courseId}/modules`)} className="px-6 py-3 text-slate-500 font-bold uppercase tracking-widest text-[10px] border-b-2 border-transparent hover:text-indigo-600 hover:border-slate-300 transition-all">Modules</button>
+        </div>
       </div>
 
       {errors.length > 0 && (
-        <Card className="mb-6 border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive flex items-center gap-2">
-              <AlertCircle className="h-5 w-5" />
-              Validation Errors
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="list-disc list-inside space-y-1">
-              {errors.map((error, index) => (
-                <li key={index} className="text-destructive">
-                  {error}
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <div className="mb-8">
+          <AccessibleAlert
+            type="error"
+            message={`Please fix the following errors before saving: ${errors.join(', ')}`}
+            onClose={() => setErrors([])}
+          />
+        </div>
       )}
 
-      {circularDependencyError && (
-        <Card className="mb-6 border-destructive">
-          <CardHeader>
-            <CardTitle className="text-destructive flex items-center gap-2">
-              <AlertCircle className="h-5 w-5" />
-              Circular Dependency Detected
+      <div className="space-y-8">
+        <Card className="border-slate-200 shadow-sm overflow-hidden">
+          <CardHeader className="bg-slate-50/50 border-b border-slate-100">
+            <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+              <span className="w-2 h-6 bg-indigo-600 rounded-full" />
+              Course Metadata & Configuration
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-destructive">{circularDependencyError}</p>
-            <p className="text-sm text-muted-foreground mt-2">
-              This creates a circular dependency where students could never enroll.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+          <CardContent className="p-8 space-y-10">
 
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>Dreyfus Stage</CardTitle>
-          <CardDescription>Select the expertise level for this course (required)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Select value={dreyfusStage} onValueChange={setDreyfusStage}>
-            <SelectTrigger className="w-full max-w-md">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DREYFUS_STAGES.map((stage) => (
-                <SelectItem key={stage.value} value={stage.value}>
-                  {stage.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
-
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>Target Age Groups</CardTitle>
-          <CardDescription>
-            Select all age groups this course is appropriate for (required, multi-select)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {AGE_GROUPS.map((group) => (
-              <div key={group.value} className="flex items-center space-x-2">
-                <Checkbox
-                  id={`age-${group.value}`}
-                  checked={selectedAgeGroups.includes(group.value)}
-                  onCheckedChange={() => toggleAgeGroup(group.value)}
-                />
-                <Label htmlFor={`age-${group.value}`} className="cursor-pointer">
-                  {group.label}
-                </Label>
+            {/* Dreyfus Stage */}
+            <div className="space-y-4">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500 flex items-center gap-2">
+                Dreyfus Stage <span className="text-rose-500">*</span>
+              </Label>
+              <div className="max-w-md">
+                <Select value={dreyfusStage} onValueChange={setDreyfusStage}>
+                  <SelectTrigger className="h-12 border-2 border-slate-200 focus:ring-indigo-500 rounded-xl font-bold uppercase tracking-widest text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-2 border-slate-200">
+                    {DREYFUS_STAGES.map((stage) => (
+                      <SelectItem key={stage.value} value={stage.value} className="font-bold uppercase tracking-widest text-[10px]">
+                        {stage.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-2 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                  Options: Beginner, Intermediate, Competent, Proficient, Expert
+                </p>
               </div>
-            ))}
-          </div>
-          <div className="flex items-start gap-2 mt-4 text-sm text-muted-foreground">
-            <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <p>Select all age groups this course is appropriate for</p>
-          </div>
-        </CardContent>
-      </Card>
+            </div>
 
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>Target Regions</CardTitle>
-          <CardDescription>
-            Select all regions where this course will be available (required, multi-select)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {REGIONS.map((region) => (
-              <div key={region.value} className="flex items-center space-x-2">
-                <Checkbox
-                  id={`region-${region.value}`}
-                  checked={selectedRegions.includes(region.value)}
-                  onCheckedChange={() => toggleRegion(region.value)}
-                />
-                <Label htmlFor={`region-${region.value}`} className="cursor-pointer">
-                  {region.label}
-                </Label>
+            <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+
+            {/* Age Groups */}
+            <div className="space-y-4">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                Target Age Groups <span className="text-rose-500">*</span> (required, multi-select)
+              </Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {AGE_GROUPS.map((group) => (
+                  <label
+                    key={group.value}
+                    className={`flex items-start gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all ${selectedAgeGroups.includes(group.value)
+                      ? 'border-indigo-600 bg-indigo-50/50 shadow-md shadow-indigo-100'
+                      : 'border-slate-100 bg-slate-50/50 hover:bg-slate-100/80 hover:border-slate-200'
+                      }`}
+                  >
+                    <Checkbox
+                      checked={selectedAgeGroups.includes(group.value)}
+                      onCheckedChange={() => toggleAgeGroup(group.value)}
+                      className="mt-0.5"
+                    />
+                    <div className="space-y-1">
+                      <span className="text-xs font-black uppercase tracking-widest block text-slate-900 leading-tight">
+                        {group.label}
+                      </span>
+                    </div>
+                  </label>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className="flex items-start gap-2 mt-4 text-sm text-muted-foreground">
-            <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <p>Select all regions where this course will be available</p>
-          </div>
-        </CardContent>
-      </Card>
+              <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                <Info size={14} className="text-indigo-400" />
+                <span>Select all age groups this course is appropriate for</span>
+              </div>
+            </div>
 
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>Prerequisites</CardTitle>
-          <CardDescription>
-            Students must complete these courses before enrolling (optional)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {availableCourses.map((prereqCourse) => (
-              <div key={prereqCourse.id} className="flex items-start space-x-2">
-                <Checkbox
-                  id={`prereq-${prereqCourse.id}`}
-                  checked={selectedPrerequisites.includes(prereqCourse.id)}
-                  onCheckedChange={() => handlePrerequisiteChange(prereqCourse.id)}
+            <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+
+            {/* Regions */}
+            <div className="space-y-4">
+              <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                Target Regions <span className="text-rose-500">*</span> (required, multi-select)
+              </Label>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {REGIONS.map((region) => (
+                  <label
+                    key={region.value}
+                    className={`flex items-center gap-3 p-4 rounded-2xl border-2 cursor-pointer transition-all ${selectedRegions.includes(region.value)
+                      ? 'border-indigo-600 bg-indigo-50/50 shadow-md shadow-indigo-100'
+                      : 'border-slate-100 bg-slate-50/50 hover:bg-slate-100/80 hover:border-slate-200'
+                      }`}
+                  >
+                    <Checkbox
+                      checked={selectedRegions.includes(region.value)}
+                      onCheckedChange={() => toggleRegion(region.value)}
+                    />
+                    <span className="text-xs font-black uppercase tracking-widest text-slate-900">
+                      {region.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                <Info size={14} className="text-indigo-400" />
+                <span>Select all regions where this course will be available</span>
+              </div>
+            </div>
+
+            <div className="h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+
+            {/* Prerequisites */}
+            <div className="space-y-6">
+              <div className="space-y-1">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                  Prerequisites (optional)
+                </Label>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                  Students must complete these courses before enrolling
+                </p>
+              </div>
+
+              <div className="relative max-w-md">
+                <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+                  <Search size={16} className="text-slate-400" />
+                </div>
+                <Input
+                  placeholder="Search or select courses..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-12 pl-12 border-2 border-slate-200 focus:ring-indigo-500 rounded-xl font-bold uppercase tracking-widest text-xs"
                 />
-                <div className="flex flex-col">
-                  <Label htmlFor={`prereq-${prereqCourse.id}`} className="cursor-pointer">
-                    {prereqCourse.title}
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Status: {prereqCourse.status} • Dreyfus: {prereqCourse.dreyfus_stage}
+
+                {searchQuery && filteredAvailableCourses.length > 0 && (
+                  <div className="absolute z-10 w-full mt-2 bg-white border-2 border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="max-h-60 overflow-y-auto">
+                      {filteredAvailableCourses.map(c => (
+                        <button
+                          key={c.id}
+                          onClick={() => handleAddPrerequisite(c.id)}
+                          className="w-full text-left px-4 py-3 hover:bg-indigo-50 transition-colors flex flex-col gap-0.5 border-b border-slate-100 last:border-0"
+                        >
+                          <span className="text-xs font-black uppercase tracking-widest text-slate-900">{c.title}</span>
+                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                            {c.dreyfus_stage} • {c.status}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {selectedPrereqDetails.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-900">
+                    Selected Prerequisites:
                   </p>
+                  <div className="space-y-3">
+                    {selectedPrereqDetails.map((prereq, index) => (
+                      <div key={prereq.id} className="flex items-center justify-between p-4 rounded-2xl border-2 border-slate-100 bg-white shadow-sm">
+                        <div className="flex items-center gap-4">
+                          <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 font-black text-xs">
+                            {index + 1}
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-xs font-black uppercase tracking-widest text-slate-900">{prereq.title}</span>
+                            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                              Status: <span className="text-indigo-600">{prereq.status}</span> • Dreyfus: <span className="text-indigo-600">{prereq.dreyfus_stage}</span>
+                            </span>
+                          </div>
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleRemovePrerequisite(prereq.id)}
+                          className="h-10 border-slate-200 text-rose-600 hover:bg-rose-50 hover:border-rose-200 font-black uppercase tracking-widest text-[10px] rounded-xl px-4"
+                        >
+                          <Trash2 size={14} className="mr-2" />
+                          Remove
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                  <Info size={14} className="text-indigo-400" />
+                  <span>Circular dependencies are automatically prevented</span>
                 </div>
               </div>
-            ))}
-            {availableCourses.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No published courses available as prerequisites
-              </p>
-            )}
-          </div>
-          <div className="flex items-start gap-2 mt-4 text-sm text-muted-foreground">
-            <Info className="h-4 w-4 mt-0.5 flex-shrink-0" />
-            <p>Circular dependencies are automatically prevented</p>
-          </div>
-        </CardContent>
-      </Card>
+            </div>
 
-      <div className="flex gap-4">
-        <Button onClick={handleSave} disabled={saving}>
-          {saving ? 'Saving...' : 'Save Changes'}
-        </Button>
-        <Button variant="outline" onClick={() => router.push(`/admin/courses/${courseId}`)}>
-          Cancel
-        </Button>
+          </CardContent>
+        </Card>
+
+        {/* Action Buttons */}
+        <div className="flex gap-4">
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="h-14 bg-slate-900 hover:bg-slate-800 text-white font-black uppercase tracking-widest rounded-2xl flex items-center justify-center gap-3 transition-all border-b-4 border-slate-700 active:border-b-0 active:translate-y-1 min-w-[200px]"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              'Save Changes'
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/courses`)}
+            className="h-14 border-2 border-slate-200 hover:border-indigo-600 hover:text-indigo-600 bg-white text-slate-900 font-black uppercase tracking-widest rounded-2xl px-10 transition-all"
+          >
+            Cancel
+          </Button>
+        </div>
       </div>
+
+      {/* Circular Dependency Modal */}
+      <AccessibleModal
+        isOpen={circularDepModalOpen}
+        onClose={() => setCircularDepModalOpen(false)}
+        title="Circular Dependency Detected"
+        className="max-w-md"
+      >
+        <div className="space-y-6 py-2">
+          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl flex items-center gap-3 text-rose-700">
+            <AlertCircle size={24} className="shrink-0" />
+            <p className="text-sm font-bold uppercase tracking-tight">
+              Cannot add "{availableCourses.find(c => c.id === pendingPrereqId)?.title}" as a prerequisite
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex flex-col items-center gap-2">
+              <div className="w-full p-3 rounded-xl border border-slate-200 bg-slate-50 text-center font-bold text-[10px] uppercase tracking-widest">
+                Current Course: {course.title}
+              </div>
+              <ArrowRight className="text-slate-300 rotate-90" size={16} />
+
+              {circularDepPath.map((item, i) => {
+                const c = availableCourses.find(course => course.id === item);
+                if (!c && item !== courseId) return null;
+                const title = item === courseId ? course.title : c?.title;
+
+                return (
+                  <React.Fragment key={item}>
+                    <div className={`w-full p-3 rounded-xl border-2 text-center font-bold text-[10px] uppercase tracking-widest ${item === courseId ? 'border-rose-300 bg-rose-50 text-rose-700 shadow-lg shadow-rose-100 animate-pulse' : 'border-slate-200 bg-white text-slate-600'
+                      }`}>
+                      {title} {item === courseId && '⚠ LOOP DETECTED'}
+                    </div>
+                    <ArrowRight className="text-slate-300 rotate-90" size={16} />
+                  </React.Fragment>
+                );
+              })}
+
+              <div className="w-full p-3 rounded-xl border-2 border-rose-300 bg-rose-50 text-rose-700 text-center font-black text-[10px] uppercase tracking-widest shadow-lg shadow-rose-100">
+                {course.title} (LOOP)
+              </div>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-500 font-medium text-center px-4">
+            This creates a circular dependency where students could never enroll.
+          </p>
+
+          <Button
+            onClick={() => setCircularDepModalOpen(false)}
+            className="w-full h-12 bg-slate-900 border-b-4 border-slate-700 text-white font-black uppercase tracking-widest rounded-xl"
+          >
+            OK
+          </Button>
+        </div>
+      </AccessibleModal>
     </div>
   );
 }

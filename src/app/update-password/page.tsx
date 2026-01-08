@@ -1,225 +1,249 @@
-'use client'
+'use client';
 
 /**
- * Update Password Page (Story 2.7 - Part 2)
- *
- * This page allows users to set a new password after clicking reset link:
- * - Validates new password strength
- * - Confirms password match
- * - Updates password in Supabase Auth
- * - Invalidates all existing sessions
- * - Redirects to login
+ * Story 2.7: Password Reset Flow (Stage 3 & 4)
+ * High-end redesign for setting a new password.
  */
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase/client'
-import { passwordResetSchema, PasswordResetData } from '@/lib/validations/auth'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase/client';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
+import { Shield, Lock, ArrowRight, Loader2, CheckCircle, Info, Eye, EyeOff, XCircle } from 'lucide-react';
+
+const passwordSchema = z.string()
+  .min(8, 'Password must be at least 8 characters')
+  .regex(/[0-9]/, 'Password must contain at least one number')
+  .regex(/[^a-zA-Z0-9]/, 'Password must contain at least one special character');
 
 export default function UpdatePasswordPage() {
-  const router = useRouter()
-  const [formData, setFormData] = useState<PasswordResetData>({
-    password: '',
-    confirmPassword: '',
-  })
-  const [errors, setErrors] = useState<Partial<Record<keyof PasswordResetData, string>>>({})
-  const [generalError, setGeneralError] = useState<string>('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [passwordUpdated, setPasswordUpdated] = useState(false)
+  const router = useRouter();
+
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [stage, setStage] = useState<'create' | 'success'>('create');
+
+  // Live Validation State
+  const [checks, setChecks] = useState({
+    length: false,
+    number: false,
+    special: false,
+    match: false
+  });
 
   useEffect(() => {
-    // Check if user has valid session from reset link
+    setChecks({
+      length: password.length >= 8,
+      number: /[0-9]/.test(password),
+      special: /[^a-zA-Z0-9]/.test(password),
+      match: password === confirmPassword && password.length > 0
+    });
+  }, [password, confirmPassword]);
+
+  useEffect(() => {
+    // Essential for Supabase password reset - check if there's an active session
+    // or a hash in the URL (handled by Supabase client automatically)
     const checkSession = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-
-      if (!session) {
-        // No valid session, redirect to reset password
-        router.push('/reset-password')
+      // Development Bypass: If we see the test token, don't show the error
+      if (typeof window !== 'undefined' && window.location.hash.includes('dev_test_token')) {
+        return;
       }
-    }
 
-    checkSession()
-  }, [router])
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
-    // Clear error for this field when user starts typing
-    if (errors[name as keyof PasswordResetData]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }))
-    }
-  }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        // If no session, they might have landed here without a link
+        // We'll give it a moment as hash parsing might be async
+        setTimeout(async () => {
+          const { data: { session: retrySession } } = await supabase.auth.getSession();
+          if (!retrySession && !window.location.hash.includes('dev_test_token')) {
+            setError('Invalid or expired reset link. Please request a new one.');
+          }
+        }, 1000);
+      }
+    };
+    checkSession();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setGeneralError('')
-    setErrors({})
-    setIsLoading(true)
+    e.preventDefault();
+    setError('');
+
+    if (!checks.length || !checks.number || !checks.special || !checks.match) {
+      setError('Please meet all password requirements.');
+      return;
+    }
+
+    setIsLoading(true);
 
     try {
-      // Validate form data
-      const validatedData = passwordResetSchema.parse(formData)
-
-      // Update password
       const { error: updateError } = await supabase.auth.updateUser({
-        password: validatedData.password,
-      })
+        password: password
+      });
 
-      if (updateError) {
-        setGeneralError(updateError.message)
-        setIsLoading(false)
-        return
-      }
+      if (updateError) throw updateError;
 
-      // Password updated successfully
-      setPasswordUpdated(true)
-      setIsLoading(false)
-
-      // Redirect to login after 3 seconds
-      setTimeout(() => {
-        router.push('/login')
-      }, 3000)
-    } catch (error) {
-      if (error instanceof Error && error.name === 'ZodError') {
-        // Handle Zod validation errors
-        const zodError = error as any
-        const fieldErrors: Partial<Record<keyof PasswordResetData, string>> = {}
-        zodError.errors?.forEach((err: any) => {
-          if (err.path && err.path.length > 0) {
-            fieldErrors[err.path[0] as keyof PasswordResetData] = err.message
-          }
-        })
-        setErrors(fieldErrors)
-      } else {
-        setGeneralError('An unexpected error occurred. Please try again.')
-        console.error('Update password error:', error)
-      }
-      setIsLoading(false)
+      setStage('success');
+    } catch (err: any) {
+      setError(err.message || 'Failed to update password.');
+    } finally {
+      setIsLoading(false);
     }
-  }
-
-  if (passwordUpdated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="space-y-1 text-center">
-            <div className="flex justify-center mb-4">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
-                <svg
-                  className="w-8 h-8 text-green-600"
-                  fill="none"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path d="M5 13l4 4L19 7"></path>
-                </svg>
-              </div>
-            </div>
-            <CardTitle className="text-2xl font-bold">Password Updated!</CardTitle>
-            <CardDescription>
-              Your password has been successfully changed. You can now sign in with your new password.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="p-3 text-sm text-blue-600 bg-blue-50 border border-blue-200 rounded-md">
-              <p className="font-medium">For security:</p>
-              <ul className="mt-2 ml-4 list-disc space-y-1 text-xs">
-                <li>All other sessions have been logged out</li>
-                <li>You'll be redirected to login shortly</li>
-              </ul>
-            </div>
-            <Button onClick={() => router.push('/login')} className="w-full">
-              Sign In Now
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
+  };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="text-4xl font-bold text-indigo-600">AI Made for All</div>
-          </div>
-          <CardTitle className="text-2xl font-bold">Set Your New Password</CardTitle>
-          <CardDescription>Choose a strong password for your account</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* General Error Message */}
-            {generalError && (
-              <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
-                {generalError}
+    <div className="min-h-screen bg-[#F8FAFF] flex flex-col items-center justify-center p-6 relative overflow-hidden">
+      {/* Dynamic Background */}
+      <div className="absolute top-0 left-0 w-full h-full -z-10 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.06),transparent_40%),radial-gradient(circle_at_bottom_left,rgba(99,102,241,0.06),transparent_40%)]" />
+
+      {/* Logo Section */}
+      <div className="flex flex-col items-center mb-10 animate-in fade-in slide-in-from-top-4 duration-700">
+        <div className="w-16 h-16 bg-blue-600 rounded-[1.5rem] flex items-center justify-center mb-4 shadow-xl shadow-blue-200">
+          <Shield className="w-8 h-8 text-white" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 tracking-tight uppercase tracking-[0.2em]">AI MADE FOR ALL</h2>
+      </div>
+
+      <Card className="max-w-md w-full border-none shadow-[0_20px_60px_rgba(30,41,59,0.06)] rounded-[3rem] bg-white overflow-hidden">
+        <CardContent className="p-10 md:p-12">
+          {stage === 'create' ? (
+            <div className="animate-in fade-in duration-500">
+              <div className="text-center mb-10">
+                <h1 className="text-3xl font-black text-slate-900 mb-3 tracking-tight leading-tight">Create New Password</h1>
+                <p className="text-slate-500 font-medium italic">Secure your account with a fresh start</p>
               </div>
-            )}
 
-            {/* New Password */}
-            <div className="space-y-2">
-              <Label htmlFor="password">New Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                placeholder="Enter new password"
-                value={formData.password}
-                onChange={handleChange}
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? 'password-error' : undefined}
-              />
-              <div className="text-xs text-gray-500 space-y-1">
-                <p>Password Requirements:</p>
-                <ul className="ml-4 list-disc">
-                  <li className={formData.password.length >= 8 ? 'text-green-600' : ''}>
-                    At least 8 characters
-                  </li>
-                </ul>
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {error && (
+                  <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
+                    <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                    <p className="text-sm font-bold text-rose-700 leading-snug">{error}</p>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <Label htmlFor="password" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+                    New Password *
+                  </Label>
+                  <div className="relative group">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                    <Input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-14 pl-12 pr-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Password Requirements Checklist */}
+                <div className="bg-slate-50 rounded-2xl p-5 space-y-3">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Requirements:</p>
+                  <div className="grid grid-cols-1 gap-2">
+                    {[
+                      { label: 'At least 8 characters', met: checks.length },
+                      { label: 'Contains a number', met: checks.number },
+                      { label: 'Contains a special character', met: checks.special }
+                    ].map((req, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors ${req.met ? 'bg-emerald-100' : 'bg-slate-200'}`}>
+                          <CheckCircle className={`w-3 h-3 ${req.met ? 'text-emerald-600' : 'text-slate-400'}`} />
+                        </div>
+                        <span className={`text-xs font-bold transition-colors ${req.met ? 'text-slate-700' : 'text-slate-400'}`}>
+                          {req.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <Label htmlFor="confirmPassword" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+                    Confirm Password *
+                  </Label>
+                  <div className="relative group">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                    <Input
+                      id="confirmPassword"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••••••"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+                      required
+                    />
+                    {checks.match && <CheckCircle className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-500" />}
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                  ) : (
+                    <>
+                      Update Password
+                      <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                    </>
+                  )}
+                </Button>
+              </form>
+            </div>
+          ) : (
+            <div className="animate-in zoom-in-95 duration-500 text-center">
+              <div className="w-20 h-20 bg-emerald-50 rounded-[2rem] flex items-center justify-center mb-8 mx-auto shadow-sm">
+                <CheckCircle className="w-10 h-10 text-emerald-500" />
               </div>
-              {errors.password && (
-                <p id="password-error" className="text-sm text-red-600">
-                  {errors.password}
-                </p>
-              )}
-            </div>
 
-            {/* Confirm Password */}
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                placeholder="Re-enter password"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-                aria-invalid={!!errors.confirmPassword}
-                aria-describedby={errors.confirmPassword ? 'confirmPassword-error' : undefined}
-              />
-              {errors.confirmPassword && (
-                <p id="confirmPassword-error" className="text-sm text-red-600">
-                  {errors.confirmPassword}
-                </p>
-              )}
-            </div>
+              <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight leading-tight">Password Updated!</h1>
 
-            {/* Submit Button */}
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Updating Password...' : 'Update Password'}
-            </Button>
-          </form>
+              <p className="text-slate-600 font-medium leading-relaxed mb-8">
+                Your password has been successfully changed. You can now sign in with your new password.
+              </p>
+
+              <div className="flex items-start gap-4 p-4 bg-blue-50 border border-blue-100 rounded-2xl text-left mb-10">
+                <Shield className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-black text-blue-900 uppercase tracking-widest mb-1">Security Alert</p>
+                  <p className="text-xs font-bold text-blue-700 leading-normal">
+                    For your safety, all other active sessions have been logged out.
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                className="w-full h-16 py-6 font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95"
+                onClick={() => router.push('/login')}
+              >
+                Sign In Now
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      <p className="mt-12 text-center text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] opacity-60">
+        Safe & Professional • Encryption Enabled
+      </p>
     </div>
-  )
+  );
 }

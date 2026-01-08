@@ -110,8 +110,10 @@ export interface CreateCourseInput {
   description?: string
   short_description?: string
   dreyfus_stage: DreyfusStage
+  age_group?: string[]
+  region?: string[]
   status?: CourseStatus
-  thumbnail?: File
+  thumbnail_url?: string
 }
 
 export interface UpdateCourseInput extends Partial<CreateCourseInput> {
@@ -121,10 +123,11 @@ export interface UpdateCourseInput extends Partial<CreateCourseInput> {
 export interface CreateModuleInput {
   course_id: string
   title: string
-  slug?: string
+  slug: string
   description?: string
   sequence?: number
   content_type: ContentType
+  content_url?: string
   estimated_duration?: number
 }
 
@@ -154,4 +157,21 @@ export interface ValidationResult {
     metadata?: string
     content?: string
   }
+}
+
+export interface ModuleProgress {
+  id: string
+  user_id: string
+  module_id: string
+  course_id: string
+  status: 'not_started' | 'in_progress' | 'completed'
+  progress_percentage: number
+  time_spent_seconds: number
+  last_accessed_at: string
+  started_at: string | null
+  completed_at: string | null
+  supplementary_viewed?: boolean
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
 }

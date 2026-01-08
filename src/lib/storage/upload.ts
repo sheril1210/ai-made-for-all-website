@@ -116,7 +116,9 @@ export async function deleteFile(bucket: string, path: string) {
  */
 export async function uploadVideo(
   file: File,
-  onProgress?: (progress: number) => void,
+  courseId: string,
+  moduleId: string,
+  onUploadProgress?: (progress: number) => void,
   signal?: AbortSignal
 ): Promise<{ success: boolean; url: string; error?: string }> {
   const validation = validateFile(file, 'course-videos');
@@ -126,9 +128,10 @@ export async function uploadVideo(
 
   try {
     const filename = generateUniqueFilename(file.name);
-    const path = `videos/${filename}`;
+    // Path format: {course_id}/{module_id}/{filename}
+    const path = `${courseId}/${moduleId}/${filename}`;
 
-    const { error, data } = await supabase.storage
+    const { error } = await supabase.storage
       .from('course-videos')
       .upload(path, file, {
         cacheControl: '3600',
@@ -139,13 +142,12 @@ export async function uploadVideo(
       return { success: false, url: '', error: error.message };
     }
 
-    if (onProgress) onProgress(100);
+    if (typeof onUploadProgress === 'function') {
+      onUploadProgress(100);
+    }
 
-    const { data: { publicUrl } } = supabase.storage
-      .from('course-videos')
-      .getPublicUrl(path);
-
-    return { success: true, url: publicUrl };
+    // Return the relative path for private storage
+    return { success: true, url: path };
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
     return { success: false, url: '', error: errorMessage };
@@ -156,7 +158,9 @@ export async function uploadVideo(
  * Upload document
  */
 export async function uploadDocument(
-  file: File
+  file: File,
+  courseId: string,
+  moduleId: string
 ): Promise<{ success: boolean; url: string; error?: string }> {
   const validation = validateFile(file, 'course-documents');
   if (!validation.valid) {
@@ -165,9 +169,10 @@ export async function uploadDocument(
 
   try {
     const filename = generateUniqueFilename(file.name);
-    const path = `documents/${filename}`;
+    // Path format: {course_id}/{module_id}/{filename}
+    const path = `${courseId}/${moduleId}/${filename}`;
 
-    const { error, data } = await supabase.storage
+    const { error } = await supabase.storage
       .from('course-documents')
       .upload(path, file, { cacheControl: '3600', upsert: false });
 
@@ -175,11 +180,8 @@ export async function uploadDocument(
       return { success: false, url: '', error: error.message };
     }
 
-    const { data: { publicUrl } } = supabase.storage
-      .from('course-documents')
-      .getPublicUrl(path);
-
-    return { success: true, url: publicUrl };
+    // Return relative path
+    return { success: true, url: path };
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error';
     return { success: false, url: '', error: errorMessage };
@@ -191,6 +193,7 @@ export async function uploadDocument(
  */
 export async function uploadImage(
   file: File,
+  moduleId: string,
   bucket: 'course-thumbnails' | 'module-images' = 'course-thumbnails'
 ): Promise<{ success: boolean; url: string; error?: string }> {
   const validation = validateFile(file, bucket);
@@ -200,9 +203,11 @@ export async function uploadImage(
 
   try {
     const filename = generateUniqueFilename(file.name);
-    const path = `images/${filename}`;
+    // For images, we might use different paths. thumbnails usually go by course.
+    // For now, let's keep it simple or follow the bucket's need.
+    const path = bucket === 'module-images' ? `${moduleId}/${filename}` : filename;
 
-    const { error, data } = await supabase.storage
+    const { error } = await supabase.storage
       .from(bucket)
       .upload(path, file, { cacheControl: '3600', upsert: false });
 
