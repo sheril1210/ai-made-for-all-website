@@ -95,7 +95,7 @@ export default function CoursePublishingPage() {
         {
             id: 'thumbnail',
             label: 'Course Thumbnail',
-            isReady: !!course?.image_url || !!course?.thumbnail_url,
+            isReady: !!course?.thumbnail_url,
             required: true,
             fixPath: 'edit'
         },
