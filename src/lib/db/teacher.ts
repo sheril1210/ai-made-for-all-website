@@ -686,6 +686,25 @@ export async function getSharedCoursesForStudent(
   studentId: string
 ): Promise<{ data: any[]; error: Error | null }> {
   try {
+
+
+    // Get student's classes first
+    const { data: studentClasses, error: classError } = await supabase
+      .from('teacher_class_students')
+      .select('class_id')
+      .eq('student_id', studentId)
+      .is('deleted_at', null)
+
+    if (classError) {
+      return { data: [], error: new Error(classError.message) }
+    }
+
+    const classIds = (studentClasses || []).map(c => c.class_id)
+
+    if (classIds.length === 0) {
+      return { data: [], error: null }
+    }
+
     const { data, error } = await supabase
       .from('teacher_shared_courses')
       .select(`
@@ -705,12 +724,7 @@ export async function getSharedCoursesForStudent(
           )
         )
       `)
-      .in('class_id', supabase
-        .from('teacher_class_students')
-        .select('class_id')
-        .eq('student_id', studentId)
-        .is('deleted_at', null)
-      )
+      .in('class_id', classIds)
       .is('deleted_at', null)
 
     if (error) {

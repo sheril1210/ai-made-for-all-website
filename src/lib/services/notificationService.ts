@@ -165,7 +165,7 @@ export async function notifyChildActivity(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    parentUserId,
+    userId: parentUserId,
     type: 'child_activity',
     title: `${childName} Activity`,
     body: activity,
@@ -190,7 +190,7 @@ export async function notifyChildCourseCompleted(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    parentUserId,
+    userId: parentUserId,
     type: 'child_activity',
     title: 'Course Completed',
     body: `Your child ${childName} completed ${courseTitle}!`,
@@ -215,7 +215,7 @@ export async function notifyChildCertificateEarned(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    parentUserId,
+    userId: parentUserId,
     type: 'certificate_earned',
     title: 'Child Certificate Earned',
     body: `Your child ${childName} earned a certificate for ${courseTitle}!`,
@@ -240,7 +240,7 @@ export async function notifyChildStageAdvanced(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    parentUserId,
+    userId: parentUserId,
     type: 'child_activity',
     title: 'Child Stage Advanced',
     body: `Your child ${childName} advanced to ${newStage}!`,
@@ -263,7 +263,7 @@ export async function notifyQuestionModeration(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    teacherId,
+    userId: teacherId,
     type: 'teacher_message',
     title: 'Question Review Needed',
     body: `A new question in ${courseTitle} requires your review.`,
@@ -286,7 +286,7 @@ export async function notifyAssessmentsPending(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    teacherId,
+    userId: teacherId,
     type: 'teacher_message',
     title: 'Assessments Pending Review',
     body: `You have ${count} assessments waiting for review.`,
@@ -309,7 +309,7 @@ export async function notifyStudentAtRisk(
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
-    teacherId,
+    userId: teacherId,
     type: 'teacher_message',
     title: 'Student At Risk',
     body: `${studentName} has been inactive for 7 days.`,
