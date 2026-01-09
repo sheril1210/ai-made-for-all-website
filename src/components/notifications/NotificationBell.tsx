@@ -18,7 +18,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@supabase/auth-helpers-react';
 import { Bell, X } from 'lucide-react';
 import {
   useNotifications,
@@ -27,11 +26,12 @@ import {
   useMarkAllNotificationsAsRead,
   type Notification,
 } from '@/hooks/notifications/useNotifications';
+import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 export function NotificationBell() {
   const router = useRouter();
-  const { user } = useUser();
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 

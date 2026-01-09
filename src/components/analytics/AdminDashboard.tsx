@@ -20,13 +20,13 @@ import {
   Award,
   AlertCircle,
   FileText,
-  Select,
   BarChart3,
   Activity,
   Server,
   Download,
   Loader2,
 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type DateRange = '7' | '30' | '90' | '365';
 
@@ -180,7 +180,7 @@ function MetricCard({
 }: {
   label: string;
   value: number | string;
-  icon: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
 }) {
   return (
     <Card className="p-4">
@@ -189,7 +189,6 @@ function MetricCard({
           <p className="text-xs font-medium text-slate-600">{label}</p>
           <p className="text-2xl font-bold text-slate-900 mt-2">{value}</p>
         </div>
-        {/* @ts-ignore */}
         <Icon className="w-6 h-6 text-blue-500" />
       </div>
     </Card>
@@ -450,7 +449,7 @@ function SkeletonCard() {
 }
 
 // Icon component that was missing
-function Clock({ className }: { className: string }) {
+const Clock: React.ComponentType<{ className?: string }> = ({ className }) => {
   return (
     <svg
       className={className}
@@ -466,4 +465,4 @@ function Clock({ className }: { className: string }) {
       />
     </svg>
   );
-}
+};

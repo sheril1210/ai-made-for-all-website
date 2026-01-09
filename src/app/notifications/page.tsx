@@ -14,7 +14,6 @@
 
 'use client';
 
-import { useUser } from '@supabase/auth-helpers-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
@@ -23,6 +22,7 @@ import {
   useDeleteNotification,
   useMarkNotificationAsRead,
 } from '@/hooks/notifications/useNotifications';
+import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 type NotificationFilter = 'all' | 'unread' | 'read';
@@ -31,7 +31,7 @@ const ITEMS_PER_PAGE = 20;
 
 export default function NotificationsPage() {
   const router = useRouter();
-  const { user } = useUser();
+  const { user } = useAuth();
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [page, setPage] = useState(0);
 

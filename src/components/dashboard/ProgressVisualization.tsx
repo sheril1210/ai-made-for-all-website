@@ -107,8 +107,8 @@ export function ProgressVisualization({
           {/* Circular Progress */}
           <div className="flex flex-col items-center">
             <CircularProgress
-              percentage={courseProgress.progress_percentage}
-              size="lg"
+              value={courseProgress.progress_percentage}
+              size={120}
               label="Complete"
             />
             <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">

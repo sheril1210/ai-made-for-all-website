@@ -15,7 +15,6 @@
 
 'use client';
 
-import { useUser } from '@supabase/auth-helpers-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
@@ -24,13 +23,14 @@ import {
   useUpdateNotificationPreferences,
   type NotificationPreferences,
 } from '@/hooks/notifications/useNotificationPreferences';
+import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 const TOAST_DURATION = 3000;
 
 export default function NotificationPreferencesPage() {
   const router = useRouter();
-  const { user } = useUser();
+  const { user } = useAuth();
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);

@@ -6,7 +6,7 @@
 
 import { supabase } from '@/lib/supabase/client'
 import { SupabaseClient } from '@supabase/supabase-js'
-import { LearningActivity, CourseProgress, ModuleProgress } from '@/types' // Assuming these exist or we use local types if strictly needed
+import { LearningActivity, CourseProgress, ModuleProgress } from '@/types/module'
 import { differenceInDays, parseISO, startOfDay } from 'date-fns'
 
 // Re-using types if not fully exported:

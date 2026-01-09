@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { useSessionContext } from '@supabase/auth-helpers-react';
+import React, { createContext, useContext, ReactNode } from 'react';
+import { useAuth as useAuthHook } from '@/hooks/useAuth';
 import type { User } from '@supabase/supabase-js';
 
 interface AuthContextType {
@@ -13,16 +13,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { session, isLoading } = useSessionContext();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!isLoading) {
-      setUser(session?.user || null);
-      setLoading(false);
-    }
-  }, [session, isLoading]);
+  const { user, loading } = useAuthHook();
 
   return (
     <AuthContext.Provider

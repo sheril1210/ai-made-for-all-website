@@ -38,8 +38,8 @@ export function OverallProgress({ userId }: { userId: string }) {
             if (progressError) throw progressError;
 
             // Calculate totals
-            const totalModulesCompleted = progressData?.filter(p => p.status === 'completed').length || 0;
-            const totalTimeSeconds = progressData?.reduce((acc, curr) => acc + (curr.time_spent_seconds || 0), 0) || 0;
+            const totalModulesCompleted = progressData?.filter((p: { status: string }) => p.status === 'completed').length || 0;
+            const totalTimeSeconds = progressData?.reduce((acc: number, curr: { time_spent_seconds?: number }) => acc + (curr.time_spent_seconds || 0), 0) || 0;
 
             // For "Total Modules" count, we ideally need count of modules in *enrolled* courses.
             const { data: enrollments } = await supabase
@@ -56,7 +56,7 @@ export function OverallProgress({ userId }: { userId: string }) {
                 // Better: Use a simple RPC or assume a fixed "Target" for now if RPC is complex to add in this step.
                 // Let's use a rough estimate based on enrollment * avg modules or fetch. 
                 // Let's fetch actual count of modules for enrolled courses.
-                const courseIds = enrollments.map(e => e.course_id);
+                const courseIds = enrollments.map((e: { course_id: string }) => e.course_id);
                 const { count } = await supabase
                     .from('modules')
                     .select('*', { count: 'exact', head: true })

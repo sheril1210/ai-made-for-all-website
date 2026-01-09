@@ -15,7 +15,7 @@ export default function StudentDashboard() {
     const supabase = createClient();
 
     useEffect(() => {
-        supabase.auth.getUser().then(({ data }) => {
+        supabase.auth.getUser().then(({ data }: { data: { user: { id: string } | null } }) => {
             setUserId(data.user?.id || null);
         });
     }, [supabase]);

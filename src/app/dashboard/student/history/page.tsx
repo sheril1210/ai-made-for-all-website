@@ -33,7 +33,7 @@ export default async function HistoryPage({ searchParams }: PageProps) {
     let activityTypes: HFilters['activityType'] = undefined
     if (activityTypeParam !== 'all') {
         if (activityTypeParam === 'enrolled') activityTypes = ['enrolled']
-        else if (activityTypeParam === 'completed') activityTypes = ['completed', 'course_completed'] // include both
+        else if (activityTypeParam === 'completed') activityTypes = ['completed'] // completed activities
         else if (activityTypeParam === 'certificate') activityTypes = ['certificate']
         else if (activityTypeParam === 'module') activityTypes = ['completed'] // module completed
     }

@@ -103,7 +103,7 @@ export default function CourseMetadataPage() {
         .eq('course_id', courseId);
 
       if (!prereqError && prereqData) {
-        setSelectedPrerequisites(prereqData.map(p => p.prerequisite_course_id));
+        setSelectedPrerequisites(prereqData.map((p: { prerequisite_course_id: string }) => p.prerequisite_course_id));
       }
     } catch (error) {
       console.error('Error loading course:', error);
@@ -161,7 +161,7 @@ export default function CourseMetadataPage() {
 
     if (error || !prereqs) return null;
 
-    const prereqIds = prereqs.map(p => p.prerequisite_course_id);
+    const prereqIds = prereqs.map((p: { prerequisite_course_id: string }) => p.prerequisite_course_id);
 
     if (prereqIds.includes(targetCourseId)) {
       return [...visited, currentCourseId, targetCourseId];

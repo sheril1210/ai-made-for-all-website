@@ -269,10 +269,10 @@ export default function CourseModulesPage() {
       const newModules = arrayMove(modules, oldIndex, newIndex);
 
       // Optimistic update
-      setModules(newModules.map((m, i) => ({ ...m, sequence: i + 1 })));
+      setModules(newModules.map((m: Module, i: number) => ({ ...m, sequence: i + 1 })));
 
       // Persistence
-      const res = await reorderModules(courseId, newModules.map(m => m.id));
+      const res = await reorderModules(courseId, newModules.map((m: { id: string }) => m.id));
       if (res.error) {
         console.error('Reorder persistence failed:', res.error);
         loadData(); // Revert on failure

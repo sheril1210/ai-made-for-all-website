@@ -82,7 +82,7 @@ export function ModuleManager({ courseId }: ModuleManagerProps) {
     if (!deleteConfirm) return
 
     try {
-      await deleteModule(deleteConfirm.id)
+      await deleteModule(deleteConfirm.id, courseId)
       setDeleteConfirm(null)
       await loadModules()
     } catch (error) {
@@ -108,14 +108,11 @@ export function ModuleManager({ courseId }: ModuleManagerProps) {
     newModules.splice(draggedIndex, 1)
     newModules.splice(targetIndex, 0, draggedModule)
 
-    // Update sequences
-    const sequences = newModules.map((m, index) => ({
-      id: m.id,
-      sequence: index + 1,
-    }))
+    // Update sequences - reorderModules expects just the module IDs in order
+    const moduleIds = newModules.map((m) => m.id)
 
     setModules(newModules)
-    await reorderModules(courseId, sequences)
+    await reorderModules(courseId, moduleIds)
     setDraggedModule(null)
   }
 
