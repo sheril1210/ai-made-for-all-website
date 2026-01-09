@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     // For each assessment, calculate analytics
     const analyticsData = await Promise.all(
-      assessments?.map(async assessment => {
+      assessments?.map(async (assessment: any) => {
         // Get all attempts for this assessment
         const { data: attempts } = await supabase
           .from('student_assessment_attempts')
@@ -60,8 +60,8 @@ export async function GET(request: NextRequest) {
         const totalAttempts = attempts?.length || 0
         const avgScore = attempts?.length
           ? Math.round(
-              attempts.reduce((sum, a) => sum + (a.score || 0), 0) / totalAttempts
-            )
+            attempts.reduce((sum, a) => sum + (a.score || 0), 0) / totalAttempts
+          )
           : 0
         const passRate =
           totalAttempts > 0
@@ -85,8 +85,8 @@ export async function GET(request: NextRequest) {
             const correctCount = answers?.filter(a => a.is_correct === true).length || 0
             const avgQuestionScore = answers?.length
               ? Math.round(
-                  answers.reduce((sum, a) => sum + (a.points_awarded || 0), 0) / answers.length
-                )
+                answers.reduce((sum, a) => sum + (a.points_awarded || 0), 0) / answers.length
+              )
               : 0
 
             return {
@@ -96,8 +96,8 @@ export async function GET(request: NextRequest) {
               points: q.points,
               averageScore: avgQuestionScore,
               successRate:
-                answers?.length > 0
-                  ? Math.round((correctCount / answers.length) * 100)
+                (answers?.length ?? 0) > 0
+                  ? Math.round((correctCount / answers!.length) * 100)
                   : 0,
             }
           }) || []
@@ -117,29 +117,32 @@ export async function GET(request: NextRequest) {
     )
 
     // Get student performance across all assessments
-    const { data: allStudents } = await supabase
+    const { data: allStudentsData } = await supabase
       .from('student_assessment_attempts')
       .select('user_id')
-      .in('assessment_id', assessments?.map(a => a.id) || [])
+      .in('assessment_id', assessments?.map((a: any) => a.id) || [])
       .is('deleted_at', null)
-      .distinct()
+
+    // Get unique students
+    const uniqueUserIds = Array.from(new Set(allStudentsData?.map((s: any) => s.user_id) || []));
+    const allStudents = uniqueUserIds.map(id => ({ user_id: id }));
 
     const studentPerformance = await Promise.all(
-      allStudents?.map(async student => {
+      allStudents.map(async (student: { user_id: any }) => {
         const { data: studentAttempts } = await supabase
           .from('student_assessment_attempts')
           .select('*')
           .eq('user_id', student.user_id)
-          .in('assessment_id', assessments?.map(a => a.id) || [])
+          .in('assessment_id', assessments?.map((a: any) => a.id) || [])
 
         const avgScore = studentAttempts?.length
           ? Math.round(
-              studentAttempts.reduce((sum, a) => sum + (a.score || 0), 0) /
-                studentAttempts.length
-            )
+            studentAttempts.reduce((sum: number, a: any) => sum + (a.score || 0), 0) /
+            studentAttempts.length
+          )
           : 0
 
-        const failedCount = studentAttempts?.filter(a => a.passed === false).length || 0
+        const failedCount = studentAttempts?.filter((a: any) => a.passed === false).length || 0
 
         return {
           user_id: student.user_id,
@@ -151,21 +154,23 @@ export async function GET(request: NextRequest) {
     )
 
     // Sort by average score (descending)
-    const sortedStudents = studentPerformance.sort((a, b) => b.averageScore - a.averageScore)
+    const sortedStudents = studentPerformance.sort((a: any, b: any) => b.averageScore - a.averageScore)
 
     // Get struggling students (< 70%)
-    const strugglingStudents = sortedStudents.filter(s => s.averageScore < 70)
+    const strugglingStudents = sortedStudents.filter((s: any) => s.averageScore < 70)
+
+    const overallTotalAttempts = analyticsData.reduce((sum, a) => sum + a.attemptCount, 0);
 
     return NextResponse.json({
       overallPerformance: {
         assessmentBreakdown: analyticsData,
         averagePassRate: analyticsData.length
           ? Math.round(
-              analyticsData.reduce((sum, a) => sum + a.passRate, 0) /
-                analyticsData.length
-            )
+            analyticsData.reduce((sum, a) => sum + a.passRate, 0) /
+            analyticsData.length
+          )
           : 0,
-        totalAssessmentsTaken: totalAttempts,
+        totalAssessmentsTaken: overallTotalAttempts,
         pendingGradingCount: 0, // Would calculate from ungraded answers
       },
       studentPerformance: sortedStudents,

@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
         // Get student answers to calculate progress
         const { data: answers } = await supabase
           .from('student_answers')
-          .select('id')
+          .select('id, graded_at')
           .eq('attempt_id', attempt.id)
 
         const gradedAnswers = answers?.filter(a => a.graded_at !== null) || []

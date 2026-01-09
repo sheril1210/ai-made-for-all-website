@@ -97,7 +97,7 @@ export async function GET(
     }
 
     // Enrich with auth data
-    let enrichedUser = { ...profile };
+    let enrichedUser: any = { ...profile };
     try {
       const { data: { user: authUser }, error: authError } = await adminClient.auth.admin.getUserById(params.userId);
       if (!authError && authUser) {

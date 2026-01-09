@@ -23,7 +23,7 @@ export interface SessionResult {
 
 // Export for API route handlers and others who need it
 export async function createServerClient() {
-  return createRouteHandlerClient(cookies());
+  return createRouteHandlerClient(await cookies());
 }
 
 /**

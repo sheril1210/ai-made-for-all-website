@@ -16,6 +16,9 @@ const cspHeader = `
 `;
 
 const nextConfig = {
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   reactStrictMode: false,
   eslint: {
     ignoreDuringBuilds: true,

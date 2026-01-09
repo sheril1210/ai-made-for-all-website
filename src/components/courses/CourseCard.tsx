@@ -11,6 +11,7 @@ interface CourseCardProps {
     course: CourseWithDetails
     isEnrolled?: boolean
     isAuthenticated?: boolean
+    isLocked?: boolean
 }
 
 export function CourseCard({ course, isEnrolled, isAuthenticated }: CourseCardProps) {

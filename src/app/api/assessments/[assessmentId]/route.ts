@@ -4,6 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
 import { createServerClient } from '@/lib/supabase/server'
 import { assessmentService } from '@/lib/services/assessment-service'
 
@@ -12,7 +13,8 @@ export async function GET(
   { params }: { params: { assessmentId: string } }
 ) {
   try {
-    const supabase = await createServerClient()
+    const cookieStore = await cookies()
+    const supabase = createServerClient(cookieStore)
 
     // Get current user
     const {

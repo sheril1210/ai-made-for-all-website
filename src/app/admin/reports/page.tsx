@@ -37,11 +37,18 @@ export default async function ReportsPage() {
   }
 
   // Verify user is an admin or teacher
+  const { data: roles } = await supabase
+    .from('roles')
+    .select('id')
+    .in('name', ['admin', 'teacher']);
+
+  const roleIds = roles?.map(r => r.id) || [];
+
   const { data: userRoles } = await supabase
     .from('user_roles')
     .select('role_id')
     .eq('user_id', user.id)
-    .in('role_id', (await supabase.from('roles').select('id').in('name', ['admin', 'teacher']).catch(() => ({ data: [] }))).data?.map(r => r.id) || []);
+    .in('role_id', roleIds);
 
   if (!userRoles || userRoles.length === 0) {
     redirect('/');
