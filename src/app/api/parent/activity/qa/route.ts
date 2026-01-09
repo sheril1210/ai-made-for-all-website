@@ -5,7 +5,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+// Prevent static analysis during build to avoid CSS file access issues
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const fetchCache = 'force-no-store';
+
 import { getChildQAActivity } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
 import { getProfileForSelf } from '@/lib/db/queries';

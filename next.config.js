@@ -32,6 +32,26 @@ const nextConfig = {
   // Optimize fonts automatically
   optimizeFonts: true,
 
+  // Fix for isomorphic-dompurify CSS file issue in Vercel builds
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      // Prevent filesystem access during build
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+      };
+      
+      // Ignore CSS file imports from isomorphic-dompurify
+      config.module = config.module || {};
+      config.module.rules = config.module.rules || [];
+      config.module.rules.push({
+        test: /default-stylesheet\.css$/,
+        use: 'null-loader',
+      });
+    }
+    return config;
+  },
+
   // Enable image optimization for Core Web Vitals (LCP improvement)
   images: {
     formats: ['image/webp', 'image/avif'],
