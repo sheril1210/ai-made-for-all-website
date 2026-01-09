@@ -4,6 +4,7 @@
  * Story 3.10: Course Publishing Workflow
  * Admin interface for validating and publishing courses.
  * Acts as a quality gate before courses go live.
+ * Forced redeploy for property fixes.
  */
 
 import { useState, useEffect } from 'react';
