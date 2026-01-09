@@ -12,6 +12,12 @@
  * - Web Vitals library for measurement
  */
 
+declare global {
+  interface Window {
+    gtag?: (command: string, action: string, params?: any) => void;
+  }
+}
+
 /**
  * Configuration for performance targets (Story 11.1 - NFR1-NFR10)
  */

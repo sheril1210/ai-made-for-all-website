@@ -5,7 +5,7 @@
  * @see Story 9.8: Notification System for Activity Alerts
  */
 
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+import { createRouteHandlerClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import type { Notification } from '@/hooks/notifications/useNotifications';
@@ -13,7 +13,7 @@ import type { Notification } from '@/hooks/notifications/useNotifications';
 export async function GET(request: NextRequest) {
   try {
     const cookieStore = await cookies();
-    const supabase = createRouteHandlerClient({ cookies: () => cookieStore });
+    const supabase = createRouteHandlerClient(cookieStore);
 
     // Get authenticated user
     const {
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
-    const supabase = createRouteHandlerClient({ cookies: () => cookieStore });
+    const supabase = createRouteHandlerClient(cookieStore);
 
     const { data, error } = await supabase
       .from('notifications')

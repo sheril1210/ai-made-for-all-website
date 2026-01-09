@@ -168,9 +168,10 @@ export async function updateProgressionAfterCompletion(
     const { error: updateError } = await supabase
       .from('dreyfus_progression')
       .update({
-        total_assessments_passed: supabase.raw(
-          'total_assessments_passed + 1'
-        ) as any,
+        total_assessments_passed: await supabase.rpc('increment_progression_counter', {
+          p_user_id: userId,
+          p_field: 'total_assessments_passed',
+        }),
         updated_at: new Date().toISOString(),
       })
       .eq('user_id', userId)

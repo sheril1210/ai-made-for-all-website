@@ -78,7 +78,7 @@ export async function GET() {
           .from('profiles')
           .select('id')
           .limit(1)
-          .timeout(5000); // 5 second timeout
+
 
         if (error) {
           console.warn('Database health check failed:', error.message);

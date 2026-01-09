@@ -4,6 +4,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
 import { markReplyAsHelpful } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
 
@@ -17,7 +19,7 @@ export async function POST(
 ) {
   try {
     // Get authenticated user
-    const supabase = createServerClient();
+    const supabase = await createServerClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
