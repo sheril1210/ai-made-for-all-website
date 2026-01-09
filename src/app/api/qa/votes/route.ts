@@ -4,6 +4,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
 import { upvoteContent } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
 

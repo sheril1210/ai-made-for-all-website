@@ -5,6 +5,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+
+export const dynamic = 'force-dynamic';
 import { createQuestion, getQuestionsForCourse } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
 import { getProfileForSelf } from '@/lib/db/queries';
