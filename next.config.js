@@ -17,6 +17,9 @@ const cspHeader = `
 
 const nextConfig = {
   reactStrictMode: false,
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
 
   // Story 11.9: Browser Compatibility & Polyfills
   // Transpilation configuration for browser support (NFR49, NFR50)

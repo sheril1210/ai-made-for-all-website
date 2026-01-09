@@ -7,24 +7,31 @@ import {
     getAssessmentAttempt,
     getStudentAnswers
 } from '@/lib/db/assessments'
+import { getCourseBySlug } from '@/lib/db/courses'
 import { QuizInterface } from '@/components/assessments/QuizInterface'
 
 interface PageProps {
     params: {
-        courseId: string
+        slug: string
         assessmentId: string
         attemptId: string
     }
 }
 
 export default async function AssessmentAttemptPage({ params }: PageProps) {
-    const { courseId, assessmentId, attemptId } = params
+    const { slug, assessmentId, attemptId } = params
     const supabase = createServerClient(cookies())
 
     // Auth check
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-        redirect(`/login?next=/courses/${courseId}/assessments/${assessmentId}/attempt/${attemptId}`)
+        redirect(`/login?next=/courses/${slug}/assessments/${assessmentId}/attempt/${attemptId}`)
+    }
+
+    // Fetch course
+    const { data: course } = await getCourseBySlug(slug)
+    if (!course) {
+        notFound()
     }
 
     // Fetch attempt
@@ -43,7 +50,7 @@ export default async function AssessmentAttemptPage({ params }: PageProps) {
 
     if (attempt.status !== 'in_progress') {
         // If submitted, redirect to results
-        redirect(`/courses/${courseId}/assessments/${assessmentId}/results/${attemptId}`)
+        redirect(`/courses/${slug}/assessments/${assessmentId}/results/${attemptId}`)
     }
 
     // Fetch assessment details
@@ -67,7 +74,8 @@ export default async function AssessmentAttemptPage({ params }: PageProps) {
 
     return (
         <QuizInterface
-            courseId={courseId}
+            courseId={course.id}
+            courseSlug={slug}
             assessment={assessment}
             attempt={attempt}
             questions={questions}

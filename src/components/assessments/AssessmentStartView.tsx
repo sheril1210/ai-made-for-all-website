@@ -9,12 +9,14 @@ import { toast } from 'sonner' // Ensure sonner is installed/used
 
 interface AssessmentStartViewProps {
     courseId: string
+    courseSlug: string
     assessment: Assessment
     questionsCount: number
 }
 
 export function AssessmentStartView({
     courseId,
+    courseSlug,
     assessment,
     questionsCount,
 }: AssessmentStartViewProps) {
@@ -28,7 +30,7 @@ export function AssessmentStartView({
 
             if (result.success && result.attemptId) {
                 // Redirect to the attempt page
-                router.push(`/courses/${courseId}/assessments/${assessment.id}/attempt/${result.attemptId}`)
+                router.push(`/courses/${courseSlug}/assessments/${assessment.id}/attempt/${result.attemptId}`)
             } else {
                 throw new Error(result.error || 'Failed to start assessment')
             }

@@ -2,23 +2,30 @@ import { notFound, redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { getAssessmentById, getAssessmentQuestions } from '@/lib/db/assessments'
+import { getCourseBySlug } from '@/lib/db/courses'
 import { AssessmentStartView } from '@/components/assessments/AssessmentStartView'
 
 interface PageProps {
     params: {
-        courseId: string
+        slug: string
         assessmentId: string
     }
 }
 
 export default async function AssessmentStartPage({ params }: PageProps) {
-    const { courseId, assessmentId } = params
+    const { slug, assessmentId } = params
     const supabase = createServerClient(cookies())
 
     // Auth check
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
-        redirect(`/login?next=/courses/${courseId}/assessments/${assessmentId}`)
+        redirect(`/login?next=/courses/${slug}/assessments/${assessmentId}`)
+    }
+
+    // Fetch course to ensure existence and get ID
+    const { data: course } = await getCourseBySlug(slug)
+    if (!course) {
+        notFound()
     }
 
     // Fetch assessment
@@ -35,7 +42,8 @@ export default async function AssessmentStartPage({ params }: PageProps) {
 
     return (
         <AssessmentStartView
-            courseId={courseId}
+            courseId={course.id}
+            courseSlug={slug}
             assessment={assessment}
             questionsCount={questionsCount}
         />

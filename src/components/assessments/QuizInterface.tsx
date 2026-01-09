@@ -17,6 +17,7 @@ import { toast } from 'sonner' // Assuming existing toast setup or replace with 
 
 interface QuizInterfaceProps {
     courseId: string
+    courseSlug: string
     assessment: Assessment
     attempt: StudentAssessmentAttempt
     questions: Question[]
@@ -25,6 +26,7 @@ interface QuizInterfaceProps {
 
 export function QuizInterface({
     courseId,
+    courseSlug,
     assessment,
     attempt,
     questions,
@@ -105,7 +107,7 @@ export function QuizInterface({
 
             if (result.success) {
                 toast.success('Assessment submitted successfully!')
-                router.push(`/courses/${courseId}/assessments/${assessment.id}/results/${attempt.id}`)
+                router.push(`/courses/${courseSlug}/assessments/${assessment.id}/results/${attempt.id}`)
             } else {
                 throw new Error(result.error)
             }
