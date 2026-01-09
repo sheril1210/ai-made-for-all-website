@@ -5,6 +5,9 @@
  * Story 3.10: Course Publishing & Versioning
  */
 
+// Prevent static generation - requires admin authentication
+export const dynamic = 'force-dynamic'
+
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'

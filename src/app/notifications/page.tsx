@@ -14,6 +14,9 @@
 
 'use client';
 
+// Prevent static generation - requires user authentication
+export const dynamic = 'force-dynamic';
+
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';

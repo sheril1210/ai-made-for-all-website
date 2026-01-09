@@ -3,6 +3,9 @@
  * Story 5.11: Assessment Analytics Dashboard for Teachers
  */
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 

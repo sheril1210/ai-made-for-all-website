@@ -3,6 +3,9 @@
  * Story 5.12: Assessment Soft Delete & Archive Pattern
  */
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 

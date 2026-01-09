@@ -1,5 +1,8 @@
 'use client';
 
+// Prevent static generation - requires admin authentication
+export const dynamic = 'force-dynamic';
+
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';

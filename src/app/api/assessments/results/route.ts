@@ -3,6 +3,9 @@
  * Story 5.7: Assessment Results Page for Students
  */
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 

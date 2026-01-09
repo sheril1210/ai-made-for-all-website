@@ -6,6 +6,9 @@
 
 'use client'
 
+// Prevent static generation - requires auth context
+export const dynamic = 'force-dynamic'
+
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/auth'
 import { Navbar } from '@/components/layout/Navbar'

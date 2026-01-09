@@ -6,6 +6,9 @@
  * Public endpoint with rate limiting (10 verifications per IP per minute)
  */
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCertificate } from '@/lib/certificates';
 import { RateLimiter } from '@/lib/rate-limiter';

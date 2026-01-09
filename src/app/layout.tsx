@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import QueryProvider from '@/components/providers/QueryProvider'
+import { AuthProvider } from '@/contexts/auth'
+import { AccessibilityProvider } from '@/contexts/AccessibilityContext'
 import { Toaster } from 'sonner'
 
 export const metadata: Metadata = {
@@ -23,8 +25,12 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <QueryProvider>
-          {children}
-          <Toaster richColors closeButton position="top-center" />
+          <AuthProvider>
+            <AccessibilityProvider>
+              {children}
+              <Toaster richColors closeButton position="top-center" />
+            </AccessibilityProvider>
+          </AuthProvider>
         </QueryProvider>
       </body>
     </html>

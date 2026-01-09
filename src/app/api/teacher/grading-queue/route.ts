@@ -3,6 +3,9 @@
  * Story 5.9: Teacher Bulk Feedback & Grading Efficiency
  */
 
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 

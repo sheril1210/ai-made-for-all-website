@@ -1,5 +1,8 @@
 'use client';
 
+// Prevent static generation - requires user authentication
+export const dynamic = 'force-dynamic';
+
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Navbar } from '@/components/layout/Navbar';

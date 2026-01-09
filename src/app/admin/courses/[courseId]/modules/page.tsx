@@ -6,6 +6,9 @@
  * Includes drag-and-drop reordering and premium design consistent with AI MADE FOR ALL.
  */
 
+// Prevent static generation - requires admin authentication
+export const dynamic = 'force-dynamic';
+
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import {

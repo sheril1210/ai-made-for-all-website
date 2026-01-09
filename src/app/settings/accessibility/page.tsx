@@ -1,5 +1,8 @@
 'use client';
 
+// Prevent static generation - requires AccessibilityProvider
+export const dynamic = 'force-dynamic';
+
 import React from 'react';
 import { useAccessibility } from '@/contexts/AccessibilityContext';
 import { cn } from '@/lib/utils';

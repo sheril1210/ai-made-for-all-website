@@ -8,6 +8,9 @@
 
 'use client'
 
+// Prevent static generation - requires teacher authentication
+export const dynamic = 'force-dynamic'
+
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { Plus, Trash2, AlertCircle } from 'lucide-react'

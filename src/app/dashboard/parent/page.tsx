@@ -1,5 +1,8 @@
 'use client';
 
+// Prevent static generation - requires user authentication
+export const dynamic = 'force-dynamic';
+
 import { useState, useEffect } from 'react';
 import { Navbar } from '@/components/layout/Navbar';
 import Link from 'next/link';
