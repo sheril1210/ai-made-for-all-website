@@ -2,7 +2,7 @@
  * Security utilities for OWASP Top 10 compliance
  */
 
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizeHTML as serverSafeSanitize } from './dompurify-server';
 
 /**
  * Sanitize user input to prevent XSS attacks
@@ -10,7 +10,7 @@ import DOMPurify from 'isomorphic-dompurify';
 export function sanitizeInput(input: string): string {
   if (!input) return '';
 
-  return DOMPurify.sanitize(input, {
+  return serverSafeSanitize(input, {
     ALLOWED_TAGS: [],
     ALLOWED_ATTR: [],
     KEEP_CONTENT: true,
@@ -23,7 +23,7 @@ export function sanitizeInput(input: string): string {
 export function sanitizeHtml(html: string): string {
   if (!html) return '';
 
-  return DOMPurify.sanitize(html, {
+  return serverSafeSanitize(html, {
     ALLOWED_TAGS: [
       'p', 'br', 'strong', 'em', 'u', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
       'ul', 'ol', 'li', 'blockquote', 'a', 'img', 'code', 'pre', 'hr',

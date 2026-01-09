@@ -5,7 +5,7 @@
  * Provides XSS protection and profanity filtering for user-generated content
  */
 
-import DOMPurify from 'isomorphic-dompurify';
+import { sanitizeHTML as serverSafeSanitize } from './dompurify-server';
 import { Filter } from 'bad-words';
 
 const profanityFilter = new Filter();
@@ -15,7 +15,7 @@ const profanityFilter = new Filter();
  * Allows only safe HTML tags and attributes
  */
 export function sanitizeHTML(rawContent: string): string {
-  return DOMPurify.sanitize(rawContent, {
+  return serverSafeSanitize(rawContent, {
     ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'a', 'ul', 'ol', 'li', 'code', 'pre'],
     ALLOWED_ATTR: ['href', 'rel', 'target'],
     ALLOWED_URI_REGEXP: /^https?:\/\//,
