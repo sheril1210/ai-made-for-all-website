@@ -1,3 +1,8 @@
+/**
+ * AI Made For All - Home Page
+ * Force deployment trigger: 2026-01-10
+ */
+
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { createServerComponentClient } from '@/lib/supabase/server'
