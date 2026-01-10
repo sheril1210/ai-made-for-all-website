@@ -1,9 +1,4 @@
-/**
- * Email Service (Mock/Placeholder)
- * 
- * In a real production environment, this would use a service like Resend, SendGrid, or AWS SES.
- * For now, it logs to the console and provides a foundation for future integration.
- */
+import { Resend } from 'resend';
 
 export interface EmailOptions {
   to: string;
@@ -12,13 +7,40 @@ export interface EmailOptions {
   text?: string;
 }
 
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+
 class EmailService {
   /**
    * Send a generic email
    */
   async sendEmail(options: EmailOptions): Promise<boolean> {
-    // In development, we log the email content
+    // If API Key is present, try to send real email
+    if (resend) {
+      try {
+        const { data, error } = await resend.emails.send({
+          from: 'AI Made For All <notifications@ai-made-for-all.com>', // Default domain for testing
+          to: options.to,
+          subject: options.subject,
+          html: options.html,
+          text: options.text,
+        });
+
+        if (error) {
+          console.error('❌ RESEND ERROR:', error);
+          return false;
+        }
+
+        console.log(`✅ REAL EMAIL SENT VIA RESEND: ${data?.id}`);
+        return true;
+      } catch (err) {
+        console.error('❌ EMAIL FAILED:', err);
+        return false;
+      }
+    }
+
+    // In development (fallback), we log the email content
     console.log('--------------------------------------------------');
+    console.log('🧪 [MOCK MODE] (No RESEND_API_KEY found)');
     console.log(`📧 EMAIL SENT TO: ${options.to}`);
     console.log(`📝 SUBJECT: ${options.subject}`);
     console.log(`📄 CONTENT: ${options.html}`);
