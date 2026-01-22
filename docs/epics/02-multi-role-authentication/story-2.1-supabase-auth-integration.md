@@ -8,9 +8,10 @@ As a **developer**,
 I want **Supabase Auth integrated with session management**,
 So that **users can securely authenticate and maintain sessions across the platform**.
 
+
 ## Acceptance Criteria
 
-**Given** Supabase is connected to the Next.js app
+**Given** Supabase is connected to the Next.js application
 **When** I implement Supabase Auth integration
 **Then** `lib/auth/` directory contains:
 - `client.ts` - Client-side auth utilities (signUp, signIn, signOut)
