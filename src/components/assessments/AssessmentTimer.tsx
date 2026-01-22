@@ -35,6 +35,7 @@ export function AssessmentTimer({
 
         if (initialRemaining <= 0) {
             onExpire()
+            setTimeLeft(0)
             return
         }
 
@@ -45,6 +46,7 @@ export function AssessmentTimer({
             if (remaining <= 0) {
                 clearInterval(intervalId)
                 onExpire()
+                setTimeLeft(0)
             }
         }, 1000)
 

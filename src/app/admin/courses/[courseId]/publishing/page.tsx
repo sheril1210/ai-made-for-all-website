@@ -39,6 +39,7 @@ import {
 import { getModulesByCourseId } from '@/lib/db/modules';
 import type { Course, Module } from '@/types/course';
 import { cn } from '@/lib/utils';
+import { CourseAdminNav } from '@/components/admin/CourseAdminNav';
 
 interface ReadinessCheck {
     id: string;
@@ -197,27 +198,7 @@ export default function CoursePublishingPage() {
                     </div>
                 </div>
 
-                <div className="flex gap-1 border-b-2 border-slate-100 overflow-x-auto no-scrollbar">
-                    {[
-                        { label: 'Basic Info', path: 'edit' },
-                        { label: 'Metadata', path: 'metadata' },
-                        { label: 'Modules', path: 'modules' },
-                        { label: 'Publishing', path: 'publishing', active: true }
-                    ].map((tab) => (
-                        <button
-                            key={tab.label}
-                            onClick={() => !tab.active && router.push(`/admin/courses/${courseId}/${tab.path}`)}
-                            className={cn(
-                                "px-8 py-4 font-black uppercase tracking-widest text-[10px] whitespace-nowrap transition-all border-b-2 -mb-[2px]",
-                                tab.active
-                                    ? "text-indigo-600 border-indigo-600 bg-indigo-50/30"
-                                    : "text-slate-400 border-transparent hover:text-indigo-400 hover:border-slate-200"
-                            )}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
+                <CourseAdminNav />
             </div>
 
             <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">

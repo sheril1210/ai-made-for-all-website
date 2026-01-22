@@ -1,13 +1,13 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createSessionClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
-import {
-    createAssessmentAttempt,
-    upsertStudentAnswer,
-    submitAssessmentAttempt
-} from '@/lib/db/assessments'
+// import {
+//     createAssessmentAttempt,
+//     upsertStudentAnswer,
+//     submitAssessmentAttempt
+// } from '@/lib/db/assessments'
 import { Assessment, StudentAssessmentAttempt, StudentAnswer } from '@/types/assessment'
 
 /**
@@ -18,14 +18,50 @@ export async function startAssessmentAction(
     assessmentId: string
 ): Promise<{ success: boolean; attemptId?: string; error?: string }> {
     try {
-        const supabase = await createClient()
+        const supabase = createSessionClient()
         const { data: { user } } = await supabase.auth.getUser()
 
         if (!user) {
             return { success: false, error: 'Unauthorized' }
         }
 
-        const { data: attempt, error } = await createAssessmentAttempt(user.id, assessmentId)
+        // 1. Check for existing in-progress attempt
+        const { data: existingAttempt } = await supabase
+            .from('student_assessment_attempts')
+            .select('*')
+            .eq('user_id', user.id)
+            .eq('assessment_id', assessmentId)
+            .eq('status', 'in_progress')
+            .is('deleted_at', null)
+            .single()
+
+        if (existingAttempt) {
+            revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
+            return { success: true, attemptId: existingAttempt.id }
+        }
+
+        // 2. Get next attempt number
+        const { count } = await supabase
+            .from('student_assessment_attempts')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', user.id)
+            .eq('assessment_id', assessmentId)
+            .is('deleted_at', null)
+
+        const attemptNumber = (count || 0) + 1
+
+        // 3. Create new attempt
+        const { data: attempt, error } = await supabase
+            .from('student_assessment_attempts')
+            .insert({
+                user_id: user.id,
+                assessment_id: assessmentId,
+                attempt_number: attemptNumber,
+                status: 'in_progress',
+                started_at: new Date().toISOString(),
+            })
+            .select()
+            .single()
 
         if (error) {
             console.error('Error starting assessment:', error)
@@ -38,9 +74,9 @@ export async function startAssessmentAction(
 
         revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
         return { success: true, attemptId: attempt.id }
-    } catch (error) {
+    } catch (error: any) {
         console.error('Unexpected error in startAssessmentAction:', error)
-        return { success: false, error: 'An unexpected error occurred' }
+        return { success: false, error: error.message || 'An unexpected error occurred' }
     }
 }
 
@@ -52,107 +88,63 @@ export async function saveAnswerAction(
     questionId: string,
     answerData: {
         answer_text?: string
-        answer_metadata?: any // { selectedOption: string }
+        answer_metadata?: any
     }
 ): Promise<{ success: boolean; error?: string }> {
     try {
-        const supabase = await createClient()
+        const supabase = createSessionClient()
         const { data: { user } } = await supabase.auth.getUser()
 
         if (!user) {
             return { success: false, error: 'Unauthorized' }
         }
 
-        // Security check: ensure attempt belongs to user
-        // (This is also handled by RLS, but good to be explicit/fail fast)
-        // For now relying on RLS in upsertStudentAnswer -> calls DB with service role? 
-        // Wait, the db helper uses `supabase` from `client` which might not have context if called from server action?
-        // Actually, `src/lib/db/assessments.ts` imports from `@/lib/supabase/client`. 
-        // If we run this on server, we should pass the authenticated client or ensure RLS works.
-        // The `createAssessmentAttempt` uses `supabase` from client import.
-        // NOTE: In Server Actions, `supabase` from `client` might be anon or have issues if not configured for SSR.
-        // Usually we should retrieve the client in the Action and pass it to the DB function, 
-        // OR the DB function should accept a client.
-        // Looking at `courses.ts` (Step 53), it accepts an optional `client`.
-        // I should probably update `assessments.ts` to accept a client or use the one from `@/lib/supabase/server` if possible, 
-        // but `db` files usually import the static client.
-        // However, for Server Actions, we must use `createClient()` to get the user context.
-        // Let's rely on RLS if the helper uses the `client` (which might be anon). 
-        // If the helper uses anon client, RLS `auth.uid()` will be null.
-        // FIX: I should update `assessments.ts` to accept a client, OR use `createClient` inside the DB functions if meant for server only.
-        // But `courses.ts` shows `getCourseById` accepts `client`.
-        // I will stick to the current action implementation but might need to refactor `assessments.ts` if it fails.
-        // For now, let's assume `createAssessmentAttempt` works if I pass the user ID, but `insert` RLS requires `auth.uid() = user_id`.
-        // If I use the default client in `assessments.ts`, it won't have the user session server-side.
-        // So `assessments.ts` MUST accept a client or I must use `supabase` directly here.
+        // Use helper with authenticated client
+        // Helper handles upsert logic
+        // const { error } = await upsertStudentAnswer(attemptId, questionId, answerData, supabase)
 
-        // DECISION: I will call Supabase directly in the Action for critical writes to ensure session is passed,
-        // OR refactor `assessments.ts`. 
-        // Refactoring `assessments.ts` to use `createClient` from server is risky if reused on client.
-        // The best pattern seen in `courses.ts` is `client: SupabaseClient = supabase`.
-        // I will update `assessments.ts` in a separate step if needed. 
-        // For now, I will write the Action using the helper, assuming I'll fix the helper to accept a client.
-
-        // WAIT, I just wrote `assessments.ts` and it imports from `@/lib/supabase/client`.
-        // This will definitely NOT work for RLS on the server.
-        // I should rewrite the Action to use `supabase` directly or update `assessments.ts`.
-        // Since I can't easily update `assessments.ts` right this second without another tool call (I can, but batching is better),
-        // I'll write the code here to do the DB operations directly using the authenticated `supabase` client.
-        // It's cleaner for now and ensures checking permissions.
-
-        // Update: I'll use the authenticated client here.
-        const { error } = await supabase
-            .from('student_answers')
-            .upsert({
-                attempt_id: attemptId,
-                question_id: questionId,
-                answer_text: answerData.answer_text,
-                answer_metadata: answerData.answer_metadata,
-                updated_at: new Date().toISOString(),
-            }, { onConflict: 'attempt_id,question_id' })
-        // Note: I need to verify if there is a unique constraint. 
-        // Step 31 didn't show one explicitly for answers, but `upsert` needs one.
-        // If no unique constraint, I must use select+insert/update manually.
-        // I'll stick to select+update/insert manual logic to be safe, like in the helper, but using the auth client.
-
-        // Manual upsert logic with auth client
-        const { data: existing } = await supabase
+        const { data: existingAnswer } = await supabase
             .from('student_answers')
             .select('id')
             .eq('attempt_id', attemptId)
             .eq('question_id', questionId)
+            .is('deleted_at', null)
             .single()
 
-        let upsertError
-        if (existing) {
-            const { error: updateError } = await supabase
+        let result
+        if (existingAnswer) {
+            result = await supabase
                 .from('student_answers')
                 .update({
                     ...answerData,
-                    updated_at: new Date().toISOString()
+                    updated_at: new Date().toISOString(),
                 })
-                .eq('id', existing.id)
-            upsertError = updateError
+                .eq('id', existingAnswer.id)
+                .select()
+                .single()
         } else {
-            const { error: insertError } = await supabase
+            result = await supabase
                 .from('student_answers')
                 .insert({
                     attempt_id: attemptId,
                     question_id: questionId,
-                    ...answerData
+                    ...answerData,
                 })
-            upsertError = insertError
+                .select()
+                .single()
         }
 
-        if (upsertError) {
-            console.error('Error saving answer:', upsertError)
+        const error = result.error
+
+        if (error) {
+            console.error('Error saving answer:', error)
             return { success: false, error: 'Failed to save answer' }
         }
 
         return { success: true }
-    } catch (error) {
+    } catch (error: any) {
         console.error('Unexpected error in saveAnswerAction:', error)
-        return { success: false, error: 'An unexpected error occurred' }
+        return { success: false, error: error.message || 'An unexpected error occurred' }
     }
 }
 
@@ -163,77 +155,186 @@ export async function submitAssessmentAction(
     courseId: string,
     assessmentId: string,
     attemptId: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+    success: boolean;
+    error?: string;
+    grading?: {
+        requiresManualGrading: boolean;
+        score: number | null;
+        passed: boolean | null;
+    }
+}> {
     try {
-        const supabase = await createClient()
+        const supabase = createSessionClient()
         const { data: { user } } = await supabase.auth.getUser()
 
         if (!user) {
             return { success: false, error: 'Unauthorized' }
         }
 
-        // 1. Mark as submitted
+        // 1. Fetch Assessment Passing Score
+        const { data: assessment, error: assessmentError } = await supabase
+            .from('assessments')
+            .select('passing_score')
+            .eq('id', assessmentId)
+            .single()
+
+        if (assessmentError || !assessment) {
+            console.error('Error fetching assessment details:', assessmentError)
+            return { success: false, error: 'Failed to fetch assessment details' }
+        }
+
+        // 2. Fetch All Questions with Correct Answers (Server-Side Only)
+        // Note: For extra security, we use our authenticated client which has proper RLS access
+        const { data: questions, error: questionsError } = await supabase
+            .from('questions')
+            .select('id, points, question_metadata, question_type') // Added question_type
+            .eq('assessment_id', assessmentId)
+            .is('deleted_at', null)
+
+        if (questionsError || !questions) {
+            console.error('Error fetching questions for grading:', questionsError)
+            return { success: false, error: 'Failed to fetch questions for grading' }
+        }
+
+        // 3. Fetch Student Answers
+        const { data: studentAnswers, error: answersError } = await supabase
+            .from('student_answers')
+            .select('*')
+            .eq('attempt_id', attemptId)
+            .is('deleted_at', null)
+
+        if (answersError) {
+            console.error('Error fetching student answers:', answersError)
+            return { success: false, error: 'Failed to fetch your answers' }
+        }
+
+        // 4. Grading Logic
+        let totalScore = 0
+        let requiresManualGrading = false
+        const gradedAnswersUpdates = []
+
+        for (const question of questions) {
+            // Check if question requires manual grading
+            if (question.question_type === 'short_answer' || question.question_type === 'file_upload') {
+                requiresManualGrading = true
+                // We do NOT grade this here. is_correct and points_awarded remain NULL (or whatever they were)
+                // Actually, ensure we don't accidentally auto-grade if they happen to have metadata matching (unlikely but safe)
+                continue
+            }
+
+            const studentAnswer = studentAnswers?.find(a => a.question_id === question.id)
+            let pointsAwarded = 0
+            let isCorrect = false
+
+            if (studentAnswer) {
+                const metadata = question.question_metadata as any
+                // Ensure we handle case sensitivity if needed, but usually 'A' === 'A'
+                const correctAnswer = metadata?.correctAnswer
+                const selectedOption = studentAnswer.answer_metadata?.selectedOption || studentAnswer.answer_metadata
+
+                if (correctAnswer && selectedOption === correctAnswer) {
+                    isCorrect = true
+                    pointsAwarded = question.points
+                }
+
+                gradedAnswersUpdates.push({
+                    id: studentAnswer.id,
+                    is_correct: isCorrect,
+                    points_awarded: pointsAwarded
+                })
+            }
+            // Unanswered questions get 0 points
+            totalScore += pointsAwarded
+        }
+
+        // 5. Update Answers (Only auto-gradable ones)
+        if (gradedAnswersUpdates.length > 0) {
+            await Promise.all(gradedAnswersUpdates.map(update =>
+                supabase
+                    .from('student_answers')
+                    .update({
+                        is_correct: update.is_correct,
+                        points_awarded: update.points_awarded
+                    })
+                    .eq('id', update.id)
+            ))
+        }
+
+        // 6. Update Attempt
+        // If manual grading is required, score and passed status are pending (NULL)
+        const passingScore = assessment.passing_score
+        const finalScore = requiresManualGrading ? null : totalScore
+        const passed = requiresManualGrading ? null : (totalScore >= passingScore)
+
         const { error: submitError } = await supabase
             .from('student_assessment_attempts')
             .update({
                 status: 'submitted',
                 submitted_at: new Date().toISOString(),
+                score: finalScore,
+                passed: passed
             })
             .eq('id', attemptId)
-            .eq('user_id', user.id) // Security check
 
         if (submitError) {
             console.error('Error submitting attempt:', submitError)
             return { success: false, error: 'Failed to submit assessment' }
         }
 
-        // 2. Auto-grade MCQ answers
-        // Get all answers for this attempt
-        const { data: answers } = await supabase
-            .from('student_answers')
-            .select('id, question_id')
-            .eq('attempt_id', attemptId)
-
-        if (answers) {
-            // Iterate and call auto-grade function
-            // Consider optimizing this to a single batch RPC if possible, but loop is fine for < 50 questions
-            for (const answer of answers) {
-                // We call the DB function `auto_grade_mcq`
-                await supabase.rpc('auto_grade_mcq', { p_answer_id: answer.id })
+        revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
+        return {
+            success: true,
+            grading: {
+                requiresManualGrading,
+                score: finalScore,
+                passed: passed
             }
         }
+    } catch (error: any) {
+        console.error('Unexpected error in submitAssessmentAction:', error)
+        return { success: false, error: error.message || 'An unexpected error occurred' }
+    }
+}
 
-        // 3. Calculate final score
-        await supabase.rpc('calculate_attempt_score', { p_attempt_id: attemptId })
+/**
+ * Bulk Create Questions
+ */
+export async function createQuestionsBulkAction(
+    assessmentId: string,
+    questions: {
+        sequence: number
+        question_type: 'mcq' | 'short_answer' | 'file_upload'
+        question_text: string
+        question_metadata?: any
+        points: number
+    }[]
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const supabase = createSessionClient()
+        const { data: { user } } = await supabase.auth.getUser()
 
-        // 4. Update passed status (logic might be in trigger or we do it here? 
-        // The DB helper created in Step 31 `calculate_attempt_score` only returns the score.
-        // It doesn't update the `passed` field on the attempt table.
-        // I should explicitly update the `passed` field.
-
-        // Get the updated score and passing_score
-        const { data: attemptData } = await supabase
-            .from('student_assessment_attempts')
-            .select('score, assessment:assessments(passing_score)')
-            .eq('id', attemptId)
-            .single()
-
-        if (attemptData && attemptData.score !== null) {
-            // Accessing joined data might be tricky with TypeScript types if not autogenerated, but logic is sound.
-            // @ts-ignore
-            const passingScore = attemptData.assessment?.passing_score || 0
-            const passed = attemptData.score >= passingScore
-
-            await supabase
-                .from('student_assessment_attempts')
-                .update({ passed })
-                .eq('id', attemptId)
+        if (!user) {
+            return { success: false, error: 'Unauthorized' }
         }
 
-        revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
+        const questionsToCreate = questions.map(q => ({
+            assessment_id: assessmentId,
+            ...q
+        }))
+
+        // @ts-ignore - DB function expects strict Question type omitting auto-fields
+        const { error } = await import('@/lib/db/assessments').then(m => m.createQuestionsBulk(questionsToCreate, supabase))
+
+        if (error) {
+            console.error('Error creating bulk questions:', error)
+            return { success: false, error: 'Failed to create questions' }
+        }
+
+        revalidatePath(`/admin/courses/[courseId]/assessments/${assessmentId}`, 'page')
         return { success: true }
-    } catch (error) {
-        console.error('Unexpected error in submitAssessmentAction:', error)
-        return { success: false, error: 'An unexpected error occurred' }
+    } catch (error: any) {
+        console.error('Unexpected error in createQuestionsBulkAction:', error)
+        return { success: false, error: error.message || 'An unexpected error occurred' }
     }
 }

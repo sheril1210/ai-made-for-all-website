@@ -1,14 +1,16 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { CheckCircle2, Circle, Lock, PlayCircle } from 'lucide-react'
+import { CheckCircle2, Circle, Lock, PlayCircle, ClipboardCheck } from 'lucide-react'
 import Link from 'next/link'
 import { Module, ModuleProgress } from '@/types/course'
+import { Assessment } from '@/types/assessment'
 
 interface ModuleSidebarProps {
     courseTitle: string
     courseSlug: string
     modules: Module[]
+    assessments?: Assessment[]
     progress: ModuleProgress[]
     currentModuleId: string
     className?: string
@@ -18,6 +20,7 @@ export function ModuleSidebar({
     courseTitle,
     courseSlug,
     modules,
+    assessments = [],
     progress,
     currentModuleId,
     className
@@ -74,6 +77,9 @@ export function ModuleSidebar({
 
                     const Icon = isLocked ? Lock : isCompleted ? CheckCircle2 : isActive ? PlayCircle : Circle
 
+                    // Find assessments for this module
+                    const moduleAssessments = assessments.filter(a => a.module_id === module.id)
+
                     return (
                         <div key={module.id} className="relative group/item">
                             <Link
@@ -110,6 +116,43 @@ export function ModuleSidebar({
                                     )}
                                 </div>
                             </Link>
+
+                            {/* Assessment Links Removed to Declutter Learning Space (moved to Course Page Accordion) */}
+                            {/* {isActive && moduleAssessments.length > 0 && (
+                                <div className="mt-2 ml-4 pl-4 border-l-2 border-indigo-100 space-y-2 animate-in slide-in-from-top-2 duration-300">
+                                    {moduleAssessments.map((assessment) => (
+                                        <Link
+                                            key={assessment.id}
+                                            href={`/courses/${courseSlug}/assessments/${assessment.id}`}
+                                            className="block group/assessment"
+                                        >
+                                            <div className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-sm hover:border-purple-300 hover:shadow-md hover:translate-x-1 transition-all">
+                                                <div className="shrink-0 w-8 h-8 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center group-hover/assessment:bg-purple-600 group-hover/assessment:text-white transition-colors">
+                                                    <ClipboardCheck size={16} />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <h4 className="text-sm font-bold text-slate-700 group-hover/assessment:text-purple-700 leading-tight">
+                                                        {assessment.title}
+                                                    </h4>
+                                                    <div className="flex items-center gap-2 mt-0.5">
+                                                        <span className="text-[10px] uppercase font-bold text-slate-400">
+                                                            {assessment.passing_score}% Pass
+                                                        </span>
+                                                        {assessment.time_limit_minutes && (
+                                                            <>
+                                                                <span className="w-1 h-1 rounded-full bg-slate-300" />
+                                                                <span className="text-[10px] uppercase font-bold text-slate-400">
+                                                                    {assessment.time_limit_minutes}m
+                                                                </span>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            )} */}
 
                             {/* Tooltip for Locked Items */}
                             {isLocked && (

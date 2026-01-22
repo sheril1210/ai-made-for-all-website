@@ -1,14 +1,8 @@
 import { notFound, redirect } from 'next/navigation'
 import { createServerClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
-import {
-    getAssessmentById,
-    getAssessmentQuestions,
-    getAssessmentAttempt,
-    getStudentAnswers
-} from '@/lib/db/assessments'
-import { getCourseBySlug } from '@/lib/db/courses'
 import { QuizInterface } from '@/components/assessments/QuizInterface'
+
 
 interface PageProps {
     params: {
@@ -29,13 +23,22 @@ export default async function AssessmentAttemptPage({ params }: PageProps) {
     }
 
     // Fetch course
-    const { data: course } = await getCourseBySlug(slug)
+    const { data: course } = await supabase
+        .from('courses')
+        .select('*')
+        .eq('slug', slug)
+        .single()
+
     if (!course) {
         notFound()
     }
 
     // Fetch attempt
-    const { data: attempt, error: attemptError } = await getAssessmentAttempt(attemptId)
+    const { data: attempt, error: attemptError } = await supabase
+        .from('student_assessment_attempts')
+        .select('*')
+        .eq('id', attemptId)
+        .single()
 
     if (attemptError || !attempt) {
         console.error('Error fetching attempt:', attemptError)
@@ -49,12 +52,16 @@ export default async function AssessmentAttemptPage({ params }: PageProps) {
     }
 
     if (attempt.status !== 'in_progress') {
-        // If submitted, redirect to results
-        redirect(`/courses/${slug}/assessments/${assessmentId}/results/${attemptId}`)
+        // If submitted, redirect to Course Page (bypassing results page as per Story 5.2 update)
+        redirect(`/courses/${slug}`)
     }
 
     // Fetch assessment details
-    const { data: assessment, error: assessmentError } = await getAssessmentById(assessmentId)
+    const { data: assessment, error: assessmentError } = await supabase
+        .from('assessments')
+        .select('*')
+        .eq('id', assessmentId)
+        .single()
 
     if (assessmentError || !assessment) {
         console.error('Assessment not found:', assessmentError)
@@ -62,15 +69,38 @@ export default async function AssessmentAttemptPage({ params }: PageProps) {
     }
 
     // Fetch questions (sanitized)
-    const { data: questions, error: questionsError } = await getAssessmentQuestions(assessmentId)
+    const { data: rawQuestions, error: questionsError } = await supabase
+        .from('questions')
+        .select('*')
+        .eq('assessment_id', assessmentId)
+        .is('deleted_at', null)
+        .order('sequence', { ascending: true })
 
-    if (questionsError || !questions) {
+    if (questionsError || !rawQuestions) {
         console.error('Questions not found:', questionsError)
         notFound()
     }
 
+    // Sanitize questions
+    const questions = rawQuestions.map((q) => {
+        const metadata = q.question_metadata as any
+        if (metadata) {
+            // Remove correct answer and internal notes using destructuring
+            const { correctAnswer, explanation, ...publicMetadata } = metadata
+            return {
+                ...q,
+                question_metadata: publicMetadata,
+            }
+        }
+        return q
+    })
+
     // Fetch existing answers (for resume functionality)
-    const { data: initialAnswers, error: answersError } = await getStudentAnswers(attemptId)
+    const { data: initialAnswers, error: answersError } = await supabase
+        .from('student_answers')
+        .select('*')
+        .eq('attempt_id', attemptId)
+        .is('deleted_at', null)
 
     return (
         <QuizInterface

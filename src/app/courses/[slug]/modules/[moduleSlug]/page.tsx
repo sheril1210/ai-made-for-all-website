@@ -52,6 +52,7 @@ export default async function ModulePage({ params }: PageProps) {
         course,
         module,
         modules,
+        assessments,
         progress,
         currentProgress,
         regionalContent,
@@ -71,6 +72,7 @@ export default async function ModulePage({ params }: PageProps) {
                         courseTitle={course.title}
                         courseSlug={course.slug}
                         modules={modules}
+                        assessments={assessments}
                         progress={progress}
                         currentModuleId={module.id}
                     />
@@ -112,6 +114,7 @@ export default async function ModulePage({ params }: PageProps) {
                     courseTitle={course.title}
                     courseSlug={course.slug}
                     modules={modules}
+                    assessments={assessments}
                     progress={progress}
                     currentModuleId={module.id}
                 />

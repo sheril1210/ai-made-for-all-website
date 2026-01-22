@@ -1,8 +1,7 @@
 'use client'
-
 import { useState } from 'react'
 import { Assessment } from '@/types/assessment'
-import { startAssessmentAction } from '@/lib/actions/assessment'
+import { startAssessmentAction } from '@/lib/actions/safe-assessment'
 import { useRouter } from 'next/navigation'
 import { Clock, HelpCircle, Trophy, Play, CheckCircle } from 'lucide-react'
 import { toast } from 'sonner' // Ensure sonner is installed/used
@@ -12,6 +11,12 @@ interface AssessmentStartViewProps {
     courseSlug: string
     assessment: Assessment
     questionsCount: number
+    completedAttempt?: {
+        id: string
+        score: number | null
+        passed: boolean | null
+        submitted_at: string
+    } | null
 }
 
 export function AssessmentStartView({
@@ -19,6 +24,7 @@ export function AssessmentStartView({
     courseSlug,
     assessment,
     questionsCount,
+    completedAttempt,
 }: AssessmentStartViewProps) {
     const router = useRouter()
     const [isStarting, setIsStarting] = useState(false)
@@ -34,9 +40,9 @@ export function AssessmentStartView({
             } else {
                 throw new Error(result.error || 'Failed to start assessment')
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Detailed error:', error)
-            toast.error('Failed to start assessment. Please try again.')
+            toast.error(error.message || 'Failed to start assessment')
             setIsStarting(false)
         }
     }
@@ -103,7 +109,7 @@ export function AssessmentStartView({
                                 <p className="text-slate-600">
                                     {assessment.max_attempts
                                         ? `${assessment.max_attempts} attempts allowed`
-                                        : 'Unlimited attempts'
+                                        : '1 attempt allowed'
                                     }
                                 </p>
                             </div>
@@ -126,22 +132,61 @@ export function AssessmentStartView({
                             </ul>
                         </div>
 
-                        <button
-                            onClick={handleStart}
-                            disabled={isStarting}
-                            className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0 disabled:shadow-none flex items-center justify-center gap-3"
-                        >
-                            {isStarting ? (
-                                <>
-                                    <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                    Starting Assessment...
-                                </>
-                            ) : (
-                                <>
-                                    Start Assessment <Play className="w-5 h-5 fill-current" />
-                                </>
-                            )}
-                        </button>
+                        {completedAttempt ? (
+                            <div className="space-y-4">
+                                {completedAttempt.passed === null ? (
+                                    <div className="p-4 rounded-xl border bg-blue-50 border-blue-200 text-blue-800">
+                                        <h3 className="font-bold flex items-center gap-2">
+                                            <Clock className="w-5 h-5" />
+                                            Pending Teacher Review
+                                        </h3>
+                                        <p className="mt-1">
+                                            Your assessment has been submitted and is awaiting grading.
+                                        </p>
+                                        <p className="text-xs mt-2 opacity-75">
+                                            Submitted on {new Date(completedAttempt.submitted_at).toLocaleDateString()}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className={`p-4 rounded-xl border ${completedAttempt.passed ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+                                        <h3 className="font-bold flex items-center gap-2">
+                                            {completedAttempt.passed ? <CheckCircle className="w-5 h-5" /> : <HelpCircle className="w-5 h-5" />}
+                                            Assessment Completed
+                                        </h3>
+                                        <p className="mt-1">
+                                            You scored {completedAttempt.score} points.
+                                            {completedAttempt.passed ? ' Congratulations! You passed.' : ' Unfortunately, you did not pass.'}
+                                        </p>
+                                        <p className="text-xs mt-2 opacity-75">
+                                            Submitted on {new Date(completedAttempt.submitted_at).toLocaleDateString()}
+                                        </p>
+                                    </div>
+                                )}
+                                <button
+                                    onClick={() => router.push(`/courses/${courseSlug}`)}
+                                    className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl font-semibold transition-colors"
+                                >
+                                    Return to Course
+                                </button>
+                            </div>
+                        ) : (
+                            <button
+                                onClick={handleStart}
+                                disabled={isStarting}
+                                className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-lg shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0 disabled:shadow-none flex items-center justify-center gap-3"
+                            >
+                                {isStarting ? (
+                                    <>
+                                        <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                        Starting Assessment...
+                                    </>
+                                ) : (
+                                    <>
+                                        Start Assessment <Play className="w-5 h-5 fill-current" />
+                                    </>
+                                )}
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>

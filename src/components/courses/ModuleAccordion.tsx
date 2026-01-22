@@ -4,19 +4,22 @@
 import Link from 'next/link'
 import React, { useState } from 'react'
 import { Module, Enrollment, ModuleProgress } from '@/types/course'
-import { ChevronDown, Play, Video, FileText, Lock, CheckCircle, Circle, ChevronRight, BookOpen, Clock } from 'lucide-react'
+import { Assessment } from '@/types/assessment'
+import { ChevronDown, Play, Video, FileText, Lock, CheckCircle, Circle, ChevronRight, BookOpen, Clock, ClipboardCheck, ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Progress } from '@/components/ui/progress'
 
 interface ModuleAccordionProps {
     modules: Module[]
+    assessments?: Assessment[]
     isEnrolled: boolean
     enrollment: Enrollment | null
     courseSlug: string
     moduleProgress?: ModuleProgress[]
+    completedAssessmentIds?: string[]
 }
 
-export function ModuleAccordion({ modules, isEnrolled, enrollment, courseSlug, moduleProgress = [] }: ModuleAccordionProps) {
+export function ModuleAccordion({ modules, assessments = [], isEnrolled, enrollment, courseSlug, moduleProgress = [], completedAssessmentIds = [] }: ModuleAccordionProps) {
     const [openModules, setOpenModules] = useState<string[]>([modules[0]?.id].filter(Boolean))
 
     const toggleModule = (id: string) => {
@@ -176,11 +179,69 @@ export function ModuleAccordion({ modules, isEnrolled, enrollment, courseSlug, m
                                             <p className="text-xs font-bold text-indigo-400 italic">Enroll in the course to unlock access to all lessons, quizzes, and resources.</p>
                                         </div>
                                     )}
+                                    {/* Nested Assessments */}
+                                    {assessments.filter(a => a.module_id === module.id).map(assessment => {
+                                        const isCompleted = completedAssessmentIds.includes(assessment.id)
+                                        const content = (
+                                            <>
+                                                <div className="flex items-center gap-4">
+                                                    <div className={`h-10 w-10 rounded-xl shadow-sm flex items-center justify-center shrink-0 border ${isCompleted ? 'bg-white text-green-600 border-green-100' : 'bg-white text-purple-600 border-purple-100'}`}>
+                                                        {isCompleted ? <CheckCircle size={18} /> : <ClipboardCheck size={18} />}
+                                                    </div>
+                                                    <div>
+                                                        <h4 className={`text-sm font-bold transition-colors ${isCompleted ? 'text-slate-700' : 'text-slate-800 group-hover/assessment:text-purple-700'}`}>
+                                                            {assessment.title}
+                                                        </h4>
+                                                        <p className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5">
+                                                            <Clock size={10} className={isCompleted ? 'text-green-400' : 'text-purple-400'} />
+                                                            {assessment.time_limit_minutes ? `${assessment.time_limit_minutes} mins` : 'No time limit'}
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center gap-3">
+                                                    {isCompleted ? (
+                                                        <span className="text-[10px] font-black uppercase tracking-wider text-green-600 bg-white px-2 py-1 rounded-md shadow-sm">
+                                                            Completed
+                                                        </span>
+                                                    ) : (
+                                                        <>
+                                                            <span className="text-[10px] font-black uppercase tracking-wider text-purple-600 bg-white px-2 py-1 rounded-md shadow-sm opacity-0 group-hover/assessment:opacity-100 transition-opacity">
+                                                                Start Assessment
+                                                            </span>
+                                                            <div className="h-8 w-8 rounded-full bg-white text-purple-600 shadow-sm flex items-center justify-center group-hover/assessment:bg-purple-600 group-hover/assessment:text-white transition-colors">
+                                                                <Play size={14} className="ml-0.5" />
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </>
+                                        )
+
+                                        return (
+                                            <div key={assessment.id} className="mt-3">
+                                                {isCompleted ? (
+                                                    <div className="flex items-center justify-between p-4 rounded-2xl border transition-all bg-green-50/50 border-green-100 cursor-default">
+                                                        {content}
+                                                    </div>
+                                                ) : (
+                                                    <Link
+                                                        href={`/courses/${courseSlug}/assessments/${assessment.id}`}
+                                                        className="flex items-center justify-between p-4 rounded-2xl border transition-all group/assessment bg-purple-50/50 border-purple-100 hover:bg-purple-50 hover:border-purple-200 hover:shadow-sm cursor-pointer"
+                                                    >
+                                                        {content}
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        )
+                                    })}
                                 </div>
                             </div>
                         </div>
                     )
                 })}
+
+
             </div>
         </div>
     )

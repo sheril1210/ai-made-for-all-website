@@ -11,6 +11,7 @@ interface AssessmentNavigationProps {
     canGoNext: boolean
     canGoPrevious: boolean
     isSubmitting: boolean
+    disabled?: boolean
 }
 
 export function AssessmentNavigation({
@@ -22,6 +23,7 @@ export function AssessmentNavigation({
     canGoNext,
     canGoPrevious,
     isSubmitting,
+    disabled = false,
 }: AssessmentNavigationProps) {
     const isLastQuestion = currentIndex === totalQuestions - 1
 
@@ -29,7 +31,7 @@ export function AssessmentNavigation({
         <div className="flex items-center justify-between mt-6">
             <button
                 onClick={onPrevious}
-                disabled={!canGoPrevious || isSubmitting}
+                disabled={!canGoPrevious || isSubmitting || disabled}
                 className={`
           flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm transition-all
           ${!canGoPrevious
@@ -45,7 +47,7 @@ export function AssessmentNavigation({
             {isLastQuestion ? (
                 <button
                     onClick={onSubmit}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || disabled}
                     className="flex items-center gap-2 px-8 py-2.5 bg-purple-600 text-white rounded-xl font-medium shadow-md hover:bg-purple-700 hover:shadow-lg transition-all transform active:scale-95 disabled:opacity-70 disabled:active:scale-100 ml-auto"
                 >
                     {isSubmitting ? 'Submitting...' : 'Submit Assessment'}
@@ -54,7 +56,7 @@ export function AssessmentNavigation({
             ) : (
                 <button
                     onClick={onNext}
-                    disabled={!canGoNext || isSubmitting}
+                    disabled={!canGoNext || isSubmitting || disabled}
                     className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-xl font-medium shadow hover:bg-slate-800 transition-all hover:pr-4 group ml-auto"
                 >
                     Next

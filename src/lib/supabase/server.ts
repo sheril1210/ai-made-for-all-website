@@ -1,8 +1,10 @@
 import { createServerClient as ssrCreateServerClient, type CookieOptions } from '@supabase/ssr'
 import { createClient as supabaseCreateClient, type SupabaseClient } from '@supabase/supabase-js'
+import { cookies } from 'next/headers'
 
 /**
  * Get and validate environment variables
+ * ... (unchanged)
  */
 function getEnvVars(): { url: string; anonKey: string } {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -14,12 +16,9 @@ function getEnvVars(): { url: string; anonKey: string } {
 
   return { url, anonKey }
 }
-
-/**
- * Create a Supabase client for server-side usage with cookie-based auth
- * This is the base function using @supabase/ssr for correct cookie handling
- */
+// ...
 export function createServerClient(cookieStore: any) {
+  // ... (unchanged)
   const { url, anonKey } = getEnvVars()
 
   return ssrCreateServerClient(url, anonKey, {
@@ -45,6 +44,8 @@ export function createServerClient(cookieStore: any) {
   })
 }
 
+// ... unchanged helpers ...
+
 export function createRouteHandlerClient(cookieStore: any) {
   return createServerClient(cookieStore)
 }
@@ -53,10 +54,7 @@ export function createServerComponentClient(cookieStore: any) {
   return createServerClient(cookieStore)
 }
 
-/**
- * Create a Supabase admin client (Service Role)
- * CRITICAL: Use ONLY on the server. Bypasses all RLS policies.
- */
+// ... (createAdminClient unchanged) ...
 export function createAdminClient(): SupabaseClient {
   const { url } = getEnvVars()
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -77,6 +75,14 @@ export function createAdminClient(): SupabaseClient {
 export function createClient() {
   const { url, anonKey } = getEnvVars()
   return supabaseCreateClient(url, anonKey)
+}
+
+/**
+ * Create a Supabase client for Server Actions/Components with auto-cookie handling
+ */
+export function createSessionClient() {
+  const cookieStore = cookies()
+  return createServerClient(cookieStore)
 }
 
 export const supabase = createClient()

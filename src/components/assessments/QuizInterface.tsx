@@ -1,14 +1,15 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import { Check } from 'lucide-react'
 import {
     Assessment,
     Question,
     StudentAssessmentAttempt,
     StudentAnswer
 } from '@/types/assessment'
-import { saveAnswerAction, submitAssessmentAction } from '@/lib/actions/assessment'
+import { saveAnswerAction, submitAssessmentAction } from '@/lib/actions/safe-assessment'
 import { AssessmentTimer } from './AssessmentTimer'
 import { QuestionCard } from './QuestionCard'
 import { AssessmentNavigation } from './AssessmentNavigation'
@@ -56,6 +57,12 @@ export function QuizInterface({
     // State for submission
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [showSubmitModal, setShowSubmitModal] = useState(false)
+    // State for time up
+    const [isTimeUp, setIsTimeUp] = useState(false)
+
+    // Debounce timer ref
+    const debounceTimerRef = useRef<NodeJS.Timeout | null>(null)
+    const [isSubmitted, setIsSubmitted] = useState(false)
 
     // Handlers
     const handleAnswerChange = useCallback(async (questionId: string, answerData: any) => {
@@ -65,39 +72,84 @@ export function QuizInterface({
             [questionId]: answerData
         }))
 
-        // 2. Set saving state
-        setSavingStatus(prev => ({
-            ...prev,
-            [questionId]: { isSaving: true, lastSavedAt: prev[questionId]?.lastSavedAt || null }
-        }))
+        // Clear existing timer
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current)
+        }
 
-        // 3. Call Server Action
-        try {
-            const result = await saveAnswerAction(attempt.id, questionId, {
-                answer_metadata: answerData // For MCQ, we generally just send metadata. For Short Answer, text.
-                // We might need to adjust based on structure. 
-                // AssessmentAction expects { answer_text, answer_metadata }
-                // For MCQ: answer_metadata = { selectedOption: 'A' }
-            })
+        const executeSave = async () => {
+            // 2. Set saving state
+            setSavingStatus(prev => ({
+                ...prev,
+                [questionId]: { isSaving: true, lastSavedAt: prev[questionId]?.lastSavedAt || null }
+            }))
 
-            if (!result.success) {
-                throw new Error(result.error)
+            // 3. Call Server Action
+            try {
+                // Remove forceSave flag before sending to server if it exists in answerData
+                const { forceSave, ...cleanAnswerData } = answerData
+
+                const result = await saveAnswerAction(attempt.id, questionId, {
+                    // For Short Answer, we send text directly as answer_text (if keeping schema simple) or inside metadata?
+                    // The action expects: answer_text?: string, answer_metadata?: any
+                    // QuestionCard sends { text: '...' } for short_answer
+                    answer_text: cleanAnswerData.text,
+                    answer_file_url: cleanAnswerData.fileUrl,
+                    answer_metadata: cleanAnswerData // Keep metadata as is for now, or filter
+                })
+
+                if (!result.success) {
+                    throw new Error(result.error)
+                }
+
+                // 4. Update saved state
+                setSavingStatus(prev => ({
+                    ...prev,
+                    [questionId]: { isSaving: false, lastSavedAt: new Date() }
+                }))
+            } catch (error) {
+                console.error('Failed to save answer:', error)
+                toast.error('Failed to save answer. Please check your connection.')
+                setSavingStatus(prev => ({
+                    ...prev,
+                    [questionId]: { isSaving: false, lastSavedAt: prev[questionId]?.lastSavedAt || null }
+                }))
             }
+        }
 
-            // 4. Update saved state
+        // Check if forced save (manual button click)
+        if (answerData.forceSave) {
+            await executeSave()
+        } else {
+            // autosave with 3s debounce
             setSavingStatus(prev => ({
                 ...prev,
-                [questionId]: { isSaving: false, lastSavedAt: new Date() }
+                [questionId]: { isSaving: true, lastSavedAt: prev[questionId]?.lastSavedAt || null } // Show saving immediately for feedback? Or wait? 
+                // Better UI: Show "Saving..." only when request starts? 
+                // For now, let's just debounce the REQUEST.
             }))
-        } catch (error) {
-            console.error('Failed to save answer:', error)
-            toast.error('Failed to save answer. Please check your connection.')
-            setSavingStatus(prev => ({
-                ...prev,
-                [questionId]: { isSaving: false, lastSavedAt: prev[questionId]?.lastSavedAt || null } // Keep old valid time
-            }))
+
+            debounceTimerRef.current = setTimeout(executeSave, 3000)
         }
     }, [attempt.id])
+
+    // Clean up timer
+    useEffect(() => {
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current)
+            }
+        }
+    }, [])
+
+    // State for result
+    const [gradingResult, setGradingResult] = useState<{
+        requiresManualGrading: boolean;
+        score: number | null;
+        passed: boolean | null;
+    } | null>(null)
+
+    // ... existing code ...
 
     // Submit Handler
     const handleSubmit = useCallback(async () => {
@@ -107,20 +159,22 @@ export function QuizInterface({
 
             if (result.success) {
                 toast.success('Assessment submitted successfully!')
-                router.push(`/courses/${courseSlug}/assessments/${assessment.id}/results/${attempt.id}`)
+                setGradingResult(result.grading || null)
+                setIsSubmitted(true)
             } else {
                 throw new Error(result.error)
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Submission failed:', error)
-            toast.error('Failed to submit assessment. Please try again.')
+            toast.error(error.message || 'Failed to submit assessment. Please try again.')
             setIsSubmitting(false)
             setShowSubmitModal(false)
         }
-    }, [courseId, assessment.id, attempt.id, router])
+    }, [courseId, assessment.id, attempt.id])
 
     const handleTimeExpire = useCallback(() => {
         // Auto-submit
+        setIsTimeUp(true)
         toast('Time is up! Submitting your assessment...', { icon: '⏰' })
         handleSubmit()
     }, [handleSubmit])
@@ -128,6 +182,72 @@ export function QuizInterface({
 
     const currentQuestion = questions[currentIndex]
     const answeredCount = Object.keys(answers).length
+
+    if (isSubmitted) {
+        const isPending = gradingResult?.requiresManualGrading ?? true // Default to pending if no result (safety)
+
+        return (
+            <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    {/* Header Banner matching user request style concept */}
+                    <div className="bg-slate-50 border-b border-slate-100 p-6">
+                        <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <Check className="w-8 h-8 text-green-600" />
+                        </div>
+                        <h1 className="text-2xl font-bold text-slate-900 uppercase tracking-tight">
+                            {isPending ? 'Assessment Submitted' : 'Assessment Completed'}
+                        </h1>
+                        {isPending && (
+                            <span className="inline-block mt-2 px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold uppercase tracking-widest rounded-full">
+                                Pending Review
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="p-8 md:p-12 space-y-6">
+                        <div className="space-y-2">
+                            <p className="text-xl text-slate-800 font-medium">
+                                Your assessment has been submitted successfully!
+                            </p>
+                            {isPending ? (
+                                <>
+                                    <p className="text-slate-600">
+                                        Results will be available after teacher review.
+                                    </p>
+                                    <p className="text-slate-500 text-sm">
+                                        You will receive a notification when grading is complete.
+                                    </p>
+                                </>
+                            ) : (
+                                <div className="py-4">
+                                    <p className="text-slate-600 mb-2">You scored:</p>
+                                    <div className="text-4xl font-black text-slate-900 mb-2">
+                                        {gradingResult?.score} <span className="text-lg text-slate-400 font-medium">points</span>
+                                    </div>
+                                    <p className={`text-lg font-bold ${gradingResult?.passed ? 'text-green-600' : 'text-red-600'}`}>
+                                        {gradingResult?.passed ? 'PASSED' : 'DID NOT PASS'}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="pt-6 border-t border-slate-100">
+                            <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-6">
+                                Submitted: {new Date().toLocaleString()}
+                            </p>
+
+                            <button
+                                onClick={() => router.push(`/courses/${courseSlug}`)}
+                                className="inline-flex items-center justify-center px-8 py-4 bg-slate-900 text-white rounded-xl font-bold shadow-lg hover:bg-slate-800 hover:shadow-xl hover:-translate-y-1 transition-all w-full md:w-auto"
+                            >
+                                Return to Dashboard
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -168,6 +288,9 @@ export function QuizInterface({
                     onAnswerChange={(ans) => handleAnswerChange(currentQuestion.id, ans)}
                     isSaving={savingStatus[currentQuestion.id]?.isSaving || false}
                     lastSavedAt={savingStatus[currentQuestion.id]?.lastSavedAt || null}
+                    disabled={isTimeUp}
+                    attemptId={attempt.id}
+                    userId={attempt.user_id}
                 />
 
                 <AssessmentNavigation
@@ -179,6 +302,7 @@ export function QuizInterface({
                     canGoNext={currentIndex < questions.length - 1}
                     canGoPrevious={currentIndex > 0}
                     isSubmitting={isSubmitting}
+                    disabled={isTimeUp}
                 />
             </div>
 

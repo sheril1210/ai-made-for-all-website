@@ -7,6 +7,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { CourseForm } from '@/components/admin/CourseForm'
+import { CourseAdminNav } from '@/components/admin/CourseAdminNav'
 import { getCourseById, updateCourse } from '@/lib/db/courses'
 import { Button } from '@/components/ui/button'
 import { CheckCircle2, ArrowLeft, Settings2 } from 'lucide-react'
@@ -133,11 +134,7 @@ export default function EditCoursePage() {
                     <p className="text-slate-500 font-medium">Course: "{course.title}"</p>
                 </div>
 
-                <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
-                    <button className="px-6 py-3 text-indigo-600 font-bold uppercase tracking-widest text-[10px] border-b-2 border-indigo-600">Basic Info</button>
-                    <button onClick={() => router.push(`/admin/courses/${courseId}/metadata`)} className="px-6 py-3 text-slate-500 font-bold uppercase tracking-widest text-[10px] border-b-2 border-transparent hover:text-indigo-600 hover:border-slate-300 transition-all">Metadata</button>
-                    <button onClick={() => router.push(`/admin/courses/${courseId}/modules`)} className="px-6 py-3 text-slate-500 font-bold uppercase tracking-widest text-[10px] border-b-2 border-transparent hover:text-indigo-600 hover:border-slate-300 transition-all">Modules</button>
-                </div>
+                <CourseAdminNav />
             </div>
 
             {/* Basic Edit Wrapper */}

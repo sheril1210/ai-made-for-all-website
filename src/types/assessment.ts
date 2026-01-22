@@ -15,6 +15,7 @@ export type AttemptStatus = 'in_progress' | 'submitted' | 'graded'
 export interface Assessment {
   id: string
   module_id: string
+  course_id?: string // Made optional as it's not in the DB table directly
   title: string
   description: string | null
   assessment_type: AssessmentType

@@ -178,10 +178,11 @@ export async function getCourseById(
  * Get course by slug
  */
 export async function getCourseBySlug(
-  slug: string
+  slug: string,
+  client: SupabaseClient = supabase
 ): Promise<{ data: Course | null; error: Error | null }> {
   try {
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from('courses')
       .select('*')
       .eq('slug', slug)

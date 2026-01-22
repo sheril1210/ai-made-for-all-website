@@ -21,6 +21,7 @@ import { createClient } from '@/lib/supabase/client';
 import { AlertCircle, Info, Trash2, Search, ArrowRight, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { AccessibleModal, AccessibleAlert } from '@/components/ui/AccessibleModal';
+import { CourseAdminNav } from '@/components/admin/CourseAdminNav';
 
 /**
  * Story 3.3: Course Metadata & Configuration
@@ -285,11 +286,7 @@ export default function CourseMetadataPage() {
           <p className="text-slate-500 font-medium">Course: "{course.title}"</p>
         </div>
 
-        <div className="flex gap-1 border-b border-slate-200 overflow-x-auto">
-          <button onClick={() => router.push(`/admin/courses/${courseId}/edit`)} className="px-6 py-3 text-slate-500 font-bold uppercase tracking-widest text-[10px] border-b-2 border-transparent hover:text-indigo-600 hover:border-slate-300 transition-all">Basic Info</button>
-          <button className="px-6 py-3 text-indigo-600 font-bold uppercase tracking-widest text-[10px] border-b-2 border-indigo-600">Metadata</button>
-          <button onClick={() => router.push(`/admin/courses/${courseId}/modules`)} className="px-6 py-3 text-slate-500 font-bold uppercase tracking-widest text-[10px] border-b-2 border-transparent hover:text-indigo-600 hover:border-slate-300 transition-all">Modules</button>
-        </div>
+        <CourseAdminNav />
       </div>
 
       {errors.length > 0 && (

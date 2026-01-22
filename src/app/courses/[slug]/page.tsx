@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { createServerComponentClient } from '@/lib/supabase/server'
 import { getCourseBySlug } from '@/lib/db/courses'
 import { getModulesByCourseId } from '@/lib/db/modules'
+import { getAssessmentsByCourseId } from '@/lib/db/assessments'
 import { isUserEnrolledInCourse } from '@/lib/db/enrollments'
 import { getCourseProgress } from '@/lib/db/progress'
 import { getCoursePrerequisites } from '@/lib/db/course-prerequisites'
@@ -47,7 +48,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     const supabase = createServerComponentClient(cookieStore)
 
     // 1. Fetch Course Data
-    const { data: course, error: courseError } = await getCourseBySlug(params.slug)
+    const { data: course, error: courseError } = await getCourseBySlug(params.slug, supabase)
 
     if (courseError || !course) {
         notFound()
@@ -77,15 +78,32 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
         }
     }
 
-    // 3. Fetch modules, prerequisites, and progress in parallel
-    const [modulesRes, prerequisites, moduleProgressRes] = await Promise.all([
+    // 3. Fetch modules, prerequisites, progress, and assessments in parallel
+    const [modulesRes, prerequisites, moduleProgressRes, assessmentsRes] = await Promise.all([
         getModulesByCourseId(course.id),
         getCoursePrerequisites(course.id),
-        user ? getCourseProgress(user.id, course.id) : Promise.resolve({ data: [] })
+        user ? getCourseProgress(user.id, course.id) : Promise.resolve({ data: [] }),
+        getAssessmentsByCourseId(course.id)
     ])
+
+    // 4. Fetch Completed Assessments for User
+    let completedAssessmentIds: string[] = []
+    if (user) {
+        const { data: completedAttempts } = await supabase
+            .from('student_assessment_attempts')
+            .select('assessment_id')
+            .eq('user_id', user.id)
+            .eq('status', 'submitted')
+            .is('deleted_at', null)
+
+        if (completedAttempts) {
+            completedAssessmentIds = completedAttempts.map(a => a.assessment_id)
+        }
+    }
 
     const modules = modulesRes.data || []
     const moduleProgress = moduleProgressRes.data || []
+    const assessments = assessmentsRes.data || []
 
     return (
         <div className="course-detail-container min-h-screen">
@@ -119,10 +137,12 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
 
                         <ModuleAccordion
                             modules={modules}
+                            assessments={assessments}
                             isEnrolled={!!enrollmentData}
                             enrollment={enrollmentData}
                             courseSlug={course.slug}
                             moduleProgress={moduleProgress}
+                            completedAssessmentIds={completedAssessmentIds}
                         />
                     </div>
 

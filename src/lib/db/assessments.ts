@@ -12,16 +12,18 @@ import {
     StudentAnswer,
     AttemptStatus,
 } from '@/types/assessment'
+import { SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Get assessment by ID (Student View)
  * Excludes sensitive data if needed, though mostly public for students enrolled
  */
 export async function getAssessmentById(
-    assessmentId: string
+    assessmentId: string,
+    client: SupabaseClient = supabase
 ): Promise<{ data: Assessment | null; error: Error | null }> {
     try {
-        const { data, error } = await supabase
+        const { data, error } = await client
             .from('assessments')
             .select('*')
             .eq('id', assessmentId)
@@ -45,10 +47,11 @@ export async function getAssessmentById(
  * CRITICAL: Must exclude correct answers and hints from metadata
  */
 export async function getAssessmentQuestions(
-    assessmentId: string
+    assessmentId: string,
+    client: SupabaseClient = supabase
 ): Promise<{ data: Question[] | null; error: Error | null }> {
     try {
-        const { data, error } = await supabase
+        const { data, error } = await client
             .from('questions')
             .select('*')
             .eq('assessment_id', assessmentId)
@@ -88,11 +91,12 @@ export async function getAssessmentQuestions(
  */
 export async function createAssessmentAttempt(
     userId: string,
-    assessmentId: string
+    assessmentId: string,
+    client: SupabaseClient = supabase
 ): Promise<{ data: StudentAssessmentAttempt | null; error: Error | null }> {
     try {
         // 1. Check for existing in-progress attempt
-        const { data: existingAttempt } = await supabase
+        const { data: existingAttempt } = await client
             .from('student_assessment_attempts')
             .select('*')
             .eq('user_id', userId)
@@ -106,7 +110,7 @@ export async function createAssessmentAttempt(
         }
 
         // 2. Get next attempt number
-        const { count } = await supabase
+        const { count } = await client
             .from('student_assessment_attempts')
             .select('id', { count: 'exact', head: true })
             .eq('user_id', userId)
@@ -116,7 +120,7 @@ export async function createAssessmentAttempt(
         const attemptNumber = (count || 0) + 1
 
         // 3. Create new attempt
-        const { data, error } = await supabase
+        const { data, error } = await client
             .from('student_assessment_attempts')
             .insert({
                 user_id: userId,
@@ -145,10 +149,11 @@ export async function createAssessmentAttempt(
  * Get assessment attempt details
  */
 export async function getAssessmentAttempt(
-    attemptId: string
+    attemptId: string,
+    client: SupabaseClient = supabase
 ): Promise<{ data: StudentAssessmentAttempt | null; error: Error | null }> {
     try {
-        const { data, error } = await supabase
+        const { data, error } = await client
             .from('student_assessment_attempts')
             .select('*')
             .eq('id', attemptId)
@@ -171,10 +176,11 @@ export async function getAssessmentAttempt(
  * Get student answers for an attempt
  */
 export async function getStudentAnswers(
-    attemptId: string
+    attemptId: string,
+    client: SupabaseClient = supabase
 ): Promise<{ data: StudentAnswer[] | null; error: Error | null }> {
     try {
-        const { data, error } = await supabase
+        const { data, error } = await client
             .from('student_answers')
             .select('*')
             .eq('attempt_id', attemptId)
@@ -202,7 +208,8 @@ export async function upsertStudentAnswer(
     answer: {
         answer_text?: string
         answer_metadata?: any
-    }
+    },
+    client: SupabaseClient = supabase
 ): Promise<{ data: StudentAnswer | null; error: Error | null }> {
     try {
         // Check if answer exists first to decide on insert vs update (though upsert should handle it if unique constraint matches)
@@ -213,7 +220,7 @@ export async function upsertStudentAnswer(
         // It says: UNIQUE (user_id, assessment_id, attempt_number) for attempts.
         // It does NOT show unique for answers. We should probably implement logic to find existing answer first.
 
-        const { data: existingAnswer } = await supabase
+        const { data: existingAnswer } = await client
             .from('student_answers')
             .select('id')
             .eq('attempt_id', attemptId)
@@ -223,7 +230,7 @@ export async function upsertStudentAnswer(
 
         let result
         if (existingAnswer) {
-            result = await supabase
+            result = await client
                 .from('student_answers')
                 .update({
                     ...answer,
@@ -233,7 +240,7 @@ export async function upsertStudentAnswer(
                 .select()
                 .single()
         } else {
-            result = await supabase
+            result = await client
                 .from('student_answers')
                 .insert({
                     attempt_id: attemptId,
@@ -262,10 +269,11 @@ export async function upsertStudentAnswer(
  * Marks status as submitted, sets submitted_at
  */
 export async function submitAssessmentAttempt(
-    attemptId: string
+    attemptId: string,
+    client: SupabaseClient = supabase
 ): Promise<{ success: boolean; error: Error | null }> {
     try {
-        const { error } = await supabase
+        const { error } = await client
             .from('student_assessment_attempts')
             .update({
                 status: 'submitted',
@@ -282,6 +290,295 @@ export async function submitAssessmentAttempt(
         // We will call the database function `calculate_attempt_score` in the server action or here.
         // Better to handle the full flow in server action for transactional feel, 
         // but the calculate_attempt_score is a DB function.
+
+        return { success: true, error: null }
+    } catch (err) {
+        return {
+            success: false,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Get all assessments for a course
+ */
+/**
+ * Get all assessments for a course
+ * Fetch via modules since course_id might not exist on assessments table directly
+ */
+export async function getAssessmentsByCourseId(
+    courseId: string,
+    client: SupabaseClient = supabase
+): Promise<{ data: Assessment[] | null; error: Error | null }> {
+    try {
+        // Alternative approach: Get module IDs first to avoid join issues
+        const { data: modules, error: modulesError } = await client
+            .from('modules')
+            .select('id')
+            .eq('course_id', courseId)
+            .is('deleted_at', null)
+
+        if (modulesError) throw modulesError
+
+        if (!modules || modules.length === 0) {
+            return { data: [], error: null }
+        }
+
+        const moduleIds = modules.map(m => m.id)
+
+        const { data, error } = await client
+            .from('assessments')
+            .select('*')
+            .in('module_id', moduleIds)
+            .is('deleted_at', null)
+            .order('title', { ascending: true })
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data: data || [], error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+// ============================================================================
+// Admin Management (Story 5.2 extension)
+// ============================================================================
+
+/**
+ * Create a new assessment
+ */
+export async function createAssessment(
+    assessment: Omit<Assessment, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>,
+    client: SupabaseClient = supabase
+): Promise<{ data: Assessment | null; error: Error | null }> {
+    try {
+        const { data, error } = await client
+            .from('assessments')
+            .insert({
+                ...assessment,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            })
+            .select()
+            .single()
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data, error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Update an assessment
+ */
+export async function updateAssessment(
+    assessmentId: string,
+    updates: Partial<Assessment>,
+    client: SupabaseClient = supabase
+): Promise<{ data: Assessment | null; error: Error | null }> {
+    try {
+        const { data, error } = await client
+            .from('assessments')
+            .update({
+                ...updates,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', assessmentId)
+            .select()
+            .single()
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data, error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Delete (Soft Delete) an assessment
+ */
+export async function deleteAssessment(
+    assessmentId: string,
+    client: SupabaseClient = supabase
+): Promise<{ success: boolean; error: Error | null }> {
+    try {
+        const { error } = await client
+            .from('assessments')
+            .update({
+                deleted_at: new Date().toISOString(),
+                status: 'archived'
+            })
+            .eq('id', assessmentId)
+
+        if (error) {
+            return { success: false, error: new Error(error.message) }
+        }
+
+        return { success: true, error: null }
+    } catch (err) {
+        return {
+            success: false,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Create a new question
+ */
+export async function createQuestion(
+    question: Omit<Question, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>,
+    client: SupabaseClient = supabase
+): Promise<{ data: Question | null; error: Error | null }> {
+    try {
+        const { data, error } = await client
+            .from('questions')
+            .insert({
+                ...question,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            })
+            .select()
+            .single()
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data, error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Update a question
+ */
+export async function updateQuestion(
+    questionId: string,
+    updates: Partial<Question>,
+    client: SupabaseClient = supabase
+): Promise<{ data: Question | null; error: Error | null }> {
+    try {
+        const { data, error } = await client
+            .from('questions')
+            .update({
+                ...updates,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', questionId)
+            .select()
+            .single()
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data, error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Delete a question
+ */
+export async function deleteQuestion(
+    questionId: string,
+    client: SupabaseClient = supabase
+): Promise<{ success: boolean; error: Error | null }> {
+    try {
+        const { error } = await client
+            .from('questions')
+            .update({
+                deleted_at: new Date().toISOString()
+            })
+            .eq('id', questionId)
+
+        if (error) {
+            return { success: false, error: new Error(error.message) }
+        }
+
+        return { success: true, error: null }
+    } catch (err) {
+        return {
+            success: false,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Reorder questions
+ */
+export async function reorderQuestions(
+    items: { id: string; sequence: number }[],
+    client: SupabaseClient = supabase
+): Promise<{ success: boolean; error: Error | null }> {
+    try {
+        // Update each item in parallel or sequentially
+        for (const item of items) {
+            const { error } = await client
+                .from('questions')
+                .update({ sequence: item.sequence })
+                .eq('id', item.id)
+            if (error) throw error
+        }
+
+        return { success: true, error: null }
+    } catch (err) {
+        return {
+            success: false,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Bulk create questions
+ */
+export async function createQuestionsBulk(
+    questions: any[],
+    client: SupabaseClient = supabase
+): Promise<{ success: boolean; error: Error | null }> {
+    try {
+        const { error } = await client
+            .from('questions')
+            .insert(questions.map(q => ({
+                ...q,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            })))
+
+        if (error) {
+            return { success: false, error: new Error(error.message) }
+        }
 
         return { success: true, error: null }
     } catch (err) {

@@ -6,12 +6,15 @@ import { getCourseBySlug } from '@/lib/db/courses'
 import { getModuleBySlug, getModulesByCourseId, getRegionalContent, getModuleFiles } from '@/lib/db/modules'
 import { isUserEnrolledInCourse, createEnrollment } from '@/lib/db/enrollments'
 import { getModuleProgress, getCourseProgress, upsertModuleProgress, startLearningSession } from '@/lib/db/progress'
+import { getAssessmentsByCourseId } from '@/lib/db/assessments'
 import type { Module, Course, RegionalContent, ModuleFile, ModuleProgress } from '@/types/course'
+import type { Assessment } from '@/types/assessment'
 
 export interface ModuleViewData {
     course: Course
     module: Module
     modules: Module[]
+    assessments: Assessment[]
     progress: ModuleProgress[]
     currentProgress: ModuleProgress | null
     regionalContent: RegionalContent[]
@@ -78,13 +81,24 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
         // Use Admin Client to bypass potential RLS issues with module visibility for ENROLLED users
         console.log('[Debug ModuleView] Fetching content using Admin Client...')
 
-        const [moduleRes, modulesRes] = await Promise.all([
+        const [moduleRes, modulesRes, assessmentsRes] = await Promise.all([
             getModuleBySlug(courseSlug, moduleSlug, adminSupabase),
-            getModulesByCourseId(course.id, adminSupabase)
+            getModulesByCourseId(course.id, adminSupabase),
+            getAssessmentsByCourseId(course.id, adminSupabase)
         ])
 
         const module = moduleRes.data
         const modules = modulesRes.data
+        const assessments = assessmentsRes.data || []
+
+        console.log(`[Debug ModuleView] Course: ${course.title} (${course.id})`)
+        console.log(`[Debug ModuleView] Modules found: ${modules?.length}`)
+        console.log(`[Debug ModuleView] Assessments found: ${assessments.length}`)
+        if (assessments.length > 0) {
+            console.log('[Debug ModuleView] Assessment titles:', assessments.map(a => a.title).join(', '))
+        } else {
+            console.log('[Debug ModuleView] NO ASSESSMENTS FOUND. Check if they exist in DB with correct course_id.')
+        }
 
         if (!module) {
             console.log('[Debug ModuleView] Module not found (Admin Search)')
@@ -137,6 +151,7 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
                 course,
                 module,
                 modules,
+                assessments,
                 progress: progressList,
                 currentProgress,
                 regionalContent: regionalRes.data || [],
