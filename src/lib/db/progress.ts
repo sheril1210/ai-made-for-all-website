@@ -380,6 +380,11 @@ export async function updateProgressPercentage(
             }
         }
 
+        // Force 100% if we are marking as complete
+        if ((statusUpdate as any).status === 'completed') {
+            percentage = 100;
+        }
+
         const { error } = await client
             .from('module_progress')
             .update({

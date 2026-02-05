@@ -22,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import { Loader2, Plus, Trash2, FileText } from 'lucide-react';
 import { createQuestion, updateQuestion } from '@/lib/db/assessments';
 import { Question } from '@/types/assessment';
 import { createClient } from '@/lib/supabase/client';
@@ -125,12 +125,18 @@ export function QuestionForm({
     async function submitQuestion(data: QuestionFormValues, addAnother: boolean) {
         setIsSubmitting(true);
         try {
-            const metadata = {
+            const metadata: any = {
                 options: data.question_type === 'mcq' ? data.options : undefined,
                 correctAnswer: data.question_type === 'mcq' ? data.correctAnswer : undefined,
                 explanation: data.explanation,
                 hint: data.hint
             };
+
+            if (data.question_type === 'file_upload') {
+                metadata.allowed_types = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png', 'image/jpeg'];
+                metadata.max_size = 10485760; // 10MB
+                metadata.grading_type = 'manual';
+            }
 
             const payload: any = {
                 assessment_id: assessmentId,
@@ -236,6 +242,27 @@ export function QuestionForm({
                                 </FormItem>
                             )}
                         />
+
+                        <FormField
+                            control={form.control}
+                            name="hint"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel className="text-[10px] font-black uppercase tracking-widest text-slate-500 flex items-center justify-between">
+                                        <span>Hint (Optional)</span>
+                                        <span className="text-[9px] text-slate-400 font-normal normal-case">Shown on retry if incorrect</span>
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Textarea
+                                            placeholder="e.g. Think about the definition..."
+                                            {...field}
+                                            className="min-h-[80px] border-2 border-slate-200 focus:ring-indigo-500 rounded-xl font-medium text-sm p-3"
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
                     </div>
                 </div>
 
@@ -309,6 +336,42 @@ export function QuestionForm({
                                 {form.formState.errors.options?.message}
                             </p>
                         )}
+                    </div>
+                )}
+
+                {questionType === 'file_upload' && (
+                    <div className="bg-slate-50 p-6 rounded-xl border-2 border-slate-100 space-y-4">
+                        <div className="flex items-center gap-2 text-slate-500 mb-2">
+                            <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600">
+                                <FileText size={20} />
+                            </div>
+                            <h4 className="font-black uppercase text-xs tracking-widest text-slate-500">File Upload Configuration</h4>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div>
+                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">Accepted Types</span>
+                                <div className="flex flex-wrap gap-2">
+                                    {['PDF', 'DOCX', 'PNG', 'JPG'].map(t => (
+                                        <span key={t} className="bg-white border border-slate-200 px-2 py-1 rounded-md text-xs font-bold text-slate-600 shadow-sm">{t}</span>
+                                    ))}
+                                </div>
+                            </div>
+                            <div>
+                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">Max Size</span>
+                                <span className="text-sm font-bold text-slate-700">10MB</span>
+                            </div>
+                            <div>
+                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1">Grading</span>
+                                <div className="flex items-center gap-2">
+                                    <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                                    <span className="text-sm font-bold text-slate-700">Manual Evaluation</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p className="text-xs text-slate-400 font-medium italic">
+                            * These settings are automatically applied to all file upload questions.
+                        </p>
                     </div>
                 )}
 

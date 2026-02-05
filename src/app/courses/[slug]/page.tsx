@@ -80,24 +80,30 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
 
     // 3. Fetch modules, prerequisites, progress, and assessments in parallel
     const [modulesRes, prerequisites, moduleProgressRes, assessmentsRes] = await Promise.all([
-        getModulesByCourseId(course.id),
-        getCoursePrerequisites(course.id),
-        user ? getCourseProgress(user.id, course.id) : Promise.resolve({ data: [] }),
-        getAssessmentsByCourseId(course.id)
+        getModulesByCourseId(course.id, supabase),
+        getCoursePrerequisites(course.id, supabase),
+        user ? getCourseProgress(user.id, course.id, supabase) : Promise.resolve({ data: [] }),
+        getAssessmentsByCourseId(course.id, supabase)
     ])
 
-    // 4. Fetch Completed Assessments for User
-    let completedAssessmentIds: string[] = []
+    // 4. Fetch Assessment Status for User
+    let assessmentStatusMap: Record<string, { status: string; score: number | null }> = {}
+
     if (user) {
-        const { data: completedAttempts } = await supabase
+        const { data: attempts } = await supabase
             .from('student_assessment_attempts')
-            .select('assessment_id')
+            .select('assessment_id, status, score')
             .eq('user_id', user.id)
-            .eq('status', 'submitted')
+            .in('status', ['submitted', 'graded'])
             .is('deleted_at', null)
 
-        if (completedAttempts) {
-            completedAssessmentIds = completedAttempts.map(a => a.assessment_id)
+        if (attempts) {
+            attempts.forEach(attempt => {
+                assessmentStatusMap[attempt.assessment_id] = {
+                    status: attempt.status,
+                    score: attempt.score
+                }
+            })
         }
     }
 
@@ -142,7 +148,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
                             enrollment={enrollmentData}
                             courseSlug={course.slug}
                             moduleProgress={moduleProgress}
-                            completedAssessmentIds={completedAssessmentIds}
+                            assessmentStatusMap={assessmentStatusMap}
                         />
                     </div>
 

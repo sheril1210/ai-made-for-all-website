@@ -33,9 +33,11 @@ export default function DashboardRouter() {
 
       const rolesList = roles?.map((r: any) => r.roles?.name) || [];
       const primaryRole = rolesList[0];
-      const isAdminOrProfessional = rolesList.includes('admin') || rolesList.includes('professional');
+      const isAdmin = rolesList.includes('admin');
+      const isProfessional = rolesList.includes('professional');
 
-      if (isAdminOrProfessional) router.push('/admin/users');
+      if (isAdmin) router.push('/admin/courses');
+      else if (isProfessional) router.push('/my-learning/analytics');
       else if (primaryRole === 'student') router.push('/dashboard/student');
       else if (primaryRole === 'teacher') router.push('/teacher/dashboard');
       else if (primaryRole === 'parent') router.push('/dashboard/parent');

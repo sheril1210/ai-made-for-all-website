@@ -159,8 +159,11 @@ export function QuizInterface({
 
             if (result.success) {
                 toast.success('Assessment submitted successfully!')
-                setGradingResult(result.grading || null)
-                setIsSubmitted(true)
+
+                // Redirect immediately to results page to avoid UI flicker
+                // The server-side page would redirect anyway, but client-side nav is smoother
+                // and avoids the "Success" -> "Pending" jump the user reported.
+                router.push(`/courses/${courseSlug}/assessments/${assessment.id}/results/${attempt.id}`)
             } else {
                 throw new Error(result.error)
             }
@@ -170,7 +173,7 @@ export function QuizInterface({
             setIsSubmitting(false)
             setShowSubmitModal(false)
         }
-    }, [courseId, assessment.id, attempt.id])
+    }, [courseId, assessment.id, attempt.id, courseSlug, router])
 
     const handleTimeExpire = useCallback(() => {
         // Auto-submit
@@ -254,7 +257,14 @@ export function QuizInterface({
             {/* Header */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900">{assessment.title}</h1>
+                    <div className="flex items-center gap-3 mb-1">
+                        <h1 className="text-2xl font-bold text-slate-900">{assessment.title}</h1>
+                        {assessment.max_attempts && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold uppercase tracking-wider border border-slate-200">
+                                Attempt {attempt.attempt_number} of {assessment.max_attempts}
+                            </span>
+                        )}
+                    </div>
                     <div className="flex items-center gap-2 mt-1">
                         <div className="w-full max-w-[200px] h-2 bg-slate-200 rounded-full md:w-32">
                             <div

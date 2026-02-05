@@ -40,6 +40,33 @@ export async function startAssessmentAction(
             return { success: true, attemptId: existingAttempt.id }
         }
 
+        // 1.5. Check if module is completed
+        // Fetch assessment to get module_id
+        const { data: assessmentData, error: assessmentFetchError } = await supabase
+            .from('assessments')
+            .select('module_id')
+            .eq('id', assessmentId)
+            .single()
+
+        if (assessmentFetchError || !assessmentData) {
+            return { success: false, error: 'Assessment not found' }
+        }
+
+        const { data: moduleProgress, error: progressError } = await supabase
+            .from('module_progress')
+            .select('status, progress_percentage')
+            .eq('user_id', user.id)
+            .eq('module_id', assessmentData.module_id)
+            .single()
+
+        // Allow start if status is 'completed' OR progress >= 90%
+        // If no progress record found, it's definitely not completed
+        const isModuleCompleted = moduleProgress && (moduleProgress.status === 'completed' || (moduleProgress.progress_percentage || 0) >= 90)
+
+        if (!isModuleCompleted) {
+            return { success: false, error: 'You must complete the module before starting the assessment.' }
+        }
+
         // 2. Get next attempt number
         const { count } = await supabase
             .from('student_assessment_attempts')
@@ -49,6 +76,26 @@ export async function startAssessmentAction(
             .is('deleted_at', null)
 
         const attemptNumber = (count || 0) + 1
+
+        // 2.5 Check max attempts
+        // Fetch assessment max_attempts if not already fetched (we fetched only module_id earlier)
+        // Optimization: Fetch max_attempts in the first query if possible, but we did a separate query for module_id.
+        // Let's reuse the earlier query or fetch here. The earlier query was just for module_id.
+        // We can just fetch max_attempts now.
+        const { data: assessmentDetails, error: detailsError } = await supabase
+            .from('assessments')
+            .select('max_attempts')
+            .eq('id', assessmentId)
+            .single()
+
+        if (detailsError) {
+            console.error('Error fetching assessment details:', detailsError)
+            return { success: false, error: 'Failed to access assessment configuration' }
+        }
+
+        if (assessmentDetails?.max_attempts && attemptNumber > assessmentDetails.max_attempts) {
+            return { success: false, error: 'Maximum attempts reached for this assessment.' }
+        }
 
         // 3. Create new attempt
         const { data: attempt, error } = await supabase
@@ -210,16 +257,24 @@ export async function submitAssessmentAction(
         }
 
         // 4. Grading Logic
-        let totalScore = 0
+        let totalPointsAwarded = 0
+        let totalPossiblePoints = 0
         let requiresManualGrading = false
         const gradedAnswersUpdates = []
 
+        // Calculate total possible points first to handle percentage correctly
         for (const question of questions) {
+            totalPossiblePoints += question.points
+
             // Check if question requires manual grading
             if (question.question_type === 'short_answer' || question.question_type === 'file_upload') {
                 requiresManualGrading = true
-                // We do NOT grade this here. is_correct and points_awarded remain NULL (or whatever they were)
-                // Actually, ensure we don't accidentally auto-grade if they happen to have metadata matching (unlikely but safe)
+            }
+        }
+
+        for (const question of questions) {
+            // Skip manual grading questions for auto-grading logic, but we already counted their points
+            if (question.question_type === 'short_answer' || question.question_type === 'file_upload') {
                 continue
             }
 
@@ -241,11 +296,12 @@ export async function submitAssessmentAction(
                 gradedAnswersUpdates.push({
                     id: studentAnswer.id,
                     is_correct: isCorrect,
-                    points_awarded: pointsAwarded
+                    points_awarded: pointsAwarded,
+                    graded_at: new Date().toISOString()
                 })
             }
             // Unanswered questions get 0 points
-            totalScore += pointsAwarded
+            totalPointsAwarded += pointsAwarded
         }
 
         // 5. Update Answers (Only auto-gradable ones)
@@ -255,22 +311,33 @@ export async function submitAssessmentAction(
                     .from('student_answers')
                     .update({
                         is_correct: update.is_correct,
-                        points_awarded: update.points_awarded
+                        points_awarded: update.points_awarded,
+                        graded_at: update.graded_at
                     })
                     .eq('id', update.id)
             ))
         }
 
         // 6. Update Attempt
-        // If manual grading is required, score and passed status are pending (NULL)
+        // Calculate Percentage Score
+        // Avoid divide by zero if totalPossiblePoints is 0 (unlikely for a real assessment)
+        const finalScore = totalPossiblePoints > 0
+            ? Math.round((totalPointsAwarded / totalPossiblePoints) * 100)
+            : 0
+
         const passingScore = assessment.passing_score
-        const finalScore = requiresManualGrading ? null : totalScore
-        const passed = requiresManualGrading ? null : (totalScore >= passingScore)
+
+        // Logic for Mixed Assessments (Story 5.5 AC): 
+        // If mixed, Status = 'submitted', Score = Partial Score, Passed = NULL
+        // If pure MCQ, Status = 'graded', Score = Final Score, Passed = Calculated
+
+        const finalStatus = requiresManualGrading ? 'submitted' : 'graded'
+        const passed = requiresManualGrading ? null : (finalScore >= passingScore)
 
         const { error: submitError } = await supabase
             .from('student_assessment_attempts')
             .update({
-                status: 'submitted',
+                status: finalStatus,
                 submitted_at: new Date().toISOString(),
                 score: finalScore,
                 passed: passed

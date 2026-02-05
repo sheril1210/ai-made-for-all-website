@@ -108,11 +108,14 @@ export default function TeacherDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card
+            className="cursor-pointer hover:shadow-md transition-shadow"
+            onClick={() => window.location.href = '/teacher/grading-queue'}
+          >
             <CardContent className="pt-6">
               <div className="text-center">
                 <p className="text-4xl font-bold text-orange-600">{stats?.pending_grading || 0}</p>
-                <p className="text-sm text-muted-foreground mt-1">Pending Grading</p>
+                <p className="text-sm text-muted-foreground mt-1">Grading Queue</p>
               </div>
             </CardContent>
           </Card>
@@ -234,7 +237,11 @@ export default function TeacherDashboardPage() {
         <div className="mb-8">
           <h2 className="text-2xl font-bold mb-4">Quick Actions</h2>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center gap-2"
+              onClick={() => window.location.href = '/teacher/grading-queue'}
+            >
               <AlertCircle className="h-5 w-5" />
               Grade Assessments
             </Button>
