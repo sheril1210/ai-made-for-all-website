@@ -46,6 +46,9 @@ export interface QuestionMetadata {
   correctAnswer?: string // MCQ correct option (A, B, C, D)
   hint?: string
   explanation?: string
+  allowed_types?: string[] // File upload allowed MIME types
+  max_size?: number // Max file size in bytes
+  grading_type?: 'manual' | 'auto' // Grading strategy
 }
 
 // ============================================================================

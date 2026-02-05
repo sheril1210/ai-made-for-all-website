@@ -59,6 +59,8 @@ interface AssessmentFormDialogProps {
     modules: Module[];
 }
 
+import { QuestionFormDialog } from './QuestionFormDialog';
+
 export function AssessmentFormDialog({
     isOpen,
     onClose,
@@ -75,9 +77,6 @@ export function AssessmentFormDialog({
     const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
     const [loadingQuestions, setLoadingQuestions] = useState(false);
     const supabase = createClient();
-
-    // Import the new dialog
-    const { QuestionFormDialog } = require('./QuestionFormDialog'); // Dynamic import to avoid circular dep if any, or just import at top
 
     const form = useForm<AssessmentFormValues>({
         resolver: zodResolver(assessmentSchema),
@@ -197,6 +196,7 @@ export function AssessmentFormDialog({
     }
 
     const handleEditQuestion = (q: Question) => {
+        console.log('handleEditQuestion called with:', q);
         setEditingQuestion(q);
         setIsQuestionDialogOpen(true);
     };

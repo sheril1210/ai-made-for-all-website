@@ -28,6 +28,7 @@ export function QuestionFormDialog({
     nextSequence,
     onSuccess
 }: QuestionFormDialogProps) {
+    console.log('QuestionFormDialog rendering. questionToEdit:', questionToEdit);
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="max-w-3xl rounded-3xl p-0 overflow-hidden border-0 shadow-2xl h-[85vh] flex flex-col z-[60]">
@@ -44,6 +45,7 @@ export function QuestionFormDialog({
 
                 <div className="flex-1 overflow-y-auto bg-white p-8">
                     <QuestionForm
+                        key={questionToEdit?.id || 'new'}
                         assessmentId={assessmentId}
                         initialData={questionToEdit}
                         onSuccess={onSuccess}

@@ -87,15 +87,30 @@ export function QuestionCard({
             return false
         }
 
-        const allowedTypes = [
+        // Get allowed types from metadata or default
+        const allowedTypes = (metadata.allowed_types as string[]) || [
             'application/pdf',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
             'image/jpeg',
             'image/png'
         ]
 
-        if (!allowedTypes.includes(file.type)) {
-            toast.error('Invalid file type. Allowed: PDF, DOCX, JPG, PNG.')
+        // Map common extensions to mime types for easier configuration if needed, 
+        // but normally we expect mime types in metadata.
+        // If user puts 'pdf' in metadata, we might want to handle that mapping. 
+        // For now, assuming metadata contains MIME types or we check against a loose list if strictly extensions.
+        // Let's being robust: check mime type OR extension if it matches.
+
+        const fileType = file.type
+        const fileExtension = file.name.split('.').pop()?.toLowerCase()
+
+        const isAllowed = allowedTypes.some(type => {
+            if (type.includes('/')) return type === fileType
+            return type.toLowerCase() === fileExtension
+        })
+
+        if (!isAllowed) {
+            toast.error(`Invalid file type. Allowed: ${allowedTypes.map(t => t.split('/')[1] || t).join(', ')}`)
             return false
         }
 
@@ -108,6 +123,14 @@ export function QuestionCard({
         setIsUploading(true)
         setUploadProgress(0)
 
+        // Simulate progress since supabase-js generic upload doesn't expose progress event in v2 standard client easily
+        const progressInterval = setInterval(() => {
+            setUploadProgress(prev => {
+                if (prev >= 90) return prev
+                return prev + 10
+            })
+        }, 200)
+
         try {
             const supabase = createClient()
             const fileExt = file.name.split('.').pop()
@@ -115,8 +138,7 @@ export function QuestionCard({
             // Path: {user_id}/{attempt_id}/{question_id}/{filename}
             const filePath = `${userId}/${attemptId}/${question.id}/${fileName}`
 
-            // If there was an old file, we might want to delete it or just overwrite reference.
-            // For now we just upload new one.
+            console.log('Starting upload:', { filePath, fileSize: file.size, fileType: file.type, userId, attemptId });
 
             const { data, error } = await supabase.storage
                 .from('assessment-submissions')
@@ -125,22 +147,26 @@ export function QuestionCard({
                     upsert: false
                 })
 
+            console.log('Upload result:', { data, error });
+
+            if (data?.path) {
+                // Verify by listing
+                const folderPath = `${userId}/${attemptId}/${question.id}`
+                const { data: listData, error: listError } = await supabase.storage
+                    .from('assessment-submissions')
+                    .list(folderPath)
+
+                console.log('Verification list:', { folderPath, filesFound: listData, listError });
+            }
+
+            clearInterval(progressInterval)
+            setUploadProgress(100)
+
             if (error) throw error
 
             const { data: { publicUrl } } = supabase.storage
                 .from('assessment-submissions')
                 .getPublicUrl(filePath)
-
-            // Since bucket is private, we probably want the actual path or a signed URL? 
-            // Usually we store the path or publicURL.
-            // Requirement says: "student_answers.answer_file_url is set to storage path"
-            // Let's store the full path or the retrievable URL.
-            // Since it's RLS protected, publicUrl might not work for download if not signed.
-            // But usually we store the Key (filePath) or the constructible URL.
-            // Let's store the filePath as 'answer_file_url' in DB, but for UI we might need a signed URL.
-            // However, the action expects `answer_text` or `answer_metadata`. 
-            // safe-assessment.ts needs update to handle `answer_file_url` column update.
-            // For now, let's pass it in the object and let the parent handle it.
 
             onAnswerChange({
                 fileUrl: filePath, // Store the Storage Path
@@ -151,10 +177,19 @@ export function QuestionCard({
             toast.success('File uploaded successfully')
 
         } catch (error: any) {
+            clearInterval(progressInterval)
+            setUploadProgress(0)
             console.error('Upload failed:', error)
-            toast.error(error.message || 'Upload failed')
+
+            if (error.message?.includes('Bucket not found') || error.message?.includes('The resource was not found')) {
+                toast.error('System Error: Storage bucket not configured. Please contact support.')
+            } else {
+                toast.error(error.message || 'Upload failed')
+            }
         } finally {
-            setIsUploading(false)
+            setTimeout(() => {
+                setIsUploading(false)
+            }, 500) // Small delay to show 100%
         }
     }
 
@@ -190,13 +225,18 @@ export function QuestionCard({
                             const optionLabel = String.fromCharCode(65 + idx)
                             const isSelected = selectedAnswer?.selectedOption === optionLabel || selectedAnswer?.selectedOption === option
 
+                            // STORY 5.8: Check if this was the wrong answer from previous attempt
+                            const isPreviousWrong = metadata.previousWrongOption === optionLabel || metadata.previousWrongOption === option
+
                             return (
                                 <label
                                     key={idx}
                                     className={`relative flex items-center p-5 border rounded-2xl cursor-pointer transition-all duration-300 group
                                     ${isSelected
                                             ? 'border-purple-600 bg-purple-50/50 shadow-md shadow-purple-100 ring-1 ring-purple-600'
-                                            : disabled ? 'border-slate-100 bg-slate-50 cursor-not-allowed opacity-60' : 'border-slate-200 hover:border-purple-300 hover:bg-slate-50 hover:shadow-sm'
+                                            : isPreviousWrong
+                                                ? 'border-slate-200 bg-slate-100/50' // Distinct style for previous wrong
+                                                : disabled ? 'border-slate-100 bg-slate-50 cursor-not-allowed opacity-60' : 'border-slate-200 hover:border-purple-300 hover:bg-slate-50 hover:shadow-sm'
                                         }`}
                                 >
                                     <input
@@ -211,19 +251,31 @@ export function QuestionCard({
                                         w-8 h-8 rounded-xl border flex items-center justify-center mr-5 transition-all duration-300
                                         ${isSelected
                                             ? 'border-purple-600 bg-purple-600 text-white shadow-sm scale-110'
-                                            : 'border-slate-300 text-slate-500 bg-white group-hover:border-purple-400 group-hover:text-purple-600 group-hover:scale-105'
+                                            : isPreviousWrong
+                                                ? 'border-slate-300 text-slate-400 bg-slate-200'
+                                                : 'border-slate-300 text-slate-500 bg-white group-hover:border-purple-400 group-hover:text-purple-600 group-hover:scale-105'
                                         }
                                     `}>
-                                        <span className="font-bold text-sm">{optionLabel}</span>
+                                        {isPreviousWrong ? <X className="w-4 h-4" /> : <span className="font-bold text-sm">{optionLabel}</span>}
                                     </div>
                                     <div className="flex-1">
-                                        <span className={`text-lg transition-colors duration-300 ${isSelected ? 'text-purple-900 font-medium' : 'text-slate-700 group-hover:text-slate-900'}`}>
+                                        <span className={`text-lg transition-colors duration-300 
+                                            ${isSelected ? 'text-purple-900 font-medium' : 'text-slate-700 group-hover:text-slate-900'}
+                                            ${isPreviousWrong ? 'text-slate-500 line-through decoration-slate-400 decoration-2' : ''}
+                                        `}>
                                             {option}
                                         </span>
                                     </div>
                                     <div className={`absolute right-4 top-1/2 -translate-y-1/2 text-purple-600 transition-all duration-300 opacity-0 scale-50 ${isSelected ? 'opacity-100 scale-110' : ''}`}>
                                         <Check className="w-6 h-6" />
                                     </div>
+
+                                    {/* Tooltip/Indicator for previous wrong */}
+                                    {isPreviousWrong && !isSelected && (
+                                        <div className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold uppercase tracking-wider bg-slate-200 px-2 py-1 rounded hidden md:block">
+                                            Previous Error
+                                        </div>
+                                    )}
                                 </label>
                             )
                         })}
@@ -330,9 +382,17 @@ export function QuestionCard({
                                 />
 
                                 {isUploading ? (
-                                    <div className="py-2">
-                                        <Loader2 className="mx-auto w-10 h-10 text-purple-600 animate-spin mb-3" />
-                                        <p className="text-slate-700 font-medium">Uploading...</p>
+                                    <div className="py-2 w-full max-w-xs mx-auto">
+                                        <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
+                                            <span>{uploadProgress >= 90 ? 'Finalizing...' : 'Uploading...'}</span>
+                                            <span>{uploadProgress}%</span>
+                                        </div>
+                                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                            <div
+                                                className="h-full bg-purple-600 rounded-full transition-all duration-300 ease-out"
+                                                style={{ width: `${uploadProgress}%` }}
+                                            />
+                                        </div>
                                     </div>
                                 ) : (
                                     <>
@@ -342,9 +402,24 @@ export function QuestionCard({
                                         <h3 className="text-slate-900 font-medium mb-1">
                                             {isDragging ? 'Drop file here' : 'Click to upload or drag and drop'}
                                         </h3>
-                                        <p className="text-sm text-slate-500">
-                                            PDF, DOCX, JPG or PNG (max 10MB)
-                                        </p>
+                                        <div className="text-sm text-slate-500 mt-2 flex flex-col gap-1 items-center">
+                                            <p className="font-medium">
+                                                Accepted: {
+                                                    (metadata.allowed_types as string[])?.map(t => {
+                                                        if (t.includes('wordprocessingml') || t.includes('docx')) return 'DOCX';
+                                                        if (t.includes('pdf')) return 'PDF';
+                                                        if (t.includes('jpeg')) return 'JPG';
+                                                        if (t.includes('png')) return 'PNG';
+                                                        return t.split('/')[1].toUpperCase();
+                                                    }).join(', ') || 'PDF, DOCX, JPG, PNG'
+                                                }
+                                            </p>
+                                            <div className="flex gap-3 text-xs font-medium bg-slate-100 px-3 py-1 rounded-full text-slate-600">
+                                                <span>Max Size: 10MB</span>
+                                                <span className="text-slate-300">•</span>
+                                                <span>Manual Evaluation</span>
+                                            </div>
+                                        </div>
                                     </>
                                 )}
                             </div>
@@ -384,6 +459,21 @@ export function QuestionCard({
             </div>
 
             <div className="p-6 md:p-8">
+                {/* STORY 5.8: Display Hint if available */}
+                {metadata.hint && (
+                    <div className="mb-6 p-4 bg-blue-50 border border-blue-100 rounded-xl flex items-start gap-3 text-blue-800 animate-in fade-in slide-in-from-top-2">
+                        <div className="bg-blue-100 p-1.5 rounded-lg flex-shrink-0">
+                            <span className="text-xl">💡</span>
+                        </div>
+                        <div>
+                            <span className="block font-bold text-sm uppercase tracking-wide opacity-80 mb-1">Hint from previous attempt</span>
+                            <p className="text-sm md:text-base font-medium leading-relaxed">
+                                {metadata.hint}
+                            </p>
+                        </div>
+                    </div>
+                )}
+
                 <h2 className="text-xl md:text-2xl font-medium text-slate-900 mb-6 leading-relaxed">
                     {question.question_text}
                 </h2>

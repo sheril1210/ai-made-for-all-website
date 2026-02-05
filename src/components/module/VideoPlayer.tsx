@@ -163,6 +163,10 @@ export function VideoPlayer({
     if (!videoRef.current) return;
 
     const video = videoRef.current;
+
+    // Guard against zero/NaN duration (prevents 100% / Infinity bug)
+    if (!video.duration || isNaN(video.duration) || video.duration === 0) return;
+
     const currentPercentage = (video.currentTime / video.duration) * 100;
 
     setCurrentTime(video.currentTime);
@@ -187,7 +191,8 @@ export function VideoPlayer({
       setDuration(videoDuration);
 
       // Resume logic: Seek to saved position if available and not yet started
-      if (initialProgress > 0 && initialProgress < 90 && !hasStarted) {
+      // We allow resuming if progress > 0 and < 99 (allow re-watching end)
+      if (initialProgress > 0 && initialProgress < 99 && !hasStarted) {
         const resumeTime = (initialProgress / 100) * videoDuration;
         if (!isNaN(resumeTime) && resumeTime > 0) {
           videoRef.current.currentTime = resumeTime;

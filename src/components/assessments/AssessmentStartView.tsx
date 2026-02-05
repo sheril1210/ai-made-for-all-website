@@ -162,12 +162,20 @@ export function AssessmentStartView({
                                         </p>
                                     </div>
                                 )}
-                                <button
-                                    onClick={() => router.push(`/courses/${courseSlug}`)}
-                                    className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl font-semibold transition-colors"
-                                >
-                                    Return to Course
-                                </button>
+                                <div className="flex flex-col gap-3">
+                                    <button
+                                        onClick={() => router.push(`/courses/${courseSlug}/assessments/${assessment.id}/results`)}
+                                        className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md hover:shadow-lg transition-all"
+                                    >
+                                        View Detailed Results
+                                    </button>
+                                    <button
+                                        onClick={() => router.push(`/courses/${courseSlug}`)}
+                                        className="w-full py-3 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl font-semibold transition-colors"
+                                    >
+                                        Return to Course
+                                    </button>
+                                </div>
                             </div>
                         ) : (
                             <button

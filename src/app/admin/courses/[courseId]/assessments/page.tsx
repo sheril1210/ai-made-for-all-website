@@ -264,14 +264,7 @@ export default function CourseAssessmentsPage() {
                                     </div>
 
                                     <div className="flex items-center gap-2">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => router.push(`/admin/courses/${courseId}/assessments/${assessment.id}`)}
-                                            className="h-9 border-2 border-slate-100 bg-slate-50 text-slate-600 hover:bg-white hover:text-indigo-600 hover:border-indigo-100 font-bold uppercase tracking-widest text-[9px] rounded-lg px-3 transition-all"
-                                        >
-                                            Manage Questions
-                                        </Button>
+
 
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>

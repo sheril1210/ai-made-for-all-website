@@ -2,6 +2,7 @@
 
 import { createServerClient, createAdminClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
+import { revalidatePath } from 'next/cache'
 import {
     upsertModuleProgress,
     startLearningSession,
@@ -27,14 +28,23 @@ export async function updateProgressAction(
         // Ensure percentage is valid
         const validPercentage = Math.min(100, Math.max(0, Math.round(percentage)))
 
-        const { error } = await updateProgressPercentage(
-            user.id,
-            moduleId,
-            validPercentage,
-            supabase
-        )
+        // Use upsert to ensure record exists and course_id is set
+        const { error } = await upsertModuleProgress({
+            user_id: user.id,
+            module_id: moduleId,
+            course_id: courseId,
+            progress_percentage: validPercentage,
+            // Logic to set status if 100%
+            status: validPercentage >= 100 ? 'completed' : 'in_progress'
+        }, supabase)
 
         if (error) throw error
+
+        // Critical Fix: Only revalidate if we completed the module to avoid 
+        // interrupting video playback with constant page refreshes.
+        if (validPercentage >= 90) { // Revalidate when we cross the "unlock" threshold (90%)
+            revalidatePath('/courses', 'layout')
+        }
 
         return { success: true, error: null }
     } catch (error) {

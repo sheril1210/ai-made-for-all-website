@@ -4,6 +4,14 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Shield, User, LogOut, Settings, ChevronDown, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 
@@ -77,24 +85,51 @@ export function Navbar() {
                     {loading ? (
                         <div className="w-32 h-10 bg-slate-50 animate-pulse rounded-xl" />
                     ) : profile ? (
-                        <Link href="/profile" className="flex items-center gap-3 p-1 pr-3 hover:bg-slate-50 rounded-2xl transition-all group border border-transparent hover:border-slate-100">
-                            <div className="w-10 h-10 rounded-xl bg-indigo-50 border-2 border-indigo-100 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-95 shadow-sm">
-                                {profile.avatarUrl ? (
-                                    <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                                ) : (
-                                    <User className="w-5 h-5 text-indigo-500" />
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button className="flex items-center gap-3 p-1 pr-3 hover:bg-slate-50 rounded-2xl transition-all group border border-transparent hover:border-slate-100 outline-none">
+                                    <div className="w-10 h-10 rounded-xl bg-indigo-50 border-2 border-indigo-100 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-95 shadow-sm">
+                                        {profile.avatarUrl ? (
+                                            <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                                        ) : (
+                                            <User className="w-5 h-5 text-indigo-500" />
+                                        )}
+                                    </div>
+                                    <div className="hidden sm:block text-left">
+                                        <p className="text-xs font-black text-slate-900 leading-none">{profile.name}</p>
+                                        <div className="flex items-center gap-1.5 mt-1">
+                                            <span className="text-[9px] font-black text-indigo-600 uppercase tracking-tighter bg-indigo-50 px-1.5 py-0.5 rounded-md">
+                                                {profile.role}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <ChevronDown className="w-4 h-4 text-slate-300 transition-transform group-hover:translate-y-0.5 hidden sm:block" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem asChild>
+                                    <Link href="/profile" className="cursor-pointer w-full flex items-center">
+                                        <User className="mr-2 h-4 w-4" />
+                                        <span>Profile</span>
+                                    </Link>
+                                </DropdownMenuItem>
+                                {profile.role === 'admin' && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/admin/courses" className="cursor-pointer w-full flex items-center">
+                                            <Shield className="mr-2 h-4 w-4" />
+                                            <span>Admin Panel</span>
+                                        </Link>
+                                    </DropdownMenuItem>
                                 )}
-                            </div>
-                            <div className="hidden sm:block">
-                                <p className="text-xs font-black text-slate-900 leading-none">{profile.name}</p>
-                                <div className="flex items-center gap-1.5 mt-1">
-                                    <span className="text-[9px] font-black text-indigo-600 uppercase tracking-tighter bg-indigo-50 px-1.5 py-0.5 rounded-md">
-                                        {profile.role}
-                                    </span>
-                                </div>
-                            </div>
-                            <ChevronDown className="w-4 h-4 text-slate-300 transition-transform group-hover:translate-y-0.5 hidden sm:block" />
-                        </Link>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50 w-full flex items-center">
+                                    <LogOut className="mr-2 h-4 w-4" />
+                                    <span>Log out</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     ) : (
                         <Link href="/login">
                             <Button className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold">Sign In</Button>

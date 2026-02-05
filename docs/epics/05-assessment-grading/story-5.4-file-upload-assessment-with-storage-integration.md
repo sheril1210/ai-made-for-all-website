@@ -17,6 +17,7 @@ So that **I can submit projects, essays, or diagrams for grading**.
 - "Previous" and "Next" navigation buttons
 
 **When** I drag and drop a file or click to browse
+
 **Then** File is validated:
   - File type must be in allowed list (per question_metadata.allowed_types or default: pdf, docx, png, jpg)
   - File size must be ≤ 10MB

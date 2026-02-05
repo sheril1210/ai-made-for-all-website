@@ -16,10 +16,11 @@ interface ModuleAccordionProps {
     enrollment: Enrollment | null
     courseSlug: string
     moduleProgress?: ModuleProgress[]
-    completedAssessmentIds?: string[]
+    moduleProgress?: ModuleProgress[]
+    assessmentStatusMap?: Record<string, { status: string; score: number | null }>
 }
 
-export function ModuleAccordion({ modules, assessments = [], isEnrolled, enrollment, courseSlug, moduleProgress = [], completedAssessmentIds = [] }: ModuleAccordionProps) {
+export function ModuleAccordion({ modules, assessments = [], isEnrolled, enrollment, courseSlug, moduleProgress = [], assessmentStatusMap = {} }: ModuleAccordionProps) {
     const [openModules, setOpenModules] = useState<string[]>([modules[0]?.id].filter(Boolean))
 
     const toggleModule = (id: string) => {
@@ -181,28 +182,71 @@ export function ModuleAccordion({ modules, assessments = [], isEnrolled, enrollm
                                     )}
                                     {/* Nested Assessments */}
                                     {assessments.filter(a => a.module_id === module.id).map(assessment => {
-                                        const isCompleted = completedAssessmentIds.includes(assessment.id)
+                                        const statusInfo = assessmentStatusMap[assessment.id]
+                                        const isGraded = statusInfo?.status === 'graded' || (statusInfo?.status === 'submitted' && statusInfo?.score !== null)
+                                        const isSubmitted = statusInfo?.status === 'submitted' && statusInfo?.score === null // Pending Review
+                                        const isCompleted = isGraded || isSubmitted
+
+                                        // Robust Lock Check (Fix for Story 5.5)
+                                        // 1. Find raw progress record to avoid masking by getModuleStatus
+                                        const rawProgress = moduleProgress.find(p => p.module_id === module.id)
+                                        const rawPercentage = rawProgress?.progress_percentage || 0
+                                        const rawStatus = rawProgress?.status
+
+                                        // 2. Allow if status is completed OR progress > 90% (grace buffer)
+                                        const isModuleCompleted = rawStatus === 'completed' || rawPercentage >= 90
+                                        const isLocked = !isModuleCompleted && !isCompleted // Don't lock if already started/submitted
+
                                         const content = (
                                             <>
                                                 <div className="flex items-center gap-4">
-                                                    <div className={`h-10 w-10 rounded-xl shadow-sm flex items-center justify-center shrink-0 border ${isCompleted ? 'bg-white text-green-600 border-green-100' : 'bg-white text-purple-600 border-purple-100'}`}>
-                                                        {isCompleted ? <CheckCircle size={18} /> : <ClipboardCheck size={18} />}
+                                                    <div className={cn(
+                                                        "h-10 w-10 rounded-xl shadow-sm flex items-center justify-center shrink-0 border transition-colors",
+                                                        isGraded ? "bg-white text-green-600 border-green-100" :
+                                                            isSubmitted ? "bg-white text-orange-600 border-orange-100" :
+                                                                isLocked ? "bg-slate-50 text-slate-400 border-slate-200" :
+                                                                    "bg-white text-purple-600 border-purple-100"
+                                                    )}>
+                                                        {isGraded ? <CheckCircle size={18} /> :
+                                                            isSubmitted ? <Clock size={18} /> :
+                                                                isLocked ? <Lock size={18} /> :
+                                                                    <ClipboardCheck size={18} />}
                                                     </div>
                                                     <div>
-                                                        <h4 className={`text-sm font-bold transition-colors ${isCompleted ? 'text-slate-700' : 'text-slate-800 group-hover/assessment:text-purple-700'}`}>
+                                                        <h4 className={cn(
+                                                            "text-sm font-bold transition-colors",
+                                                            isGraded ? "text-green-700" :
+                                                                isSubmitted ? "text-orange-700" :
+                                                                    isLocked ? "text-slate-400" :
+                                                                        "text-slate-800 group-hover/assessment:text-purple-700"
+                                                        )}>
                                                             {assessment.title}
                                                         </h4>
-                                                        <p className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5">
-                                                            <Clock size={10} className={isCompleted ? 'text-green-400' : 'text-purple-400'} />
+                                                        <p className={cn(
+                                                            "text-xs font-medium flex items-center gap-2 mt-0.5",
+                                                            isGraded ? "text-green-600" :
+                                                                isSubmitted ? "text-orange-500" :
+                                                                    isLocked ? "text-slate-400" :
+                                                                        "text-purple-400"
+                                                        )}>
+                                                            <Clock size={10} className="fill-current" />
                                                             {assessment.time_limit_minutes ? `${assessment.time_limit_minutes} mins` : 'No time limit'}
                                                         </p>
                                                     </div>
                                                 </div>
 
                                                 <div className="flex items-center gap-3">
-                                                    {isCompleted ? (
+                                                    {isGraded ? (
                                                         <span className="text-[10px] font-black uppercase tracking-wider text-green-600 bg-white px-2 py-1 rounded-md shadow-sm">
-                                                            Completed
+                                                            Graded
+                                                        </span>
+                                                    ) : isSubmitted ? (
+                                                        <span className="text-[10px] font-black uppercase tracking-wider text-orange-600 bg-white px-2 py-1 rounded-md shadow-sm">
+                                                            Pending Review
+                                                        </span>
+                                                    ) : isLocked ? (
+                                                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 bg-slate-100 px-2 py-1 rounded-md">
+                                                            Locked
                                                         </span>
                                                     ) : (
                                                         <>
@@ -220,8 +264,22 @@ export function ModuleAccordion({ modules, assessments = [], isEnrolled, enrollm
 
                                         return (
                                             <div key={assessment.id} className="mt-3">
-                                                {isCompleted ? (
-                                                    <div className="flex items-center justify-between p-4 rounded-2xl border transition-all bg-green-50/50 border-green-100 cursor-default">
+                                                {isGraded ? (
+                                                    <Link
+                                                        href={`/courses/${courseSlug}/assessments/${assessment.id}/results`}
+                                                        className="flex items-center justify-between p-4 rounded-2xl border transition-all bg-green-50/50 border-green-100 hover:bg-green-50 hover:shadow-sm cursor-pointer"
+                                                    >
+                                                        {content}
+                                                    </Link>
+                                                ) : isSubmitted ? (
+                                                    <Link
+                                                        href={`/courses/${courseSlug}/assessments/${assessment.id}/results`}
+                                                        className="flex items-center justify-between p-4 rounded-2xl border transition-all bg-orange-50/50 border-orange-100 hover:bg-orange-50 hover:shadow-sm cursor-pointer"
+                                                    >
+                                                        {content}
+                                                    </Link>
+                                                ) : isLocked ? (
+                                                    <div className="flex items-center justify-between p-4 rounded-2xl border transition-all bg-slate-50 border-slate-100 cursor-not-allowed opacity-75" title="Complete the module to unlock this assessment">
                                                         {content}
                                                     </div>
                                                 ) : (

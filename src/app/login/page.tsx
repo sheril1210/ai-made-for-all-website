@@ -105,12 +105,14 @@ export default function LoginPage() {
       // Check for pending parental consent
       if (profile.account_status === 'pending_parental_consent') {
         // Redirect to pending page
+        router.refresh();
         router.push('/consent-pending');
         return;
       }
 
       // If redirect param exists, use it
       if (redirectPath) {
+        router.refresh();
         router.push(redirectPath);
         return;
       }
@@ -125,6 +127,7 @@ export default function LoginPage() {
       const primaryRole = (roles?.[0] as any)?.roles?.name || '';
 
       // Role-specific dashboard redirection
+      router.refresh(); // Ensure server knows about the session before redirecting
       if (primaryRole === 'student') {
         if (profile.account_status === 'pending_age_verification') {
           router.push('/onboarding/age-verification');
