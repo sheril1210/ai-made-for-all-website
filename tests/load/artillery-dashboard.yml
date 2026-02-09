@@ -45,7 +45,7 @@ scenarios:
     flow:
       - think: 3
       - post:
-          url: "/api/auth/login"
+          url: "/login"
           json:
             email: "student{{ $randomNumber(1, 1000) }}@example.com"
             password: "password123"
@@ -110,7 +110,7 @@ scenarios:
     flow:
       - think: 2
       - post:
-          url: "/api/auth/login"
+          url: "/login"
           json:
             email: "student{{ $randomNumber(1001, 2000) }}@example.com"
             password: "password123"
@@ -164,7 +164,7 @@ scenarios:
     flow:
       - think: 2
       - post:
-          url: "/api/auth/login"
+          url: "/login"
           json:
             email: "teacher{{ $randomNumber(1, 100) }}@example.com"
             password: "password123"

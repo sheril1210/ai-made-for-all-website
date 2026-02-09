@@ -2,6 +2,7 @@
 
 import { createSessionClient, createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { notifyAssessmentGraded } from '@/lib/services/notificationService'
 
 // ... (existing imports)
 
@@ -143,7 +144,7 @@ export async function getGradingQueue(
                 attempt_id: attempt.id,
                 student_name: studentName,
                 student_age_group: (Array.isArray(profile?.students) ? profile?.students[0]?.age_group : profile?.students?.age_group) || 'Unknown',
-                student_dreyfus_stage: (Array.isArray(profile?.dreyfus_progression) ? profile?.dreyfus_progression[0]?.current_stage : profile?.dreyfus_progression?.current_stage) || 'Unknown',
+                student_dreyfus_stage: (Array.isArray(profile?.dreyfus_progression) ? profile?.dreyfus_progression[0]?.current_stage : profile?.dreyfus_progression?.current_stage) || 'Beginner',
                 user_id: attempt.user_id,
                 course_title: courseTitle,
                 course_id: courseId,
@@ -249,6 +250,14 @@ export async function getAssessmentAttemptDetail(attemptId: string) {
         assessments:assessments!student_assessment_attempts_assessment_id_fkey (
           title,
           passing_score,
+          module_id,
+          modules:modules!assessments_module_id_fkey (
+            course_id,
+            courses:courses!modules_course_id_fkey (
+              id,
+              title
+            )
+          ),
           questions:questions!questions_assessment_id_fkey (
             id,
             sequence,
@@ -292,6 +301,11 @@ export async function getAssessmentAttemptDetail(attemptId: string) {
 
         // Helper to get first item if array, or item itself if object
         const assessment = Array.isArray(attempt.assessments) ? attempt.assessments[0] : attempt.assessments
+        const module = Array.isArray(assessment?.modules) ? assessment?.modules[0] : assessment?.modules
+        const course = Array.isArray(module?.courses) ? module?.courses[0] : module?.courses
+
+        const courseId = course?.id || assessment?.module_id // fallback to module if course not found
+
         const questions = assessment?.questions?.sort((a: any, b: any) => a.sequence - b.sequence) || []
 
         // Map answers to questions and sign URLs if needed
@@ -365,8 +379,10 @@ export async function getAssessmentAttemptDetail(attemptId: string) {
             data: {
                 attempt_id: attempt.id,
                 student_name: studentName,
+                assessment_id: attempt.assessment_id,
+                course_id: courseId,
                 student_age_group: (Array.isArray(profile?.students) ? profile?.students[0]?.age_group : profile?.students?.age_group) || 'Unknown',
-                student_dreyfus_stage: (Array.isArray(profile?.dreyfus_progression) ? profile?.dreyfus_progression[0]?.current_stage : profile?.dreyfus_progression?.current_stage) || 'Unknown',
+                student_dreyfus_stage: (Array.isArray(profile?.dreyfus_progression) ? profile?.dreyfus_progression[0]?.current_stage : profile?.dreyfus_progression?.current_stage) || 'Beginner',
                 assessment_title: assessment?.title,
                 status: attempt.status,
                 questions: questionsWithAnswers
@@ -493,13 +509,30 @@ export async function finalizeAssessmentGrading(attemptId: string) {
         // 2. Fetch passing score to determine pass/fail
         const { data: attempt } = await supabase
             .from('student_assessment_attempts')
-            .select('assessment_id, assessments(passing_score)')
+            .select(`
+                user_id, 
+                assessment_id, 
+                assessments (
+                    title, 
+                    passing_score,
+                    modules (
+                        courses (
+                            slug
+                        )
+                    )
+                )
+            `)
             .eq('id', attemptId)
             .single()
 
         const assessment = Array.isArray(attempt?.assessments) ? attempt.assessments[0] : attempt?.assessments
         const passingScore = assessment?.passing_score || 0
         const passed = (score as number) >= passingScore
+        const assessmentTitle = assessment?.title || 'Assessment'
+
+        const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules
+        const course = Array.isArray(module?.courses) ? module.courses[0] : module?.courses
+        const courseSlug = course?.slug || 'unknown-course'
 
         // 3. Update attempt status
         const { data, error: updateError } = await supabase
@@ -520,7 +553,16 @@ export async function finalizeAssessmentGrading(attemptId: string) {
             throw new Error('Update failed: Assessment could not be updated.')
         }
 
-        // TODO: Trigger notification (Story 5.10)
+        // Trigger notification (Story 5.10)
+        if (attempt?.user_id) {
+            await notifyAssessmentGraded(
+                attempt.user_id,
+                assessmentTitle,
+                score as number,
+                passed,
+                `/courses/${courseSlug}/assessments/${attempt.assessment_id}/results/${attemptId}`
+            )
+        }
 
         revalidatePath('/teacher/grading-queue', 'page')
         revalidatePath('/teacher/grading-queue') // Keep original just in case
@@ -528,5 +570,74 @@ export async function finalizeAssessmentGrading(attemptId: string) {
     } catch (error) {
         console.error('Error finalizing grading:', error)
         return { success: false, error: 'Failed to finalize grading' }
+    }
+}
+
+export async function exportAssessmentGrades(assessmentId: string) {
+    const supabaseSession = createSessionClient()
+    const { data: { user } } = await supabaseSession.auth.getUser()
+
+    if (!user) {
+        return { data: null, error: 'Unauthorized' }
+    }
+
+    const supabaseAdmin = createAdminClient()
+
+    if (!assessmentId || assessmentId === 'unknown') {
+        return { data: null, error: 'Invalid assessment ID. Please try refreshing the page.' }
+    }
+
+    try {
+        const { data: attempts, error } = await supabaseAdmin
+            .from('student_assessment_attempts')
+            .select(`
+                submitted_at,
+                score,
+                passed,
+                status,
+                user_id,
+                profiles:profiles!student_assessment_attempts_user_id_fkey (
+                    full_name,
+                    email,
+                    students (
+                        age_group
+                    )
+                ),
+                assessments:assessments!student_assessment_attempts_assessment_id_fkey (
+                    title,
+                    passing_score
+                )
+            `)
+            .eq('assessment_id', assessmentId)
+            .eq('status', 'graded')
+            .is('deleted_at', null)
+            .order('submitted_at', { ascending: false })
+
+        if (error) throw error
+        if (!attempts) return { data: [], error: null }
+
+        // Flatten data for CSV
+        const csvData = attempts.map((attempt: any) => {
+            const profile = Array.isArray(attempt.profiles) ? attempt.profiles[0] : attempt.profiles
+            const assessment = Array.isArray(attempt.assessments) ? attempt.assessments[0] : attempt.assessments
+
+            return {
+                StudentName: profile?.full_name || 'Unknown',
+                Email: profile?.email || 'Unknown',
+                AgeGroup: (Array.isArray(profile?.students) ? profile?.students[0]?.age_group : profile?.students?.age_group) || 'N/A',
+                AssessmentTitle: assessment?.title || 'Unknown',
+                SubmittedAt: new Date(attempt.submitted_at).toLocaleString(),
+                Score: attempt.score,
+                PassingScore: assessment?.passing_score || 0,
+                Passed: attempt.passed ? 'Yes' : 'No',
+                Status: attempt.status
+            }
+        })
+
+        return { data: csvData, error: null }
+
+    } catch (error: any) {
+        console.error('Error exporting grades:', error)
+        return { data: null, error: error.message || 'Failed to export grades' }
     }
 }

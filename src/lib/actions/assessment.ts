@@ -405,3 +405,81 @@ export async function createQuestionsBulkAction(
         return { success: false, error: error.message || 'An unexpected error occurred' }
     }
 }
+
+/**
+ * Get assessment export data (CSV)
+ * Authenticated action that fetches data and enriches with user profiles
+ */
+export async function getAssessmentExportDataAction(
+    assessmentId: string
+): Promise<{
+    data: {
+        assessment: Assessment;
+        questions: any[];
+        attempts: any[];
+    } | null;
+    error?: string;
+}> {
+    try {
+        const supabase = createSessionClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { data: null, error: 'Unauthorized' }
+        }
+
+        // 1. Fetch raw assessment data (including attempts and answers)
+        // We use the DB helper we created
+        const { getAssessmentExportData } = await import('@/lib/db/assessments')
+        const { data: exportData, error: dbError } = await getAssessmentExportData(assessmentId, supabase)
+
+        if (dbError || !exportData) {
+            console.error('Error fetching export data:', dbError)
+            return { data: null, error: 'Failed to fetch assessment data' }
+        }
+
+        // 2. Fetch User Profiles
+        // We use Admin Client to bypass RLS and ensure we get all user names/emails
+        const { createAdminClient } = await import('@/lib/supabase/server')
+        const adminSupabase = createAdminClient()
+
+        const userIds = Array.from(new Set(exportData.attempts.map(a => a.user_id)))
+
+        // Fetch profiles
+        const { data: profiles, error: profilesError } = await adminSupabase
+            .from('profiles')
+            .select('id, email, full_name')
+            .in('id', userIds)
+
+        if (profilesError) {
+            console.error('Error fetching profiles:', profilesError)
+        }
+
+        const profileMap = new Map(profiles?.map(p => [p.id, p]))
+
+        // 3. Enrich Attempts
+        const enrichedAttempts = exportData.attempts.map(attempt => {
+            const profile = profileMap.get(attempt.user_id)
+            return {
+                ...attempt,
+                user: {
+                    email: profile?.email || 'Unknown',
+                    full_name: profile?.full_name || 'Unknown User',
+                    raw_user_meta_data: {}
+                }
+            }
+        })
+
+        return {
+            data: {
+                assessment: exportData.assessment,
+                questions: exportData.questions,
+                attempts: enrichedAttempts
+            }
+        }
+
+    } catch (error: any) {
+        console.error('Unexpected error in getAssessmentExportDataAction:', error)
+        return { data: null, error: error.message || 'An unexpected error occurred' }
+    }
+}

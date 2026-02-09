@@ -18,7 +18,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, X } from 'lucide-react';
+import { Bell, X, Link as LinkIcon } from 'lucide-react';
+import Link from 'next/link';
 import {
   useNotifications,
   useUnreadNotificationCount,
@@ -26,7 +27,7 @@ import {
   useMarkAllNotificationsAsRead,
   type Notification,
 } from '@/hooks/notifications/useNotifications';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/auth';
 import { cn } from '@/lib/utils';
 
 export function NotificationBell() {
@@ -35,11 +36,10 @@ export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  if (!user) return null;
-
   // Fetch notifications and unread count
-  const { data: notifications = [] } = useNotifications(user.id, 10, 0);
-  const { data: unreadCount = 0 } = useUnreadNotificationCount(user.id);
+  // MOVED UP: Hooks must be called unconditionally
+  const { data: notifications = [] } = useNotifications(user?.id ?? '', 10, 0, { enabled: !!user });
+  const { data: unreadCount = 0 } = useUnreadNotificationCount(user?.id ?? '', { enabled: !!user });
   const markAsReadMutation = useMarkNotificationAsRead();
   const markAllAsReadMutation = useMarkAllNotificationsAsRead();
 
@@ -56,6 +56,9 @@ export function NotificationBell() {
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }
   }, [isOpen]);
+
+  // Conditional early return AFTER hooks
+  if (!user) return null;
 
   const handleNotificationClick = async (notification: Notification) => {
     // Mark as read
@@ -181,15 +184,13 @@ export function NotificationBell() {
               </button>
             )}
 
-            <button
-              onClick={() => {
-                router.push('/notifications');
-                setIsOpen(false);
-              }}
-              className="w-full text-sm text-center text-gray-600 hover:text-gray-700 py-2 rounded hover:bg-gray-50 transition-colors"
+            <Link
+              href="/notifications"
+              onClick={() => setIsOpen(false)}
+              className="block w-full text-sm text-center text-gray-600 hover:text-gray-700 py-2 rounded hover:bg-gray-50 transition-colors"
             >
               View All Notifications
-            </button>
+            </Link>
           </div>
         </div>
       )}

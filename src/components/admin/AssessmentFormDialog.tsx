@@ -227,7 +227,7 @@ export function AssessmentFormDialog({
     return (
         <>
             <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-                <DialogContent className="max-w-4xl rounded-3xl p-0 overflow-hidden border-0 shadow-2xl h-[90vh] flex flex-col">
+                <DialogContent className="max-w-4xl rounded-3xl p-0 overflow-hidden border-0 shadow-2xl h-[90vh] flex flex-col [&>button]:hidden">
                     <div className="bg-indigo-600 p-6 shrink-0 flex justify-between items-start">
                         <div>
                             <DialogHeader>

@@ -111,9 +111,60 @@ export function GradingCompleteModal({
                 </div>
 
                 <DialogFooter className="flex justify-between sm:justify-between items-center w-full">
-                    <Button variant="outline" onClick={() => {
-                        // In a real app, this would trigger a CSV download
-                        alert('Exporting grades to CSV...')
+                    <Button variant="outline" onClick={async () => {
+                        try {
+                            // Import specifically here to avoid server-client boundary issues if possible, 
+                            // but since it's a server action imported in a client component, Next.js handles it.
+                            const { toast } = await import('sonner')
+                            const { exportAssessmentGrades } = await import('@/lib/actions/teacher-grading')
+
+                            toast.loading("Exporting grades...")
+
+                            const { data, error } = await exportAssessmentGrades(assessmentId)
+
+                            if (error || !data) {
+                                toast.dismiss()
+                                toast.error("Export failed", { description: error || "No data return" })
+                                return
+                            }
+
+                            if (data.length === 0) {
+                                toast.dismiss()
+                                toast.warning("No graded submissions found to export.")
+                                return
+                            }
+
+                            // Convert to CSV
+                            const headers = Object.keys(data[0])
+                            const csvContent = [
+                                headers.join(','),
+                                ...data.map((row: any) => headers.map(header => {
+                                    const val = row[header]
+                                    // Escape quotes and wrap in quotes if needed
+                                    const escaped = String(val ?? '').replace(/"/g, '""')
+                                    return `"${escaped}"`
+                                }).join(','))
+                            ].join('\n')
+
+                            // Create Blob and Download
+                            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+                            const url = URL.createObjectURL(blob)
+                            const link = document.createElement('a')
+                            link.href = url
+                            link.setAttribute('download', `grades_export_${assessmentId}_${new Date().toISOString().split('T')[0]}.csv`) // simplified name
+                            document.body.appendChild(link)
+                            link.click()
+                            document.body.removeChild(link)
+
+                            toast.dismiss()
+                            toast.success("Grades exported successfully!")
+
+                        } catch (e: any) {
+                            console.error("Export error:", e)
+                            const { toast } = await import('sonner')
+                            toast.dismiss()
+                            toast.error("Export error", { description: e.message })
+                        }
                     }}>
                         <FileJson className="w-4 h-4 mr-2" /> Export to CSV
                     </Button>

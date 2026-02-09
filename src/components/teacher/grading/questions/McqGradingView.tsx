@@ -7,12 +7,17 @@ import { CheckCircle2, XCircle } from 'lucide-react'
 interface McqGradingViewProps {
     question: any
     answer: any
+    isReadOnly?: boolean
 }
 
-export function McqGradingView({ question, answer }: McqGradingViewProps) {
+export function McqGradingView({ question, answer, isReadOnly = false }: McqGradingViewProps) {
     const selectedOption = answer?.answer_metadata?.selectedOption
     const options = question.question_metadata?.options || []
     const correctAnswer = question.question_metadata?.correctAnswer
+
+    // Calculate correctness based on content to ensure UI consistency
+    // Case-insensitive comparison and string conversion to handle potential data mismatches
+    const isActuallyCorrect = String(selectedOption || '').toUpperCase() === String(correctAnswer || '').toUpperCase()
 
     return (
         <div className="space-y-6">
@@ -23,8 +28,9 @@ export function McqGradingView({ question, answer }: McqGradingViewProps) {
             <div className="space-y-3">
                 {options.map((option: any, index: number) => {
                     const optionLabel = String.fromCharCode(65 + index) // A, B, C...
-                    const isSelected = selectedOption === optionLabel
-                    const isCorrect = correctAnswer === optionLabel
+                    // Case-insensitive comparison for visual selection
+                    const isSelected = String(selectedOption || '').toUpperCase() === optionLabel
+                    const isCorrect = String(correctAnswer || '').toUpperCase() === optionLabel
 
                     let borderClass = 'border-slate-200'
                     let bgClass = 'bg-white'
@@ -62,7 +68,7 @@ export function McqGradingView({ question, answer }: McqGradingViewProps) {
             <div className="flex items-center gap-4 pt-4 border-t">
                 <div className="flex items-center gap-2">
                     <span className="font-medium">Status:</span>
-                    {answer?.is_correct ? (
+                    {isActuallyCorrect ? (
                         <Badge className="bg-green-100 text-green-800 hover:bg-green-200 border-none">Correct</Badge>
                     ) : (
                         <Badge className="bg-red-100 text-red-800 hover:bg-red-200 border-none">Incorrect</Badge>
@@ -70,7 +76,7 @@ export function McqGradingView({ question, answer }: McqGradingViewProps) {
                 </div>
                 <div className="flex items-center gap-2">
                     <span className="font-medium">Points:</span>
-                    <span>{answer?.points_awarded || 0} / {question.points || 0}</span>
+                    <span>{isActuallyCorrect ? (question.points || 0) : 0} / {question.points || 0}</span>
                 </div>
             </div>
         </div>

@@ -26,7 +26,7 @@ import {
   useUpdateNotificationPreferences,
   type NotificationPreferences,
 } from '@/hooks/notifications/useNotificationPreferences';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/auth';
 import { cn } from '@/lib/utils';
 
 const TOAST_DURATION = 3000;
@@ -42,12 +42,10 @@ export default function NotificationPreferencesPage() {
   const [isParent, setIsParent] = useState(false);
   const [isTeacher, setIsTeacher] = useState(false);
 
-  // Redirect if not authenticated
+  // Middleware handles protection
   useEffect(() => {
-    if (!user) {
-      router.push('/auth/login');
-    }
-  }, [user, router]);
+    // No-op, reliance on middleware
+  }, []);
 
   // Fetch preferences
   const { data: preferences, isLoading, error } = useNotificationPreferences(user?.id || '');

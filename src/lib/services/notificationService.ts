@@ -12,7 +12,7 @@
  * @see Story 9.8: Notification System for Activity Alerts
  */
 
-import { supabase } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/server';
 
 export type NotificationType = 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system';
 
@@ -26,12 +26,62 @@ export interface NotificationPayload {
 }
 
 /**
+ * Check if email should be sent based on user preferences
+ */
+async function shouldSendEmail(userId: string, type: NotificationType): Promise<boolean> {
+  const supabase = createAdminClient();
+  try {
+    const { data: preferences, error } = await supabase
+      .from('notification_preferences')
+      .select('*')
+      .eq('user_id', userId)
+      .single();
+
+    // If no preferences record exists, default to TRUE for important notifications
+    if (error && error.code === 'PGRST116') {
+      // Create defaults
+      await supabase.from('notification_preferences').insert({
+        user_id: userId,
+        email_enabled: true,
+        assessment_results: true,
+        certificate_earned: true,
+        child_activity: true,
+        teacher_messages: true,
+      });
+      return true; // Default is ON
+    }
+
+    if (!preferences) return true; // Fallback default
+
+    if (!preferences.email_enabled) return false;
+
+    // Check specific types
+    switch (type) {
+      case 'assessment_result':
+        return !!preferences.assessment_results;
+      case 'certificate_earned':
+        return !!preferences.certificate_earned;
+      case 'child_activity':
+        return !!preferences.child_activity;
+      case 'teacher_message':
+        return !!preferences.teacher_messages;
+      default:
+        return true;
+    }
+  } catch (err) {
+    console.error('Error checking notification preferences:', err);
+    return true; // Fail safe to sending important info
+  }
+}
+
+/**
  * Create a notification for a user
  *
  * @param payload - Notification payload
  * @returns Created notification ID or null
  */
 export async function createNotification(payload: NotificationPayload): Promise<string | null> {
+  const supabase = createAdminClient();
   try {
     const { data, error } = await supabase
       .from('notifications')
@@ -50,9 +100,12 @@ export async function createNotification(payload: NotificationPayload): Promise<
       return null;
     }
 
-    // Send email if requested
+    // Send email if requested AND allowed by preferences
     if (payload.sendEmail) {
-      await sendEmailNotification(payload);
+      const allowed = await shouldSendEmail(payload.userId, payload.type);
+      if (allowed) {
+        await sendEmailNotification(payload);
+      }
     }
 
     return data?.id || null;
@@ -68,6 +121,7 @@ export async function createNotification(payload: NotificationPayload): Promise<
  * @param userId - Student user ID
  * @param assessmentTitle - Assessment title
  * @param score - Assessment score (percentage)
+ * @param passed - Whether the student passed
  * @param linkUrl - Link to assessment results
  * @returns Created notification ID
  */
@@ -75,15 +129,16 @@ export async function notifyAssessmentGraded(
   userId: string,
   assessmentTitle: string,
   score: number,
+  passed: boolean,
   linkUrl: string
 ): Promise<string | null> {
   return createNotification({
     userId,
     type: 'assessment_result',
-    title: `${assessmentTitle} Graded`,
-    body: `Your ${assessmentTitle} has been graded. Score: ${score}%`,
+    title: `Assessment Graded: ${assessmentTitle}`,
+    body: `Your score: ${score}% - ${passed ? 'Passed' : 'Failed'}`,
     linkUrl,
-    sendEmail: true, // High-priority notification
+    sendEmail: true, // High-priority assumption, filtered by createNotification
   });
 }
 

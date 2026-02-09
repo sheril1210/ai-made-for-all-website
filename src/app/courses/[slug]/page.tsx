@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { createServerComponentClient } from '@/lib/supabase/server'
 import { getCourseBySlug } from '@/lib/db/courses'
 import { getModulesByCourseId } from '@/lib/db/modules'
-import { getAssessmentsByCourseId } from '@/lib/db/assessments'
+import { getAssessmentsByCourseId, getAssessmentsByIds } from '@/lib/db/assessments'
 import { isUserEnrolledInCourse } from '@/lib/db/enrollments'
 import { getCourseProgress } from '@/lib/db/progress'
 import { getCoursePrerequisites } from '@/lib/db/course-prerequisites'
@@ -110,6 +110,22 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     const modules = modulesRes.data || []
     const moduleProgress = moduleProgressRes.data || []
     const assessments = assessmentsRes.data || []
+
+    // If we have user attempts, check if any assessments are missing (archived)
+    if (user && Object.keys(assessmentStatusMap).length > 0) {
+        const attemptedAssessmentIds = Object.keys(assessmentStatusMap)
+        const loadedAssessmentIds = new Set(assessments.map(a => a.id))
+
+        const missingAssessmentIds = attemptedAssessmentIds.filter(id => !loadedAssessmentIds.has(id))
+
+        if (missingAssessmentIds.length > 0) {
+            const { data: archivedAssessments } = await getAssessmentsByIds(missingAssessmentIds, supabase)
+            if (archivedAssessments && archivedAssessments.length > 0) {
+                // Add them to the list so they appear in the UI
+                assessments.push(...archivedAssessments)
+            }
+        }
+    }
 
     return (
         <div className="course-detail-container min-h-screen">
