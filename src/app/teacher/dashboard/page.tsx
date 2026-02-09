@@ -249,7 +249,11 @@ export default function TeacherDashboardPage() {
               <MessageSquare className="h-5 w-5" />
               Moderate Q&A
             </Button>
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center gap-2"
+              onClick={() => window.location.href = '/teacher/analytics/assessments/dashboard'}
+            >
               <Users className="h-5 w-5" />
               Class Analytics
             </Button>

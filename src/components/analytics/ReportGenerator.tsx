@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/auth';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -131,11 +131,10 @@ export function ReportGenerator() {
               {reportTypes.map(type => (
                 <div
                   key={type.id}
-                  className={`p-4 border rounded-lg cursor-pointer transition-all ${
-                    selectedReportType === type.id
+                  className={`p-4 border rounded-lg cursor-pointer transition-all ${selectedReportType === type.id
                       ? 'border-blue-600 bg-blue-50'
                       : 'border-slate-200 hover:border-slate-300'
-                  }`}
+                    }`}
                   onClick={() => setSelectedReportType(type.id)}
                 >
                   <p className="font-medium text-slate-900">{type.name}</p>
@@ -187,11 +186,10 @@ export function ReportGenerator() {
                         : [...prev, group]
                     );
                   }}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                    selectedAgeGroups.includes(group)
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${selectedAgeGroups.includes(group)
                       ? 'bg-blue-600 text-white'
                       : 'bg-slate-100 text-slate-900 hover:bg-slate-200'
-                  }`}
+                    }`}
                 >
                   {group}
                 </button>

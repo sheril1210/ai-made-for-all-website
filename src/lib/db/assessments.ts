@@ -444,6 +444,81 @@ export async function deleteAssessment(
 }
 
 /**
+ * Get ARCHIVED assessments for a course
+ */
+export async function getArchivedAssessmentsByCourseId(
+    courseId: string,
+    client: SupabaseClient = supabase
+): Promise<{ data: Assessment[] | null; error: Error | null }> {
+    try {
+        // Get module IDs
+        const { data: modules, error: modulesError } = await client
+            .from('modules')
+            .select('id')
+            .eq('course_id', courseId)
+            // We want modules even if they are deleted? 
+            // Probably not, if the module is deleted, the assessment is effectively gone too.
+            // But let's assume we only want archived assessments from ACTIVE modules for now.
+            .is('deleted_at', null)
+
+        if (modulesError) throw modulesError
+
+        if (!modules || modules.length === 0) {
+            return { data: [], error: null }
+        }
+
+        const moduleIds = modules.map(m => m.id)
+
+        const { data, error } = await client
+            .from('assessments')
+            .select('*')
+            .in('module_id', moduleIds)
+            .not('deleted_at', 'is', null) // Fetch deleted ones
+            .order('deleted_at', { ascending: false })
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data: data || [], error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Restore a soft-deleted assessment
+ */
+export async function restoreAssessment(
+    assessmentId: string,
+    client: SupabaseClient = supabase
+): Promise<{ success: boolean; error: Error | null }> {
+    try {
+        const { error } = await client
+            .from('assessments')
+            .update({
+                deleted_at: null,
+                status: 'draft' // Reset to draft for safety
+            })
+            .eq('id', assessmentId)
+
+        if (error) {
+            return { success: false, error: new Error(error.message) }
+        }
+
+        return { success: true, error: null }
+    } catch (err) {
+        return {
+            success: false,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
  * Create a new question
  */
 export async function createQuestion(
@@ -584,6 +659,136 @@ export async function createQuestionsBulk(
     } catch (err) {
         return {
             success: false,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Get assessments by IDs (ignoring soft delete)
+ * Used to fetch specific archived assessments for student history
+ */
+export async function getAssessmentsByIds(
+    assessmentIds: string[],
+    client: SupabaseClient = supabase
+): Promise<{ data: Assessment[] | null; error: Error | null }> {
+    try {
+        if (!assessmentIds || assessmentIds.length === 0) {
+            return { data: [], error: null }
+        }
+
+        const { data, error } = await client
+            .from('assessments')
+            .select('*')
+            .in('id', assessmentIds)
+        // No filter on deleted_at
+
+        if (error) {
+            return { data: null, error: new Error(error.message) }
+        }
+
+        return { data: data || [], error: null }
+    } catch (err) {
+        return {
+            data: null,
+            error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Get full assessment data for export (CSV)
+ * Returns questions, attempts, and answers in a structured format
+ */
+export async function getAssessmentExportData(
+    assessmentId: string,
+    client: SupabaseClient = supabase
+): Promise<{
+    data: {
+        assessment: Assessment;
+        questions: Question[];
+        attempts: (StudentAssessmentAttempt & {
+            user: { email: string; full_name: string; raw_user_meta_data: any } | null;
+            answers: (StudentAnswer & { question_id: string })[];
+        })[];
+    } | null;
+    error: Error | null
+}> {
+    try {
+        // 1. Get Assessment Details
+        const { data: assessment, error: assessmentError } = await client
+            .from('assessments')
+            .select('*')
+            .eq('id', assessmentId)
+            .single()
+
+        if (assessmentError) throw new Error(`Assessment not found: ${assessmentError.message}`)
+
+        // 2. Get Questions (Ordered)
+        const { data: questions, error: questionsError } = await client
+            .from('questions')
+            .select('*')
+            .eq('assessment_id', assessmentId)
+            .is('deleted_at', null)
+            .order('sequence', { ascending: true })
+
+        if (questionsError) throw new Error(`Questions not found: ${questionsError.message}`)
+
+        // 3. Get Attempts with Answers and User Profile
+        // Note: Joining with 'auth.users' is not directly possible via client without admin privileges or view.
+        // We will assume 'profiles' table exists or we fetch users separately if using auth.
+        // CHECK: The project seems to use specific profile handling.
+        // Let's use a standard join on attempts first.
+
+        const { data: attempts, error: attemptsError } = await client
+            .from('student_assessment_attempts')
+            .select(`
+                *,
+                answers:student_answers(*)
+            `)
+            .eq('assessment_id', assessmentId)
+            // .is('deleted_at', null) // Include deleted attempts? Maybe not.
+            .order('submitted_at', { ascending: false })
+
+        if (attemptsError) throw new Error(`Attempts not found: ${attemptsError.message}`)
+
+        // 4. Fetch User Metadata (Since we can't join auth.users easily)
+        // We'll collect user IDs and fetch profiles if a profile table exists, 
+        // OR we might depend on the caller (Server Action) to enrich this if it has admin access to auth.admin.listUsers()
+        // BUT `client` passed here might be admin client.
+        // Let's try to fetch profiles if 'profiles' table exists.
+        // Checking codebase for 'profiles' usage...
+        // ... Assuming 'profiles' table exists based on previous conversations/knowledge.
+
+        const userIds = attempts.map(a => a.user_id)
+
+        // We'll return the raw user_id and let the Server Action enrich it with better user details if possible.
+        // HOWEVER, to be self-contained, let's try fetching from public.profiles if available.
+        // Inspecting 'src/lib/db/teacher.ts' or others might reveal profiles pattern.
+        // For now, let's return the data we have and let the Server Action handle the User enrichment 
+        // because accessing auth.users requires Service Role which the Server Action will have.
+
+        // We will structure the return to math the promise signature, but user will be null for now
+        // and filled by the Server Action.
+
+        const enrichedAttempts = attempts.map(attempt => ({
+            ...attempt,
+            user: null, // To be filled by Server Action
+            answers: attempt.answers || []
+        }))
+
+        return {
+            data: {
+                assessment,
+                questions: questions || [],
+                attempts: enrichedAttempts
+            },
+            error: null
+        }
+
+    } catch (err) {
+        return {
+            data: null,
             error: err instanceof Error ? err : new Error('Unknown error'),
         }
     }

@@ -1,84 +1,108 @@
-/**
- * Notifications Page
- *
- * Full list of user notifications with filters and actions.
- *
- * Features:
- * - Paginated notifications list
- * - Filters: All / Unread / Read
- * - Soft delete with confirmation
- * - Responsive design
- *
- * @see Story 9.8: Notification System for Activity Alerts
- */
-
 'use client';
 
-// Prevent static generation - requires user authentication
-export const dynamic = 'force-dynamic';
-
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Bell, Check, Trash2, ArrowLeft } from 'lucide-react';
 import {
   useNotifications,
-  useDeleteNotification,
+  useUnreadNotificationCount,
   useMarkNotificationAsRead,
+  useMarkAllNotificationsAsRead,
+  useDeleteNotification,
+  type Notification,
 } from '@/hooks/notifications/useNotifications';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/auth';
 import { cn } from '@/lib/utils';
-
-type NotificationFilter = 'all' | 'unread' | 'read';
-
-const ITEMS_PER_PAGE = 20;
 
 export default function NotificationsPage() {
   const router = useRouter();
-  const { user } = useAuth();
-  const [filter, setFilter] = useState<NotificationFilter>('all');
-  const [page, setPage] = useState(0);
+  const { user, loading: authLoading } = useAuth();
+  const [hasCheckedAuth, setHasCheckedAuth] = useState(false);
 
-  // Redirect if not authenticated
   useEffect(() => {
-    if (!user) {
-      router.push('/auth/login');
+    if (!authLoading) {
+      setHasCheckedAuth(true);
     }
-  }, [user, router]);
+  }, [authLoading]);
 
-  if (!user) {
-    return <div>Redirecting...</div>;
-  }
+  // Hooks must be called unconditionally
+  const { data: notifications = [], isLoading: dataLoading } = useNotifications(user?.id ?? '', 50, 0, { enabled: !!user });
+  const { data: unreadCount = 0 } = useUnreadNotificationCount(user?.id ?? '', { enabled: !!user });
 
-  // Fetch notifications with current filter and page
-  const { data: allNotifications = [], isLoading, error } = useNotifications(
-    user.id,
-    ITEMS_PER_PAGE,
-    page * ITEMS_PER_PAGE
-  );
+  const markAsReadMutation = useMarkNotificationAsRead();
+  const markAllAsReadMutation = useMarkAllNotificationsAsRead();
+  const deleteNotificationMutation = useDeleteNotification();
 
-  // Filter notifications
-  const filteredNotifications = allNotifications.filter((n) => {
-    if (filter === 'unread') return !n.read_at;
-    if (filter === 'read') return !!n.read_at;
-    return true;
+  console.log('[DEBUG] NotificationsPage render:', {
+    userId: user?.id,
+    email: user?.email,
+    authLoading,
+    hasCheckedAuth
   });
 
-  const deleteNotificationMutation = useDeleteNotification();
-  const markAsReadMutation = useMarkNotificationAsRead();
+  // Show loading state while auth is being determined or data is fetching for the first time
+  if (authLoading || (!hasCheckedAuth && !user)) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-gray-600 font-medium">Verifying access...</p>
+          <p className="text-xs text-gray-400 mt-2">Debug: authLoading={String(authLoading)} hasCheckedAuth={String(hasCheckedAuth)}</p>
+        </div>
+      </div>
+    );
+  }
 
-  const handleDelete = async (notificationId: string) => {
-    if (confirm('Delete this notification?')) {
-      await deleteNotificationMutation.mutateAsync(notificationId);
+  // If not logged in after check, return persistent message instead of redirect
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-xl shadow-lg border border-red-100 max-w-md text-center">
+          <h1 className="text-2xl font-bold text-red-600 mb-4">Logged Out</h1>
+          <p className="text-gray-600 mb-6 font-medium">
+            You reached the notifications page, but your session is not found on the client.
+          </p>
+          <div className="flex flex-col gap-3">
+            <button
+              onClick={() => router.push('/login')}
+              className="px-6 py-2 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 transition-colors"
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => router.push('/')}
+              className="text-gray-500 underline text-sm"
+            >
+              Go to Homepage
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isLoading = dataLoading;
+
+  const handleNotificationClick = async (notification: Notification) => {
+    // Mark as read if not already
+    if (!notification.read_at) {
+      await markAsReadMutation.mutateAsync(notification.id);
+    }
+
+    // Navigate to link if provided
+    if (notification.link_url) {
+      router.push(notification.link_url);
     }
   };
 
-  const handleNotificationClick = async (notificationId: string, linkUrl: string | null) => {
-    // Mark as read
-    await markAsReadMutation.mutateAsync(notificationId);
+  const handleMarkAllAsRead = async () => {
+    await markAllAsReadMutation.mutateAsync(user.id);
+  };
 
-    // Navigate if link provided
-    if (linkUrl) {
-      router.push(linkUrl);
+  const handleDelete = async (e: React.MouseEvent, notificationId: string) => {
+    e.stopPropagation();
+    if (confirm('Are you sure you want to delete this notification?')) {
+      await deleteNotificationMutation.mutateAsync(notificationId);
     }
   };
 
@@ -87,182 +111,117 @@ export default function NotificationsPage() {
     const now = new Date();
     const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
-    if (diffInSeconds < 60) return 'now';
+    if (diffInSeconds < 60) return 'Just now';
     if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
     if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}h ago`;
     if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)}d ago`;
-    return date.toLocaleDateString();
-  };
-
-  const getNotificationTypeColor = (type: string): string => {
-    const colors: Record<string, string> = {
-      assessment_result: 'bg-blue-100 text-blue-800',
-      certificate_earned: 'bg-green-100 text-green-800',
-      child_activity: 'bg-purple-100 text-purple-800',
-      teacher_message: 'bg-orange-100 text-orange-800',
-      system: 'bg-gray-100 text-gray-800',
-    };
-    return colors[type] || 'bg-gray-100 text-gray-800';
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-4xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-3xl mx-auto">
+
+        {/* Header */}
+        <div className="md:flex md:items-center md:justify-between mb-8">
+          <div className="flex-1 min-w-0">
             <button
               onClick={() => router.back()}
-              className="text-gray-600 hover:text-gray-900"
-              aria-label="Go back"
+              className="group flex items-center text-sm text-gray-500 hover:text-gray-900 mb-2 transition-colors"
             >
-              <ChevronLeft className="w-6 h-6" />
+              <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-1" />
+              Back
             </button>
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">Notifications</h1>
-              <p className="text-gray-600 mt-1">Manage and view all your notifications</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-        {/* Filter Tabs */}
-        <div className="flex gap-2 mb-6 border-b border-gray-200">
-          {(['all', 'unread', 'read'] as const).map((filterOption) => (
-            <button
-              key={filterOption}
-              onClick={() => {
-                setFilter(filterOption);
-                setPage(0);
-              }}
-              className={cn(
-                'px-4 py-2 font-medium text-sm border-b-2 transition-colors',
-                filter === filterOption
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-600 hover:text-gray-900'
+            <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate flex items-center gap-3">
+              Notifications
+              {unreadCount > 0 && (
+                <span className="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-medium bg-red-100 text-red-800">
+                  {unreadCount} New
+                </span>
               )}
-            >
-              {filterOption.charAt(0).toUpperCase() + filterOption.slice(1)}
-            </button>
-          ))}
+            </h2>
+          </div>
+          <div className="mt-4 flex md:mt-0 md:ml-4">
+            {unreadCount > 0 && (
+              <button
+                onClick={handleMarkAllAsRead}
+                disabled={markAllAsReadMutation.isPending}
+                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+              >
+                <Check className="mr-2 -ml-1 h-5 w-5 text-gray-500" />
+                {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all as read'}
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Loading State */}
-        {isLoading && (
-          <div className="text-center py-12">
-            <p className="text-gray-600">Loading notifications...</p>
-          </div>
-        )}
-
-        {/* Error State */}
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-red-800 font-medium">Failed to load notifications</p>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!isLoading && !error && filteredNotifications.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-gray-600 mb-2">No {filter !== 'all' ? filter : ''} notifications</p>
-            <p className="text-gray-500 text-sm">
-              You're all caught up! Check back later for new updates.
-            </p>
-          </div>
-        )}
-
-        {/* Notifications List */}
-        {!isLoading && !error && filteredNotifications.length > 0 && (
-          <div className="space-y-3">
-            {filteredNotifications.map((notification) => (
-              <div
-                key={notification.id}
-                className={cn(
-                  'bg-white border rounded-lg p-4 hover:shadow-md transition-shadow',
-                  !notification.read_at ? 'border-blue-200 bg-blue-50' : 'border-gray-200'
-                )}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  {/* Content */}
+        {/* Content */}
+        <div className="bg-white shadow overflow-hidden sm:rounded-md">
+          {isLoading ? (
+            <div className="p-12 text-center text-gray-500">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
+              <p>Loading notifications...</p>
+            </div>
+          ) : notifications.length > 0 ? (
+            <ul className="divide-y divide-gray-200">
+              {notifications.map((notification) => (
+                <li key={notification.id}>
                   <div
-                    className="flex-1 cursor-pointer"
-                    onClick={() => handleNotificationClick(notification.id, notification.link_url)}
+                    onClick={() => handleNotificationClick(notification)}
+                    className={cn(
+                      'block hover:bg-gray-50 transition duration-150 ease-in-out cursor-pointer',
+                      !notification.read_at && 'bg-blue-50'
+                    )}
                   >
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3
-                        className={cn(
-                          'text-base',
-                          !notification.read_at ? 'font-semibold text-gray-900' : 'font-normal text-gray-700'
-                        )}
-                      >
-                        {notification.title}
-                      </h3>
-                      <span
-                        className={cn(
-                          'px-2 py-1 text-xs font-medium rounded',
-                          getNotificationTypeColor(notification.notification_type)
-                        )}
-                      >
-                        {notification.notification_type.replace('_', ' ')}
-                      </span>
+                    <div className="px-4 py-4 sm:px-6">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center overflow-hidden">
+                          <div className={cn(
+                            "flex-shrink-0 p-2 rounded-full mr-4",
+                            !notification.read_at ? "bg-blue-100 text-blue-600" : "bg-gray-100 text-gray-500"
+                          )}>
+                            <Bell className="h-5 w-5" />
+                          </div>
+                          <div className="truncate">
+                            <p className={cn(
+                              "text-sm font-medium truncate",
+                              !notification.read_at ? "text-blue-600" : "text-gray-900"
+                            )}>
+                              {notification.title}
+                            </p>
+                            {notification.body && (
+                              <p className="mt-1 text-sm text-gray-500 truncate">{notification.body}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="ml-2 flex-shrink-0 flex items-center gap-4">
+                          <p className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                            {formatRelativeTime(notification.created_at)}
+                          </p>
+                          <button
+                            onClick={(e) => handleDelete(e, notification.id)}
+                            className="p-1 rounded-full text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            title="Delete notification"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-
-                    {notification.body && (
-                      <p className="text-gray-600 text-sm mb-2">{notification.body}</p>
-                    )}
-
-                    <p className="text-gray-500 text-xs">{formatRelativeTime(notification.created_at)}</p>
                   </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center gap-2">
-                    {!notification.read_at && (
-                      <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0" />
-                    )}
-
-                    <button
-                      onClick={() => handleDelete(notification.id)}
-                      disabled={deleteNotificationMutation.isPending}
-                      className="p-2 text-gray-400 hover:text-red-600 rounded hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      aria-label="Delete notification"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Pagination */}
-        {!isLoading && !error && filteredNotifications.length > 0 && (
-          <div className="mt-8 flex justify-center gap-2">
-            <button
-              onClick={() => setPage(Math.max(0, page - 1))}
-              disabled={page === 0}
-              className="p-2 rounded hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-              aria-label="Previous page"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-
-            <span className="flex items-center px-4 text-sm text-gray-600">
-              Page {page + 1}
-            </span>
-
-            <button
-              onClick={() => setPage(page + 1)}
-              className="p-2 rounded hover:bg-gray-200"
-              aria-label="Next page"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </div>
-        )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-center py-16 px-4">
+              <Bell className="mx-auto h-12 w-12 text-gray-400" />
+              <h3 className="mt-2 text-sm font-medium text-gray-900">No notifications</h3>
+              <p className="mt-1 text-sm text-gray-500">You're all caught up! New updates will appear here.</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
+

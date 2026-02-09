@@ -12,18 +12,20 @@ interface FileUploadGradingViewProps {
     question: any
     answer: any
     onGradeChange: (points: number | null, feedback: string) => void
+    isReadOnly?: boolean
 }
 
-export function FileUploadGradingView({ question, answer, onGradeChange }: FileUploadGradingViewProps) {
+export function FileUploadGradingView({ question, answer, onGradeChange, isReadOnly = false }: FileUploadGradingViewProps) {
     const [points, setPoints] = useState<number | string>(answer?.points_awarded ?? '')
     const [feedback, setFeedback] = useState<string>(answer?.feedback ?? '')
 
     useEffect(() => {
         setPoints(answer?.points_awarded ?? '')
         setFeedback(answer?.feedback ?? '')
-    }, [answer?.id])
+    }, [answer?.points_awarded, answer?.feedback, answer?.id])
 
     const handlePointsChange = (val: string) => {
+        if (isReadOnly) return
         if (val === '') {
             setPoints('')
             onGradeChange(null, feedback)
@@ -37,12 +39,14 @@ export function FileUploadGradingView({ question, answer, onGradeChange }: FileU
     }
 
     const handleFeedbackChange = (val: string) => {
+        if (isReadOnly) return
         setFeedback(val)
         const pointsNum = points === '' ? null : (typeof points === 'number' ? points : null)
         onGradeChange(pointsNum, val)
     }
 
     const handleTemplateSelect = (text: string) => {
+        if (isReadOnly) return
         handleFeedbackChange(text)
     }
 
@@ -113,6 +117,7 @@ export function FileUploadGradingView({ question, answer, onGradeChange }: FileU
                             max={question.points}
                             value={points}
                             onChange={(e) => handlePointsChange(e.target.value)}
+                            disabled={isReadOnly}
                             className={`text-lg font-bold w-24 ${points === '' ? 'border-red-300 ring-red-200' : ''}`}
                         />
                         <span className="text-muted-foreground text-sm">/ {question.points}</span>
@@ -128,15 +133,18 @@ export function FileUploadGradingView({ question, answer, onGradeChange }: FileU
                         placeholder="Enter feedback for the student..."
                         value={feedback}
                         onChange={(e) => handleFeedbackChange(e.target.value)}
+                        disabled={isReadOnly}
                         className="min-h-[100px]"
                     />
 
-                    <div className="w-full">
-                        <FeedbackTemplateSelector
-                            onSelectTemplate={handleTemplateSelect}
-                            currentFeedbackText={feedback}
-                        />
-                    </div>
+                    {!isReadOnly && (
+                        <div className="w-full">
+                            <FeedbackTemplateSelector
+                                onSelectTemplate={handleTemplateSelect}
+                                currentFeedbackText={feedback}
+                            />
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

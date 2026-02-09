@@ -43,7 +43,7 @@ import {
 import type { Module, ModuleFile } from '@/types/course';
 import { cn } from '@/lib/utils';
 import { useUploadProgress } from '@/hooks/use-upload-progress';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/auth';
 import { AccessibleModal } from '@/components/ui/AccessibleModal';
 import { VideoPlayer } from '@/components/module/VideoPlayer';
 import { RegionalContentManager } from './RegionalContentManager';

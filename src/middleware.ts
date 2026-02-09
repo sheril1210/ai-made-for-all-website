@@ -27,6 +27,7 @@ const PROTECTED_ROUTE_PREFIXES = [
   '/parent',
   '/professional',
   '/onboarding',
+  // '/notifications',
 ]
 
 function isPublicRoute(pathname: string): boolean {
@@ -39,12 +40,22 @@ function isProtectedRoute(pathname: string): boolean {
 
 export async function middleware(request: NextRequest) {
   try {
-    // 1. Validate Environment Variables
+    const { pathname } = request.nextUrl
+    console.log(`[DEBUG] Middleware START: ${pathname}`);
+
+    if (pathname.startsWith('/notifications')) {
+      console.log(`[DEBUG] Notifications route accessed. Cookies present: ${request.cookies.getAll().length}`);
+    }
+
+    // 1. Allow public routes immediately
+    if (isPublicRoute(pathname)) {
+      console.log(`[DEBUG] Public route allowed: ${pathname}`);
+      return NextResponse.next();
+    }
+
+    // 2. Validate Environment Variables
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       console.error('Middleware: Missing Supabase environment variables');
-      // If critical env vars are missing, we can't do auth. 
-      // Allow request to proceed but log error? Or crash?
-      // Better to return response but maybe with a header indicating error
       return NextResponse.next();
     }
 
@@ -101,29 +112,50 @@ export async function middleware(request: NextRequest) {
       }
     )
 
-    const { pathname } = request.nextUrl
-    console.log('Middleware running for:', pathname);
 
-    // Allow public routes
-    if (isPublicRoute(pathname)) {
-      console.log('Public route, allowing access');
-      return response
+    // Check for session using getUser() which validates the token on the server
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+
+    console.log(`[DEBUG] Cookie names: ${request.cookies.getAll().map(c => c.name).join(', ')}`);
+    if (user) {
+      console.log(`[DEBUG] Middleware: User found: ${user.id} (${user.email})`);
+    } else {
+      console.log(`[DEBUG] Middleware: No user found.`);
     }
 
-    // Check for session
-    const { data: { session } } = await supabase.auth.getSession()
+    if (authError) {
+      // Only log error if not 'Auth session missing!' which is expected for unauth users
+      if (authError.message !== 'Auth session missing!') {
+        console.log(`[DEBUG] getUser error: ${authError.message}`);
+      } else {
+        console.log(`[DEBUG] getUser error: Auth session missing! (Expected for unauthenticated requests)`);
+      }
+    }
+
+    // Helper to preserve cookies on redirect
+    const redirect = (url: URL) => {
+      const redirectResponse = NextResponse.redirect(url)
+      // Copy cookies from the 'response' object (which tracks updates) to the redirect response
+      response.cookies.getAll().forEach(cookie => {
+        redirectResponse.cookies.set(cookie.name, cookie.value, cookie)
+      })
+      return redirectResponse
+    }
 
     // Redirect to login if not authenticated and trying to access protected route
-    if (!session && isProtectedRoute(pathname)) {
+    if (!user && isProtectedRoute(pathname)) {
+      console.log(`[DEBUG] Redirecting to login (No Valid User) for path: ${pathname}`);
       const redirectUrl = new URL('/login', request.url)
       redirectUrl.searchParams.set('redirect', pathname)
-      return NextResponse.redirect(redirectUrl)
+      return redirect(redirectUrl) // Use the helper to ensure cookies are passed if any were set
     }
 
     // If authenticated, check account status, soft-delete, and roles
-    if (session) {
+    if (user) {
+      console.log(`[DEBUG] User Authenticated: ${user.id} | Path: ${pathname}`);
+
       // Fetch profile and roles in one query
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('profiles')
         .select(`
           account_status, 
@@ -132,16 +164,21 @@ export async function middleware(request: NextRequest) {
             roles!left(name)
           )
         `)
-        .eq('id', session.user.id)
+        .eq('id', user.id)
         .is('profile_roles.deleted_at', null)
         .single()
 
+      if (profileError) {
+        console.error('[DEBUG] Middleware profile fetch error:', profileError);
+      }
+
       // If account is soft-deleted, sign out and redirect to login
       if (profile?.deleted_at) {
+        console.log('[DEBUG] Redirecting to login: Account soft-deleted');
         await supabase.auth.signOut()
         const redirectUrl = new URL('/login', request.url)
         redirectUrl.searchParams.set('error', 'account_deactivated')
-        return NextResponse.redirect(redirectUrl)
+        return redirect(redirectUrl)
       }
 
       const roles: string[] = (profile as any)?.profile_roles?.map((pr: any) => pr.roles?.name).filter(Boolean) || []
@@ -149,12 +186,12 @@ export async function middleware(request: NextRequest) {
 
       // 1. Handle pending parental consent
       if (status === 'pending_parental_consent') {
-        // Allowed to /profile, /consent-pending, and the request form itself
         const allowedPaths = ['/profile', '/consent-pending', '/onboarding/parental-consent']
         const isAllowed = allowedPaths.some(path => pathname === path) || pathname.startsWith('/api/')
 
         if (!isAllowed) {
-          return NextResponse.redirect(new URL('/consent-pending', request.url))
+          console.log('[DEBUG] Redirecting to consent-pending');
+          return redirect(new URL('/consent-pending', request.url))
         }
         return response
       }
@@ -162,7 +199,8 @@ export async function middleware(request: NextRequest) {
       // 2. Handle pending age verification (for students)
       if (status === 'pending_age_verification') {
         if (pathname !== '/onboarding/age-verification' && !pathname.startsWith('/api/')) {
-          return NextResponse.redirect(new URL('/onboarding/age-verification', request.url))
+          console.log('[DEBUG] Redirecting to age-verification');
+          return redirect(new URL('/onboarding/age-verification', request.url))
         }
         return response
       }
@@ -170,31 +208,36 @@ export async function middleware(request: NextRequest) {
       // 3. RBAC checks for protected routes
       if (pathname.startsWith('/admin')) {
         if (!roles.includes('admin') && !roles.includes('professional')) {
-          return NextResponse.redirect(new URL('/', request.url))
+          console.log('[DEBUG] Redirecting non-admin from /admin');
+          return redirect(new URL('/', request.url))
         }
       }
 
       if (pathname.startsWith('/dashboard/student')) {
         if (!roles.includes('student')) {
-          return NextResponse.redirect(new URL('/dashboard', request.url))
+          console.log('[DEBUG] Redirecting non-student from /dashboard/student');
+          return redirect(new URL('/dashboard', request.url))
         }
       }
 
       if (pathname.startsWith('/teacher') || pathname.startsWith('/dashboard/teacher')) {
         if (!roles.includes('teacher')) {
-          return NextResponse.redirect(new URL('/dashboard', request.url))
+          console.log('[DEBUG] Redirecting non-teacher from /teacher');
+          return redirect(new URL('/dashboard', request.url))
         }
       }
 
       if (pathname.startsWith('/dashboard/parent')) {
         if (!roles.includes('parent')) {
-          return NextResponse.redirect(new URL('/dashboard', request.url))
+          console.log('[DEBUG] Redirecting non-parent from /dashboard/parent');
+          return redirect(new URL('/dashboard', request.url))
         }
       }
 
       if (pathname.startsWith('/dashboard/professional')) {
         if (!roles.includes('professional')) {
-          return NextResponse.redirect(new URL('/dashboard', request.url))
+          console.log('[DEBUG] Redirecting non-professional from /dashboard/professional');
+          return redirect(new URL('/dashboard', request.url))
         }
       }
     }
@@ -202,7 +245,7 @@ export async function middleware(request: NextRequest) {
     return response
   } catch (err) {
     console.error('Middleware Error:', err);
-    return NextResponse.next();
+    return NextResponse.next(); // Fail open if critical error, or redirect to error page
   }
 }
 

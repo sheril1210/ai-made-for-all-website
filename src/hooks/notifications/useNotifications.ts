@@ -36,8 +36,9 @@ export interface Notification {
  * @param offset - Pagination offset (default: 0)
  * @returns React Query result with notifications
  */
-export function useNotifications(userId: string, limit = 10, offset = 0) {
+export function useNotifications(userId: string, limit = 10, offset = 0, options: { enabled?: boolean } = {}) {
   return useQuery<Notification[]>({
+    enabled: options.enabled,
     queryKey: ['notifications', userId, limit, offset],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -63,8 +64,9 @@ export function useNotifications(userId: string, limit = 10, offset = 0) {
  * @param userId - User ID
  * @returns React Query result with unread count
  */
-export function useUnreadNotificationCount(userId: string) {
+export function useUnreadNotificationCount(userId: string, options: { enabled?: boolean } = {}) {
   return useQuery<number>({
+    enabled: options.enabled,
     queryKey: ['notifications-unread-count', userId],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('get_unread_notification_count', {

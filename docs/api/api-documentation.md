@@ -54,28 +54,24 @@ Content-Type: application/json
 }
 
 Response:
-{
-  "user": { "id": "...", "email": "user@example.com" },
-  "session": { "access_token": "...", "refresh_token": "..." }
-}
-```
+Authentication is handled via Supabase Auth. Client-side authentication uses the Supabase Client SDK, while server-side validation is performed via Middleware and Server Actions.
 
-### Sign In
-```
-POST /auth/login
-Content-Type: application/json
+### User Authentication
+Authentication and authorization are managed through `@supabase/auth-js` and `@supabase/ssr`.
 
-{
-  "email": "user@example.com",
-  "password": "secure_password_123"
-}
+- **Login Path:** `/login`
+- **Signup Path:** `/signup`
+- **Reset Password:** `/reset-password`
 
-Response:
-{
-  "user": { "id": "...", "email": "user@example.com" },
-  "session": { "access_token": "...", "refresh_token": "..." }
-}
-```
+### API Authentication
+Authenticated API routes expect a session cookie or a Bearer token in the `Authorization` header.
+
+#### [DEPRECATED] Sign In
+> [!NOTE]
+> The following API endpoints are documented for reference but authentication should primarily be handled via the Supabase Client SDK.
+
+- **POST** `/login` (Managed by Next.js)
+- **POST** `/signup` (Managed by Next.js)
 
 ### Token Usage
 Include the access token in all subsequent requests:

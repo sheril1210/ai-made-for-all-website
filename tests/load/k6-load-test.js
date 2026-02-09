@@ -83,7 +83,7 @@ export default function (data) {
 function studentDashboardFlow() {
   group('Student Dashboard Flow', () => {
     // Login
-    const loginRes = http.post(`${BASE_URL}/api/auth/login`, {
+    const loginRes = http.post(`${BASE_URL}/login`, {
       email: `student${Math.floor(Math.random() * 1000)}@example.com`,
       password: 'password123',
     }, {
@@ -166,7 +166,7 @@ function studentDashboardFlow() {
 function assessmentSubmissionFlow() {
   group('Assessment Submission Flow', () => {
     // Login
-    const loginRes = http.post(`${BASE_URL}/api/auth/login`, {
+    const loginRes = http.post(`${BASE_URL}/login`, {
       email: `student${Math.floor(Math.random() * 1000 + 1000)}@example.com`,
       password: 'password123',
     }, {
@@ -239,7 +239,7 @@ function assessmentSubmissionFlow() {
 function teacherManagementFlow() {
   group('Teacher Management Flow', () => {
     // Login as teacher
-    const loginRes = http.post(`${BASE_URL}/api/auth/login`, {
+    const loginRes = http.post(`${BASE_URL}/login`, {
       email: `teacher${Math.floor(Math.random() * 100)}@example.com`,
       password: 'password123',
       role: 'teacher',

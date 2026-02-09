@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Shield, User, LogOut, Settings, ChevronDown, Bell } from 'lucide-react';
+import { Shield, User, LogOut, Settings, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 export function Navbar() {
     const supabase = createClient();
@@ -75,10 +76,7 @@ export function Navbar() {
 
                 {/* User Section */}
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="icon" className="rounded-xl text-slate-400 hover:bg-slate-50 relative">
-                        <Bell className="w-5 h-5" />
-                        <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full border-2 border-white" />
-                    </Button>
+                    <NotificationBell />
 
                     <div className="h-8 w-px bg-slate-100 hidden sm:block" />
 
