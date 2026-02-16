@@ -60,14 +60,13 @@ export function DreyfusStageIndicator({
               <div
                 className={`
                 flex items-center justify-center w-14 h-14 rounded-full font-bold text-2xl
-                transition-all duration-300
-                ${
-                  status === 'completed'
+                transition-all duration-200
+                ${status === 'completed'
                     ? 'bg-green-100 text-green-700 border-2 border-green-500'
                     : status === 'current'
                       ? 'bg-blue-100 text-blue-700 border-2 border-blue-500 ring-2 ring-blue-300'
                       : 'bg-gray-100 text-gray-500 border-2 border-gray-300 opacity-60'
-                }
+                  }
                 `}
               >
                 {status === 'completed' && '✅'}

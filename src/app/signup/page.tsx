@@ -137,6 +137,8 @@ export default function SignupPage() {
         router.push('/admin/users')
       } else if (validatedData.role === 'parent') {
         router.push('/dashboard/parent')
+      } else if (validatedData.role === 'professional') {
+        router.push('/my-learning/analytics')
       } else {
         router.push('/dashboard')
       }

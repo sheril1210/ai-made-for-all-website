@@ -16,6 +16,8 @@ import { DreyfusStage } from '@/types/course'
 import { getCoursePrerequisites } from '@/lib/db/course-prerequisites'
 import { ChevronLeft, Search } from 'lucide-react'
 import Link from 'next/link'
+import fs from 'fs'
+import path from 'path'
 import './courses.css'
 
 export const revalidate = 60 // ISR: Revalidate every 60 seconds
@@ -60,17 +62,31 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
   }
 
   // Fetch data in parallel
-  const [coursesData, enrollmentsData] = await Promise.all([
-    listCourses(filters),
-    user ? getUserEnrollments(user.id) : Promise.resolve({ data: [] }),
+  const [coursesData, enrollmentsData, stageReqsData] = await Promise.all([
+    listCourses(filters, supabase),
+    user ? getUserEnrollments(user.id, supabase) : Promise.resolve({ data: [] }),
+    supabase.from('dreyfus_stage_requirements').select('stage, required_courses, required_assessments')
   ])
 
   const courses = coursesData.data || []
   const totalCount = coursesData.count || 0
   const userEnrollments = enrollmentsData.data || []
+  const stageRequirements = stageReqsData.data || []
+
+  // Create lookup for requirements
+  const stageReqMap = new Map()
+  stageRequirements.forEach(req => {
+    stageReqMap.set(req.stage, {
+      required_courses: req.required_courses,
+      required_assessments: req.required_assessments
+    })
+  })
 
   const completedCourseIds = new Set(
     userEnrollments.filter(e => e.status === 'completed').map(e => e.course_id)
+  )
+  const certificateCourseIds = new Set(
+    userEnrollments.filter(e => e.certificates && e.certificates.length > 0).map(e => e.course_id)
   )
   const enrolledCourseIds = new Set(userEnrollments.map((e) => e.course_id))
 
@@ -79,11 +95,99 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
     courses.map(course => getCoursePrerequisites(course.id, supabase))
   )
 
+  // Fetch user's Dreyfus progression
+  const { data: progression } = user
+    ? await supabase.from('dreyfus_progression').select('current_stage').eq('user_id', user.id).maybeSingle()
+    : { data: null }
+
+  // Check if user is admin/professional to bypass locks
+  const { data: isAdmin } = user
+    ? await supabase.rpc('is_admin')
+    : { data: false }
+
+  const stageHierarchy: Record<string, number> = {
+    beginner: 1,
+    intermediate: 2,
+    competent: 3,
+    proficient: 4,
+    expert: 5,
+  }
+
+  const userStageLevel = progression ? (stageHierarchy[progression.current_stage] || 1) : 1
+
+  // Calculate the highest stage the user has actually interacted with
+  // MUST look at all enrollments, not just those visible on current page
+  let maxInteractedStageLevel = userStageLevel
+
+  if (user && enrolledCourseIds.size > 0) {
+    const { data: enrolledStages } = await supabase
+      .from('courses')
+      .select('dreyfus_stage')
+      .in('id', Array.from(enrolledCourseIds))
+
+    enrolledStages?.forEach(course => {
+      const level = stageHierarchy[course.dreyfus_stage as string] || 1
+      if (level > maxInteractedStageLevel) {
+        maxInteractedStageLevel = level
+      }
+    })
+  }
+
+  const effectiveStageLevel = maxInteractedStageLevel
+
+  // DEBUG LOGGING
+  if (user) {
+    const logData = [
+      `[DEBUG] User: ${user.id}`,
+      `[DEBUG] Progression: ${JSON.stringify(progression)}`,
+      `[DEBUG] UserStageLevel: ${userStageLevel}`,
+      `[DEBUG] EffectiveStageLevel: ${effectiveStageLevel}`,
+      `[DEBUG] CompletedCourseIds: ${Array.from(completedCourseIds).join(',')}`,
+      `[DEBUG] IsAdmin: ${isAdmin}`
+    ].join('\n') + '\n';
+    try {
+      fs.appendFileSync(path.join(process.cwd(), 'server_debug.log'), logData);
+    } catch (e) { }
+  }
+
   const courseLockMap = new Map<string, boolean>()
   courses.forEach((course, index) => {
     const coursePrereqs = allPrerequisites[index]
-    const isLocked = coursePrereqs.length > 0 &&
+
+    const isEnrolled = enrolledCourseIds.has(course.id)
+    const isCompleted = completedCourseIds.has(course.id)
+
+    // Check Prerequisite Locking
+    const isPrereqLocked = coursePrereqs.length > 0 &&
       !coursePrereqs.every(prereq => completedCourseIds.has(prereq.prerequisite_course_id))
+
+    // Check Stage Locking
+    const courseStageLevel = stageHierarchy[course.dreyfus_stage as string] || 1
+    // A stage is locked only if:
+    // 1. Effective user level is lower than course level
+    // 2. AND user is not already enrolled or completed it
+    const isStageLocked = courseStageLevel > effectiveStageLevel && !isEnrolled && !isCompleted
+
+    // Final Lock Determination:
+    // 1. Admins NEVER locked out.
+    // 2. Enrolled or Completed courses are NEVER locked in the UI.
+    // 3. Otherwise, locked if prerequisites are missing OR it's a higher stage.
+    const isLocked = !isAdmin && !isEnrolled && !isCompleted && (isPrereqLocked || isStageLocked)
+
+    // DEBUG LOGGING per course
+    if (user && course.title.includes('Unsupervised')) {
+      const courseLog = [
+        `[DEBUG] Course: ${course.title}`,
+        `[DEBUG] courseStageLevel: ${courseStageLevel}`,
+        `[DEBUG] isPrereqLocked: ${isPrereqLocked}`,
+        `[DEBUG] isStageLocked: ${isStageLocked}`,
+        `[DEBUG] isLocked: ${isLocked}`
+      ].join('\n') + '\n';
+      try {
+        fs.appendFileSync(path.join(process.cwd(), 'server_debug.log'), courseLog);
+      } catch (e) { }
+    }
+
     courseLockMap.set(course.id, isLocked)
   })
 
@@ -130,6 +234,11 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
             {searchParams.search && (
               <span className="text-indigo-600 ml-1">for "{searchParams.search}"</span>
             )}
+            {progression && (
+              <span className="ml-2 px-2 py-0.5 bg-green-50 text-green-700 rounded-full border border-green-100">
+                Current Stage: {progression.current_stage}
+              </span>
+            )}
           </h2>
           <div className="h-px flex-1 mx-6 bg-slate-100 hidden sm:block"></div>
         </div>
@@ -154,6 +263,9 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
                     isEnrolled={enrolledCourseIds.has(course.id)}
                     isAuthenticated={!!user}
                     isLocked={courseLockMap.get(course.id)}
+                    isCompleted={completedCourseIds.has(course.id)}
+                    hasCertificate={certificateCourseIds.has(course.id)}
+                    requirements={stageReqMap.get(course.dreyfus_stage as string)}
                   />
                 </div>
               ))}

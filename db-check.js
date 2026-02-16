@@ -33,13 +33,19 @@ async function check() {
             console.log('No profiles found.');
         }
 
-        console.log('Checking auth users...');
-        const { data: { users }, error: uError } = await supabase.auth.admin.listUsers();
-        if (uError) {
-            console.error('Error listing users:', uError);
+        console.log('Checking certificates table for columns...');
+        const { data: certs, error: certError } = await supabase
+            .from('certificates')
+            .select('*')
+            .limit(1);
+
+        if (certError) {
+            console.error('Error fetching certificates:', certError);
+        } else if (certs && certs.length > 0) {
+            console.log('First certificate:', certs[0]);
+            console.log('Columns:', Object.keys(certs[0]));
         } else {
-            console.log('Auth users count:', users.length);
-            console.log('First user email:', users[0]?.email);
+            console.log('No certificates found, unable to inspect columns directly.');
         }
     } catch (e) {
         console.error('Unexpected error:', e);

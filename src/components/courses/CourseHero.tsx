@@ -4,22 +4,27 @@ import React, { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Course, DreyfusStage } from '@/types/course'
+import { Course, DreyfusStage, CourseWithDetails } from '@/types/course'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Users, Clock, BookOpen, Heart, Play, CheckCircle2 } from 'lucide-react'
+import { Users, Clock, BookOpen, Heart, Play, CheckCircle2, Lock, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { enrollInCourse } from '@/lib/actions/enrollment'
 import { AccessibleModal, AccessibleAlert } from '@/components/ui/AccessibleModal'
 
 interface CourseHeroProps {
-    course: Course
+    course: CourseWithDetails | any
     isEnrolled: boolean
     isAuthenticated: boolean
     initialError?: string
+    isLocked?: boolean
+    requirements?: {
+        required_courses: number
+        required_assessments: number
+    }
 }
 
-export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }: CourseHeroProps) {
+export function CourseHero({ course, isEnrolled, isAuthenticated, initialError, isLocked, requirements }: CourseHeroProps) {
     // Map error codes to messages
     const getErrorMessage = (code?: string) => {
         if (code === 'no-modules') return "This course is currently under development and has no content available yet."
@@ -32,6 +37,7 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
     const [warnings, setWarnings] = useState<string[]>([])
     const [showWarningModal, setShowWarningModal] = useState(false)
     const [showErrorModal, setShowErrorModal] = useState(false)
+    const [showReqModal, setShowReqModal] = useState(false)
     const [pendingRedirect, setPendingRedirect] = useState<string | null>(null)
     const router = useRouter()
 
@@ -52,7 +58,21 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
         expert: 'bg-red-100 text-red-800',
     }
 
+    const stageHierarchy: Record<string, string> = {
+        'intermediate': 'Beginner',
+        'competent': 'Intermediate',
+        'proficient': 'Competent',
+        'expert': 'Proficient'
+    }
+
+    const prevStage = stageHierarchy[course.dreyfus_stage] || 'lower level'
+
     const handleEnroll = async () => {
+        if (isLocked) {
+            setShowReqModal(true)
+            return
+        }
+
         if (!isAuthenticated) {
             router.push(`/login?redirect=/courses/${course.slug}`)
             return
@@ -100,42 +120,11 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
     }
 
     return (
-        <section className="relative overflow-hidden rounded-[2.5rem] bg-white border border-slate-100 shadow-2xl transition-all hover:border-indigo-100">
-            {/* ... rest of jsx ... */}
-
+        <section className={cn(
+            "relative overflow-hidden rounded-[2.5rem] bg-white border border-slate-100 shadow-2xl transition-all hover:border-indigo-100",
+            isLocked && "opacity-90"
+        )}>
             {/* Error Modal for No Content */}
-            <AccessibleModal
-                isOpen={showErrorModal}
-                onClose={() => setShowErrorModal(false)}
-                title="Course Content Unavailable"
-            >
-                <div className="space-y-4">
-                    <div className="flex items-center gap-4 text-rose-600 bg-rose-50 p-4 rounded-2xl border border-rose-100">
-                        <div className="p-2 bg-rose-100 rounded-lg">
-                            <BookOpen size={24} />
-                        </div>
-                        <div className="space-y-1">
-                            <p className="font-black uppercase tracking-tight text-sm">Under Development</p>
-                            <p className="text-sm font-medium text-rose-800">
-                                This course does not have any modules published yet.
-                            </p>
-                        </div>
-                    </div>
-                    <p className="text-slate-500 text-sm leading-relaxed">
-                        The "Start Learning" flow cannot proceed because there is no content to display.
-                        Please contact the course administrator to add modules.
-                    </p>
-                    <div className="flex justify-end pt-4">
-                        <Button
-                            onClick={() => setShowErrorModal(false)}
-                            className="bg-slate-900 text-white font-bold rounded-xl"
-                        >
-                            Close
-                        </Button>
-                    </div>
-                </div>
-            </AccessibleModal>
-
             <AccessibleModal
                 isOpen={showErrorModal}
                 onClose={() => setShowErrorModal(false)}
@@ -177,7 +166,10 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
                             alt={course.title}
                             fill
                             unoptimized
-                            className="object-cover transition-transform duration-700 group-hover:scale-110"
+                            className={cn(
+                                "object-cover transition-transform duration-700",
+                                !isLocked && "group-hover:scale-110"
+                            )}
                             priority
                         />
                     ) : (
@@ -185,10 +177,20 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
                             <BookOpen size={64} />
                         </div>
                     )}
-                    <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors" />
-                    {!isEnrolled && (
+                    <div className={cn(
+                        "absolute inset-0 transition-colors",
+                        isLocked ? "bg-black/40 backdrop-blur-[2px]" : "bg-black/20 group-hover:bg-black/10"
+                    )} />
+
+                    {isLocked ? (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="bg-white/95 p-5 rounded-full shadow-2xl">
+                                <Lock className="h-10 w-10 text-slate-700" />
+                            </div>
+                        </div>
+                    ) : !isEnrolled && (
                         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                            <div className="w-16 h-16 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-indigo-600 shadow-xl cursor-not-allowed">
+                            <div className="w-16 h-16 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-indigo-600 shadow-xl cursor-pointer">
                                 <Play fill="currentColor" size={24} className="ml-1" />
                             </div>
                         </div>
@@ -201,39 +203,48 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
                         <Badge
                             variant="secondary"
                             className={cn(
-                                "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border-transparent",
-                                dreyfusColors[course.dreyfus_stage as keyof typeof dreyfusColors] || 'bg-slate-100 text-slate-600'
+                                "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border-transparent flex items-center gap-1.5",
+                                isLocked
+                                    ? "bg-slate-200 text-slate-600 border border-slate-300"
+                                    : dreyfusColors[course.dreyfus_stage as keyof typeof dreyfusColors] || 'bg-slate-100 text-slate-600'
                             )}
                         >
-                            {course.dreyfus_stage}
+                            {isLocked && <Lock size={12} />}
+                            {isLocked ? `${course.dreyfus_stage} Required` : course.dreyfus_stage}
                         </Badge>
-                        {course.age_group.map((group) => (
+                        {course.age_group.map((group: string) => (
                             <Badge key={group} variant="outline" className="text-[10px] font-black uppercase tracking-widest border-slate-200 text-slate-500">
                                 {group}
                             </Badge>
                         ))}
                     </div>
 
-                    <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 leading-[1.1]">
+                    <h1 className={cn(
+                        "text-3xl sm:text-4xl font-black tracking-tight leading-[1.1]",
+                        isLocked ? "text-slate-500" : "text-slate-900"
+                    )}>
                         {course.title}
                     </h1>
 
-                    <p className="text-base text-slate-500 font-medium leading-relaxed italic border-l-4 border-indigo-100 pl-4">
+                    <p className={cn(
+                        "text-base font-medium leading-relaxed italic border-l-4 border-indigo-100 pl-4",
+                        isLocked ? "text-slate-400" : "text-slate-500"
+                    )}>
                         {course.short_description}
                     </p>
 
                     <div className="flex flex-wrap items-center gap-6 py-2 border-y border-slate-50">
                         <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
                             <Users size={16} className="text-indigo-400" />
-                            <span>1,234 enrolled</span>
+                            <span>{course.enrollment_count?.toLocaleString() || '0'} enrolled</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
                             <Clock size={16} className="text-indigo-400" />
-                            <span>6 Weeks</span>
+                            <span>Self-Paced</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
                             <BookOpen size={16} className="text-indigo-400" />
-                            <span>12 Modules</span>
+                            <span>Certified</span>
                         </div>
                     </div>
 
@@ -241,7 +252,7 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
                         {isEnrolled ? (
                             <Button asChild className="h-14 px-8 bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-indigo-200 group">
                                 <Link href={`/courses/${course.slug}/learn`}>
-                                    Enroll Now
+                                    Go to Classroom
                                     <Play size={18} className="ml-2 group-hover:translate-x-1 transition-transform" />
                                 </Link>
                             </Button>
@@ -249,15 +260,38 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
                             <Button
                                 onClick={handleEnroll}
                                 disabled={isEnrolling}
-                                className="h-14 px-8 bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-indigo-200"
+                                className={cn(
+                                    "h-14 px-8 font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl",
+                                    isLocked
+                                        ? "bg-slate-100 text-slate-400 border border-slate-200 shadow-none cursor-not-allowed"
+                                        : "bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-200"
+                                )}
                             >
-                                {isEnrolling ? 'Enrolling...' : 'Enroll Now'}
+                                {isLocked ? (
+                                    <>
+                                        <Lock size={18} className="mr-2" />
+                                        Locked
+                                    </>
+                                ) : isEnrolling ? 'Enrolling...' : 'Enroll Now'}
                             </Button>
                         )}
 
-                        <Button variant="outline" className="h-14 px-8 border-slate-200 text-slate-600 font-black uppercase tracking-widest rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all">
-                            <Heart size={18} className="mr-2" />
-                            Save for Later
+                        <Button
+                            variant="outline"
+                            className="h-14 px-8 border-slate-200 text-slate-600 font-black uppercase tracking-widest rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all"
+                            onClick={() => isLocked ? setShowReqModal(true) : null}
+                        >
+                            {isLocked ? (
+                                <>
+                                    <Info size={18} className="mr-2" />
+                                    Requirements
+                                </>
+                            ) : (
+                                <>
+                                    <Heart size={18} className="mr-2" />
+                                    Save for Later
+                                </>
+                            )}
                         </Button>
                     </div>
 
@@ -284,6 +318,64 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
             </div>
 
             <AccessibleModal
+                isOpen={showReqModal}
+                onClose={() => setShowReqModal(false)}
+                title="Stage Requirements"
+            >
+                <div className="space-y-6">
+                    <div className="flex items-center gap-4 p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+                        <div className="p-2 bg-indigo-100 rounded-xl text-indigo-600">
+                            <Lock size={24} />
+                        </div>
+                        <div>
+                            <p className="text-xs font-black uppercase tracking-widest text-indigo-400 mb-1">Unlocking Stage</p>
+                            <h4 className="text-lg font-black text-indigo-900 uppercase tracking-tight leading-none">
+                                {course.dreyfus_stage}
+                            </h4>
+                        </div>
+                    </div>
+
+                    <p className="text-sm text-slate-600 font-medium leading-relaxed">
+                        To unlock <span className="text-indigo-600 font-bold">{course.dreyfus_stage}</span> level courses, you need to reach the {course.dreyfus_stage} stage in your learning journey.
+                    </p>
+
+                    <div className="grid grid-cols-1 gap-4">
+                        <div className="flex items-center gap-3 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm">
+                            <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400">
+                                <BookOpen size={20} />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Courses Needed</p>
+                                <p className="text-sm font-bold text-slate-900">
+                                    Complete {requirements?.required_courses || 2} {prevStage} courses
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex items-center gap-3 p-4 rounded-2xl border border-slate-100 bg-white shadow-sm">
+                            <div className="h-10 w-10 flex items-center justify-center rounded-xl bg-slate-50 text-slate-400">
+                                <CheckCircle2 size={20} />
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Assessments Needed</p>
+                                <p className="text-sm font-bold text-slate-900">
+                                    Pass {requirements?.required_assessments || 4} assessments
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end pt-2">
+                        <Button
+                            onClick={() => setShowReqModal(false)}
+                            className="bg-slate-900 text-white font-black uppercase tracking-widest rounded-xl h-12 px-8 shadow-lg shadow-slate-200"
+                        >
+                            Got it
+                        </Button>
+                    </div>
+                </div>
+            </AccessibleModal>
+
+            <AccessibleModal
                 isOpen={showWarningModal}
                 onClose={() => setShowWarningModal(false)}
                 title="Course Appropriateness Warning"
@@ -307,7 +399,7 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError }
                         <Button variant="outline" onClick={() => setShowWarningModal(false)} className="rounded-xl font-bold">
                             Review Course
                         </Button>
-                        <Button onClick={handleConfirmWarning} className="bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase tracking-widest rounded-xl px-6">
+                        <Button onClick={handleConfirmWarning} className="bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase tracking-widest rounded-xl px-6 shadow-lg shadow-indigo-200">
                             Understood, Continue
                         </Button>
                     </div>

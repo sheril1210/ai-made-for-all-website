@@ -1,52 +1,48 @@
-'use client';
-
 import React, { useState, useMemo } from 'react';
-import { useParentLinkedChildren, useParentChildAnalytics } from '@/hooks/analytics/useParentAnalytics';
+import { useParentLinkedChildren, useParentChildSummary } from '@/hooks/analytics/useParentAnalytics';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Download, ExternalLink, GraduationCap, Award, BookOpen, Clock, ArrowRight, CheckCircle } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 interface ParentChildAnalyticsDashboardProps {
   parentId: string;
+  initialChildId?: string;
 }
 
 /**
  * Parent Child Progress Dashboard
  *
- * Displays child learning analytics:
+ * Displays REAL child learning analytics:
  * - Child selector for multiple children
  * - Overview metrics (courses, certificates, Dreyfus stage)
- * - Recent activity timeline (last 7 days)
- * - Course progress visualization
- * - Certificates earned
+ * - Recent activity timeline (real-time aggregates & certificates)
+ * - Course progress visualization with actual titles
+ * - Certificates earned (real records)
  * - Parent guidance tips
- *
- * Privacy Features:
- * - No Q&A content details (FR96)
- * - No full assessment questions (FR96)
- * - Only activity counts and scores shown (FR96)
- * - Age-appropriate access restrictions
- *
- * Data Source: Layer 1 (real_time_aggregates)
- * Polling: 60 seconds (AR37)
  */
-export function ParentChildAnalyticsDashboard({ parentId }: ParentChildAnalyticsDashboardProps) {
+export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: ParentChildAnalyticsDashboardProps) {
+  const router = useRouter();
   const { data: linkedChildren, isLoading: childrenLoading } = useParentLinkedChildren(parentId);
-  const [selectedChildId, setSelectedChildId] = useState<string>('');
+  const [selectedChildId, setSelectedChildId] = useState<string>(initialChildId || '');
 
-  // Set first child as default
+  // Set first child as default or use initialChildId
   React.useEffect(() => {
-    if (linkedChildren && linkedChildren.length > 0 && !selectedChildId) {
-      setSelectedChildId(linkedChildren[0]);
+    if (linkedChildren && linkedChildren.length > 0) {
+      if (initialChildId && linkedChildren.some(c => c.id === initialChildId)) {
+        setSelectedChildId(initialChildId);
+      } else if (!selectedChildId) {
+        setSelectedChildId(linkedChildren[0].id);
+      }
     }
-  }, [linkedChildren, selectedChildId]);
+  }, [linkedChildren, initialChildId, selectedChildId]);
 
-  const { data: childAnalytics, isLoading: analyticsLoading } = useParentChildAnalytics(
+  const { data, isLoading: analyticsLoading } = useParentChildSummary(
     parentId,
     selectedChildId,
   );
@@ -64,233 +60,352 @@ export function ParentChildAnalyticsDashboard({ parentId }: ParentChildAnalytics
           <p className="text-sm text-gray-500">
             Link your child's account to monitor their learning journey.
           </p>
-          <Button className="mt-6">Link Child Account</Button>
+          <Button className="mt-6" onClick={() => router.push('/dashboard/parent')}>
+            Link Child Account
+          </Button>
         </div>
       </div>
     );
   }
 
   const metrics = useMemo(() => {
-    if (!childAnalytics || childAnalytics.length === 0) {
+    if (!data) {
       return {
         totalCoursesEnrolled: 0,
         totalCoursesCompleted: 0,
-        totalCertificates: 1,
-        currentDreyfusStage: 'Beginner',
+        totalCertificates: 0,
+        currentDreyfusStage: 'Novice',
         lastActivityTime: 'Never',
       };
     }
 
-    const totalSeconds = childAnalytics.reduce((sum, a) => sum + a.seconds_spent, 0);
-    const lastActivity = childAnalytics[0]?.last_activity_at;
+    const { aggregates, progression, certificates } = data;
+
+    // Find latest activity across all courses
+    const latestTimestamp = aggregates.length > 0
+      ? Math.max(...aggregates.map(a => new Date(a.last_activity_at).getTime()))
+      : null;
 
     return {
-      totalCoursesEnrolled: childAnalytics.length,
-      totalCoursesCompleted: childAnalytics.filter((a) => a.current_progress_percentage === 100).length,
-      totalCertificates: 1,
-      currentDreyfusStage: 'Intermediate',
-      lastActivityTime: lastActivity ? formatRelativeTime(new Date(lastActivity)) : 'Never',
+      totalCoursesEnrolled: aggregates.length,
+      totalCoursesCompleted: aggregates.filter((a) => a.current_progress_percentage === 100).length,
+      totalCertificates: certificates.length,
+      currentDreyfusStage: progression?.current_stage || 'Novice',
+      lastActivityTime: latestTimestamp ? formatRelativeTime(new Date(latestTimestamp)) : 'Never',
     };
-  }, [childAnalytics]);
+  }, [data]);
 
-  const courseProgressData = childAnalytics?.map((course) => ({
-    id: course.id,
-    progress: course.current_progress_percentage,
-    modules: course.modules_completed,
-    lastAccessed: course.last_activity_at,
-  })) || [];
+  // Derive recent activity from aggregates and certificates
+  const recentActivities = useMemo(() => {
+    if (!data) return [];
+
+    const activities: { date: Date; type: string; title: string; detail?: string }[] = [];
+
+    // Add course progress updates
+    data.aggregates.forEach(agg => {
+      activities.push({
+        date: new Date(agg.last_activity_at),
+        type: 'course',
+        title: agg.courses?.title || 'Unknown Course',
+        detail: `Progress: ${agg.current_progress_percentage}% (${agg.modules_completed} modules completed)`
+      });
+    });
+
+    // Add certificate issuances
+    data.certificates.forEach(cert => {
+      activities.push({
+        date: new Date(cert.issued_date),
+        type: 'certificate',
+        title: cert.course_title,
+        detail: 'Earned Certificate'
+      });
+    });
+
+    // Sort by date descending and take top 5
+    return activities
+      .sort((a, b) => b.date.getTime() - a.date.getTime())
+      .slice(0, 5);
+  }, [data]);
 
   const parentGuidanceTips = [
     {
       icon: '🎉',
-      message: `Celebrate ${selectedChildId || 'your child'}'s achievement!`,
-      description:
-        'Your child just earned the AI Fundamentals certificate. Recognition boosts motivation and reinforces learning.',
+      message: `Celebrate Your Child's Achievement!`,
+      description: metrics.totalCertificates > 0
+        ? `Your child has earned ${metrics.totalCertificates} certificate(s). Recognition boosts motivation and reinforces learning.`
+        : 'Encourage your child to complete their first course and earn a certificate!',
     },
     {
       icon: '✅',
-      message: `${selectedChildId || 'Your child'} is doing great!`,
-      description:
-        'They have been consistently active and making excellent progress. Keep supporting their curiosity and passion.',
+      message: `Keeping Consistent`,
+      description: metrics.lastActivityTime !== 'Never'
+        ? `Recent activity shows they were active ${metrics.lastActivityTime}. Consistency is key to mastering new AI skills.`
+        : 'It looks like there hasn\'t been much activity lately. Maybe a quick learning session together would help?',
     },
   ];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
-      {/* Page Title */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">My Children's Progress</h1>
-        <p className="text-gray-600 mt-2">Monitor your child's learning journey and celebrate achievements</p>
-      </div>
-
-      {/* Child Selector */}
-      {(linkedChildren?.length || 0) > 1 && (
-        <div className="flex items-center gap-4">
-          <label className="text-sm font-medium">Select Child:</label>
-          <Select value={selectedChildId} onValueChange={setSelectedChildId}>
-            <SelectTrigger className="w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {linkedChildren?.map((childId) => (
-                <SelectItem key={childId} value={childId}>
-                  {childId.slice(0, 8)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <div className="space-y-6">
+      {/* Page Title & Select Child */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight">
+            {isLoading ? 'Learning Journey' : `${data?.childName}'s Journey`}
+          </h1>
+          <p className="text-slate-500 font-medium">Monitor progress and celebrate achievements</p>
         </div>
-      )}
+
+        {/* Child Selector */}
+        {(linkedChildren?.length || 0) > 1 && (
+          <div className="flex items-center gap-3 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
+            <Select value={selectedChildId} onValueChange={setSelectedChildId}>
+              <SelectTrigger className="w-48 border-none shadow-none font-bold text-slate-700 h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl border-slate-100 shadow-xl">
+                {linkedChildren?.map((child) => (
+                  <SelectItem key={child.id} value={child.id} className="font-bold">
+                    {child.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
 
       {/* Overview Metrics */}
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-24" />
+            <Skeleton key={i} className="h-28 rounded-2xl" />
           ))}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-gray-600">Courses Enrolled</CardTitle>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
+              <div className="h-2 bg-indigo-500 w-full" />
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <BookOpen className="w-4 h-4" /> Courses
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{metrics.totalCoursesEnrolled}</div>
+                <div className="text-3xl font-black text-slate-900">{metrics.totalCoursesEnrolled}</div>
+                <p className="text-xs text-slate-400 font-bold mt-1">{metrics.totalCoursesCompleted} Completed</p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-gray-600">Courses Completed</CardTitle>
+            <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
+              <div className="h-2 bg-green-500 w-full" />
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4" /> Completed
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-green-600">{metrics.totalCoursesCompleted}</div>
+                <div className="text-3xl font-black text-green-600">{metrics.totalCoursesCompleted}</div>
+                <p className="text-xs text-slate-400 font-bold mt-1">Courses finished</p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-gray-600">Certificates Earned</CardTitle>
+            <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
+              <div className="h-2 bg-blue-500 w-full" />
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <GraduationCap className="w-4 h-4" /> Certificates
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-blue-600">{metrics.totalCertificates}</div>
+                <div className="text-3xl font-black text-blue-600">{metrics.totalCertificates}</div>
+                <p className="text-xs text-slate-400 font-bold mt-1">Earned so far</p>
               </CardContent>
             </Card>
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-gray-600">Dreyfus Stage</CardTitle>
+            <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
+              <div className="h-2 bg-amber-500 w-full" />
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                  <Award className="w-4 h-4" /> Current Stage
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <Badge variant="default">🌿 {metrics.currentDreyfusStage}</Badge>
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl">🌱</span>
+                  <div className="text-xl font-black text-slate-900 capitalize">{metrics.currentDreyfusStage}</div>
+                </div>
               </CardContent>
             </Card>
           </div>
 
-          <div className="text-sm text-gray-600">Last Activity: Active {metrics.lastActivityTime}</div>
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-400">
+            <Clock className="w-4 h-4" /> Last Activity: {metrics.lastActivityTime}
+          </div>
         </>
       )}
 
-      {/* Recent Activity */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Activity (Last 7 Days)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <h4 className="font-medium text-sm mb-3">Wednesday, Dec 11</h4>
-            <ul className="space-y-2 text-sm">
-              <li>• Completed Module: Neural Networks Overview</li>
-              <li>• Passed Assessment: ML Basics Quiz (Score: 85%)</li>
-            </ul>
-          </div>
-          <div className="border-t pt-4">
-            <h4 className="font-medium text-sm mb-3">Monday, Dec 9</h4>
-            <ul className="space-y-2 text-sm">
-              <li>• Started Course: Data Science 101</li>
-              <li>• Completed Module: Introduction to Data</li>
-            </ul>
-          </div>
-          <div className="border-t pt-4">
-            <h4 className="font-medium text-sm mb-3">Friday, Dec 6</h4>
-            <ul className="space-y-2 text-sm">
-              <li>• Earned Certificate: AI Fundamentals</li>
-              <li>• Completed Module: Ethics in AI</li>
-            </ul>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Course Progress */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Course Progress</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {courseProgressData.length > 0 ? (
-            courseProgressData.slice(0, 3).map((course, idx) => (
-              <div key={idx} className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <h4 className="font-medium text-sm">AI Fundamentals {idx + 1}</h4>
-                  <span className="text-sm text-gray-600">{course.progress}%</span>
-                </div>
-                <Progress value={course.progress} className="h-2" />
-                <div className="flex justify-between text-xs text-gray-600">
-                  <span>Completed: {course.modules}/8 modules</span>
-                  <Button variant="link" size="sm" className="p-0">
-                    View Details
-                  </Button>
-                </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Recent Activity */}
+        <Card className="border-none shadow-xl shadow-slate-200/50">
+          <CardHeader>
+            <CardTitle className="text-xl font-black text-slate-900">Recent Activity</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}
               </div>
-            ))
+            ) : recentActivities.length > 0 ? (
+              <div className="space-y-6">
+                {recentActivities.map((activity, idx) => (
+                  <div key={idx} className="flex gap-4 group">
+                    <div className="flex flex-col items-center">
+                      <div className={`w-3 h-3 rounded-full mt-2 ${activity.type === 'certificate' ? 'bg-blue-600 shadow-lg shadow-blue-200' : 'bg-indigo-600'}`} />
+                      {idx !== recentActivities.length - 1 && <div className="w-0.5 h-full bg-slate-100 mt-2" />}
+                    </div>
+                    <div className="pb-4">
+                      <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mb-1">{formatRelativeTime(activity.date)}</p>
+                      <h4 className="font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">{activity.title}</h4>
+                      <p className="text-sm text-slate-500 font-medium mt-1">{activity.detail}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <div className="text-4xl mb-4">💤</div>
+                <p className="text-slate-400 font-bold">No recent learning activity.</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Course Progress */}
+        <Card className="border-none shadow-xl shadow-slate-200/50">
+          <CardHeader>
+            <CardTitle className="text-xl font-black text-slate-900">Current Courses</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="space-y-6">
+                {[1, 2].map(i => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}
+              </div>
+            ) : data && data.aggregates.length > 0 ? (
+              <div className="space-y-8">
+                {data.aggregates.slice(0, 4).map((course, idx) => (
+                  <div key={idx} className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h4 className="font-bold text-slate-900">{course.courses?.title || 'Unknown Course'}</h4>
+                      <span className="text-xs font-black bg-slate-50 text-slate-400 px-2 py-1 rounded-lg">{course.current_progress_percentage}%</span>
+                    </div>
+                    <Progress value={course.current_progress_percentage} className="h-3 bg-slate-100" />
+                    <div className="flex justify-between text-xs text-slate-400 font-bold">
+                      <span>{course.modules_completed} Modules completed</span>
+                      <span className="text-indigo-600 hover:underline cursor-pointer">Details</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <div className="text-4xl mb-4">📖</div>
+                <p className="text-slate-400 font-bold">No courses started yet.</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Certificates */}
+      <Card className="border-none shadow-xl shadow-slate-200/50">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="text-xl font-black text-slate-900">Earned Certificates</CardTitle>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-indigo-600 font-bold"
+            onClick={() => router.push(`/parent/children/${selectedChildId}/certificates`)}
+          >
+            View Gallery <ArrowRight className="w-4 h-4 ml-1" />
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2].map(i => <Skeleton key={i} className="h-48 rounded-2xl" />)}
+            </div>
+          ) : data && data.certificates.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {data.certificates.map((cert, idx) => (
+                <div key={idx} className="group border border-slate-100 rounded-2xl p-6 bg-slate-50/50 hover:bg-white hover:shadow-xl hover:shadow-indigo-100 transition-all duration-300">
+                  <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                    <GraduationCap className="text-indigo-600 w-6 h-6" />
+                  </div>
+                  <h4 className="font-black text-slate-900 mb-1 leading-tight">{cert.course_title}</h4>
+                  <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mb-4">Earned {new Date(cert.issued_date).toLocaleDateString()}</p>
+
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 rounded-xl border-slate-200 font-bold hover:bg-white hover:text-indigo-600"
+                      onClick={() => {
+                        const url = cert.verification_url;
+                        if (url.startsWith('http')) {
+                          try {
+                            const urlObj = new URL(url);
+                            if (urlObj.hostname === 'ai-made-for-all.com' || urlObj.hostname === 'www.ai-made-for-all.com') {
+                              window.open(urlObj.pathname, '_blank');
+                              return;
+                            }
+                          } catch (e) {
+                            // fallback
+                          }
+                        }
+                        window.open(url, '_blank');
+                      }}
+                    >
+                      <ExternalLink className="w-4 h-4 mr-2" /> Verify
+                    </Button>
+                    {cert.pdf_url && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 rounded-xl border-slate-200 font-bold hover:bg-white hover:text-green-600"
+                        onClick={() => window.open(cert.pdf_url!, '_blank')}
+                      >
+                        <Download className="w-4 h-4 mr-2" /> PDF
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
-            <p className="text-gray-500 text-sm">No course progress data available</p>
+            <div className="text-center py-16 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+              <GraduationCap className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+              <h4 className="text-slate-400 font-black">No certificates earned yet</h4>
+              <p className="text-slate-500 font-medium text-sm mt-1">Keep learning to unlock official certificates!</p>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Certificates */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Certificates Earned</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="border rounded-lg p-4 text-center">
-              <div className="text-4xl mb-2">🎓</div>
-              <h4 className="font-medium">AI Fundamentals</h4>
-              <p className="text-xs text-gray-600">Earned: Dec 6, 2024</p>
-              <div className="flex gap-2 mt-3 justify-center">
-                <Button variant="outline" size="sm">
-                  View
-                </Button>
-                <Button variant="outline" size="sm">
-                  Download
-                </Button>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Parent Guidance Tips */}
-      <Card className="bg-blue-50 border-blue-200">
+      <Card className="border-none bg-indigo-600 shadow-xl shadow-indigo-200 text-white">
         <CardHeader>
-          <CardTitle className="text-lg">Parent Guidance Tips</CardTitle>
+          <CardTitle className="text-xl font-black">Supportive Parenting Tips</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {parentGuidanceTips.map((tip, idx) => (
-            <Alert key={idx}>
-              <AlertDescription className="flex gap-3">
-                <span className="text-2xl flex-shrink-0">{tip.icon}</span>
-                <div>
-                  <p className="font-medium">{tip.message}</p>
-                  <p className="text-sm text-gray-600 mt-1">{tip.description}</p>
-                </div>
-              </AlertDescription>
-            </Alert>
+            <div key={idx} className="flex gap-4 bg-indigo-500/50 p-4 rounded-xl backdrop-blur-sm">
+              <span className="text-3xl flex-shrink-0">{tip.icon}</span>
+              <div>
+                <p className="font-black text-lg">{tip.message}</p>
+                <p className="text-indigo-100 font-medium mt-1">{tip.description}</p>
+              </div>
+            </div>
           ))}
         </CardContent>
       </Card>
@@ -298,9 +413,6 @@ export function ParentChildAnalyticsDashboard({ parentId }: ParentChildAnalytics
   );
 }
 
-/**
- * Format time as relative time (e.g., "2 hours ago")
- */
 function formatRelativeTime(date: Date): string {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -308,7 +420,7 @@ function formatRelativeTime(date: Date): string {
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffMins < 1) return 'now';
+  if (diffMins < 1) return 'Just now';
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays < 7) return `${diffDays}d ago`;

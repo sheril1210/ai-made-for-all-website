@@ -35,9 +35,8 @@ export function DreyfusProgressBar({
     <div className="space-y-2">
       <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
         <div
-          className={`h-full rounded-full bg-gradient-to-r from-green-400 to-green-500 transition-all ${
-            animated ? 'duration-500 ease-out' : 'duration-0'
-          }`}
+          className={`h-full rounded-full bg-gradient-to-r from-green-400 to-green-500 transition-all ${animated ? 'duration-200 ease-out' : 'duration-0'
+            }`}
           style={{ width: `${displayProgress}%` }}
         />
       </div>

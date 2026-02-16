@@ -45,9 +45,26 @@ function EventListRenderer({ events }: { events: HistoryEvent[] }) {
                 const showHeader = dateLabel !== lastDate
                 lastDate = dateLabel
 
+                // Check for Stage Separator
+                const isStageAdvancement = event.type === 'stage_advancement';
+
                 return (
                     <div key={event.id}>
-                        {showHeader && (
+                        {/* Stage Separator */}
+                        {isStageAdvancement && event.dreyfus_stage && (
+                            <div className="relative py-8 flex items-center justify-center">
+                                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                                    <div className="w-full border-t border-slate-200 border-dashed" />
+                                </div>
+                                <div className="relative flex justify-center">
+                                    <span className="bg-slate-50 px-4 text-xs font-black tracking-widest text-slate-400 uppercase">
+                                        {event.dreyfus_stage} Stage
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+
+                        {showHeader && !isStageAdvancement && (
                             <div className="relative pl-14 mb-8 mt-4 first:mt-0">
                                 {/* Dot on the line */}
                                 <div className="absolute left-[15px] top-[9px] h-3 w-3 rounded-full border-[3px] border-white bg-slate-300 z-10" />

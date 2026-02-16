@@ -1,0 +1,77 @@
+[
+  {
+    "user": {
+      "id": "20f3eba7-7443-46c1-8322-4d7595eb3911",
+      "user_id": "72174037-b738-45d5-9fd9-9fd3ad8a2fe2",
+      "current_stage": "intermediate",
+      "beginner_courses_completed": 2,
+      "intermediate_courses_completed": 1,
+      "competent_courses_completed": 0,
+      "proficient_courses_completed": 0,
+      "expert_courses_completed": 0,
+      "total_assessments_passed": 6,
+      "total_learning_hours": 0,
+      "last_progression_date": null,
+      "created_at": "2026-02-10T14:01:53.14841+00:00",
+      "updated_at": "2026-02-10T18:50:19.225987+00:00",
+      "deleted_at": null,
+      "beginner_assessments_passed": 4,
+      "intermediate_assessments_passed": 2,
+      "competent_assessments_passed": 0,
+      "proficient_assessments_passed": 0,
+      "expert_assessments_passed": 0
+    },
+    "enrollments": [
+      {
+        "course_id": "429724f9-48e2-4b26-80b5-0f393afb3f1a",
+        "status": "completed",
+        "enrolled_at": "2026-02-10T17:01:29.77+00:00",
+        "completed_at": "2026-02-10T17:01:34.931083+00:00",
+        "course_title": "Data Science",
+        "course_stage": "beginner"
+      },
+      {
+        "course_id": "4d8bd705-5d73-44d5-825c-847c8c669b3a",
+        "status": "completed",
+        "enrolled_at": "2026-02-10T18:08:03.869+00:00",
+        "completed_at": "2026-02-10T18:10:08.06426+00:00",
+        "course_title": "introduction to AI",
+        "course_stage": "intermediate"
+      },
+      {
+        "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "status": "completed",
+        "enrolled_at": "2026-02-10T14:03:45.186+00:00",
+        "completed_at": "2026-02-10T14:05:21.979757+00:00",
+        "course_title": "Fundamentals of AI",
+        "course_stage": "beginner"
+      }
+    ],
+    "unsupervised": {
+      "id": "2f10e7f7-7d71-4915-bd00-3265ff0f8afc",
+      "title": "Unsupervised Learning Fundamentals",
+      "slug": "unsupervised-learning-fundamentals",
+      "description": "This course introduces Unsupervised Learning, where AI systems analyze unlabeled data to discover patterns, groups, and relationships. It focuses on clustering and pattern discovery used in real-world AI applications like customer segmentation and recommendation systems.",
+      "short_description": "Learn how AI finds hidden patterns in data without labels.",
+      "dreyfus_stage": "intermediate",
+      "age_group": [
+        "10-13"
+      ],
+      "region": [
+        "UAE"
+      ],
+      "thumbnail_url": "https://kxbckhnufifkdcjxfjlz.supabase.co/storage/v1/object/public/course-thumbnails/img1-1770720625446-pe7crtsa.jpg",
+      "status": "published",
+      "created_by": null,
+      "published_at": "2026-02-10T11:01:35.046+00:00",
+      "created_at": "2026-02-10T10:50:34.201169+00:00",
+      "updated_at": "2026-02-10T11:01:34.668635+00:00",
+      "deleted_at": null
+    },
+    "prereqs": [
+      {
+        "prerequisite_course_id": "4d8bd705-5d73-44d5-825c-847c8c669b3a"
+      }
+    ]
+  }
+]

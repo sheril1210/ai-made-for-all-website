@@ -56,6 +56,7 @@ export interface Database {
                     verification_url: string
                     issued_date: string
                     is_revoked: boolean
+                    revoked_at: string | null
                     created_at: string
                     updated_at: string
                     deleted_at: string | null

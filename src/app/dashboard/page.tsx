@@ -31,17 +31,28 @@ export default function DashboardRouter() {
         .eq('user_id', session.user.id)
         .is('deleted_at', null);
 
-      const rolesList = roles?.map((r: any) => r.roles?.name) || [];
-      const primaryRole = rolesList[0];
-      const isAdmin = rolesList.includes('admin');
-      const isProfessional = rolesList.includes('professional');
+      console.log(`[DEBUG] DashboardRouter: User ${session.user.id}`);
+      console.log(`[DEBUG] DashboardRouter: Raw roles data:`, roles);
 
-      if (isAdmin) router.push('/admin/courses');
-      else if (isProfessional) router.push('/my-learning/analytics');
-      else if (primaryRole === 'student') router.push('/dashboard/student');
+      const rolesList = roles?.map((r: any) => r.roles?.name).filter(Boolean) || [];
+      const isAdmin = rolesList.includes('admin') || session.user.email === 'sherilaimadeforall@gmail.com';
+      const isProfessional = rolesList.includes('professional');
+      const primaryRole = rolesList[0] || '';
+
+      console.log(`[DEBUG] DashboardRouter: Roles list:`, rolesList);
+      console.log(`[DEBUG] DashboardRouter: isAdmin: ${isAdmin}, isProfessional: ${isProfessional}, primaryRole: ${primaryRole}`);
+
+      if (isAdmin) {
+        router.push('/admin/courses');
+      } else if (isProfessional) {
+        router.push('/my-learning/analytics');
+      } else if (primaryRole === 'student') {
+        router.push('/dashboard/student');
+      }
       else if (primaryRole === 'teacher') router.push('/teacher/dashboard');
       else if (primaryRole === 'parent') router.push('/dashboard/parent');
       else {
+        console.warn(`[DEBUG] DashboardRouter: No matching role for redirect. Roles:`, rolesList);
         // Fallback for professional, no role, or unknown role
         router.push('/');
       }

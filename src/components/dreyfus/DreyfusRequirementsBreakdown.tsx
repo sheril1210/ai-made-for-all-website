@@ -40,7 +40,7 @@ export function DreyfusRequirementsBreakdown({
       <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
         <div className="flex items-center gap-3">
           <span className="text-lg">{assessmentsDone ? '✅' : '📝'}</span>
-          <span className="font-medium text-gray-700">Assessments passed:</span>
+          <span className="font-medium text-gray-700">Assessments passed ({assessmentsPassed}/{assessmentsNeeded}):</span>
         </div>
         <div className="font-semibold text-gray-900">
           {assessmentsPassed} / {assessmentsNeeded}

@@ -87,8 +87,10 @@ function AcceptPageContent() {
                 <div className="w-20 h-20 bg-rose-50 rounded-[2rem] flex items-center justify-center mx-auto mb-6">
                     <XCircle className="w-10 h-10 text-rose-500" />
                 </div>
-                <h1 className="text-2xl font-black text-slate-900 mb-2">Oops! Something went wrong</h1>
-                <p className="text-slate-500 font-medium mb-8">{error}</p>
+                <h1 className="text-2xl font-black text-slate-900 mb-2">Oops! Link ID Missing</h1>
+                <p className="text-slate-500 font-medium mb-8">
+                    You seem to be visiting this page without a valid Link ID. Please make sure to use the **full invitation link** provided in the email or the parent dashboard.
+                </p>
                 <Button onClick={() => router.push('/')} variant="outline" className="rounded-2xl px-8 py-6 font-bold">
                     Go Home
                 </Button>
@@ -136,10 +138,12 @@ function AcceptPageContent() {
                         </div>
 
                         <div className="space-y-4">
-                            <div className="flex items-center gap-3 text-slate-600 font-bold text-sm">
-                                <Mail className="w-4 h-4 text-slate-400" />
-                                {linkData?.parentEmail}
-                            </div>
+                            {linkData?.parentEmail && (
+                                <div className="flex items-center gap-3 text-slate-600 font-bold text-sm">
+                                    <Mail className="w-4 h-4 text-slate-400" />
+                                    {linkData?.parentEmail}
+                                </div>
+                            )}
                             <div className="flex items-center gap-3 text-slate-600 font-bold text-sm">
                                 <User className="w-4 h-4 text-slate-400" />
                                 Role: {linkData?.relationship === 'parent' ? 'Parent' : linkData?.relationship}
@@ -164,19 +168,37 @@ function AcceptPageContent() {
                         </div>
                     )}
 
+                    {!linkData?.isAuthorized && (
+                        <div className="mb-10 p-6 bg-amber-50 border border-amber-100 rounded-[2rem] text-center">
+                            <p className="text-amber-800 font-bold mb-4">
+                                {linkData?.isParent
+                                    ? "You are logged in as the parent who sent this request."
+                                    : linkData?.isLoggedIn
+                                        ? "You are logged in with the wrong account."
+                                        : "You need to be logged in as a student to accept this request."}
+                            </p>
+                            <Button
+                                onClick={() => router.push(`/login?redirectTo=/parent-child-link/accept?linkId=${linkId}`)}
+                                className="w-full py-6 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
+                            >
+                                {linkData?.isLoggedIn ? "Switch Account" : "Login to Student Account"}
+                            </Button>
+                        </div>
+                    )}
+
                     <div className="flex flex-col sm:flex-row gap-4">
                         <Button
                             onClick={() => handleAction(true)}
-                            disabled={processing}
-                            className="flex-1 py-8 rounded-2xl bg-blue-600 hover:bg-blue-700 font-black text-lg shadow-xl shadow-blue-200 transition-all hover:-translate-y-1 active:scale-95"
+                            disabled={processing || !linkData?.isAuthorized}
+                            className="flex-1 py-8 rounded-2xl bg-blue-600 hover:bg-blue-700 font-black text-lg shadow-xl shadow-blue-200 transition-all hover:-translate-y-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0"
                         >
                             {processing ? 'Processing...' : 'Accept & Link'}
                         </Button>
                         <Button
                             onClick={() => handleAction(false)}
-                            disabled={processing}
+                            disabled={processing || !linkData?.isAuthorized}
                             variant="outline"
-                            className="flex-1 py-8 rounded-2xl font-black text-lg border-2 border-slate-200 hover:bg-slate-50 transition-all active:scale-95"
+                            className="flex-1 py-8 rounded-2xl font-black text-lg border-2 border-slate-200 hover:bg-slate-50 transition-all active:scale-95 disabled:opacity-50"
                         >
                             Decline
                         </Button>

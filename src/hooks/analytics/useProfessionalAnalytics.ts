@@ -126,9 +126,10 @@ export function useProfessionalAnalytics(userId: string) {
         latest_activity_at: latestActivity,
       };
     },
-    staleTime: 15 * 1000,
-    refetchInterval: 15 * 1000,
-    refetchOnWindowFocus: true,
+    staleTime: 30 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchOnWindowFocus: false,
+    enabled: !!userId,
   });
 }
 
@@ -197,8 +198,9 @@ export function useProfessionalSkillProgress(userId: string) {
 
       return Array.from(skillMap.values());
     },
-    staleTime: 15 * 1000,
-    refetchInterval: 15 * 1000,
+    staleTime: 30 * 1000,
+    refetchInterval: 30 * 1000,
+    enabled: !!userId,
   });
 }
 
@@ -241,6 +243,7 @@ export function useProfessionalCertificates(userId: string) {
     },
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
+    enabled: !!userId,
   });
 }
 
@@ -319,6 +322,7 @@ export function useProfessionalLearningTrajectory(userId: string) {
     },
     staleTime: 30 * 1000,
     refetchInterval: 30 * 1000,
+    enabled: !!userId,
   });
 }
 
@@ -355,15 +359,16 @@ export function useProfessionalRecommendations(userId: string) {
       const targetStage = getNextDreyfusStage(progression?.current_stage || 'Novice');
       const { data: recommendations } = await supabase
         .from('courses')
-        .select('id, title, description, course_metadata, recommended_dreyfus_stage')
-        .eq('is_published', true)
-        .eq('recommended_dreyfus_stage', targetStage)
+        .select('id, title, slug, description, course_metadata, dreyfus_stage')
+        .eq('status', 'published')
+        .eq('dreyfus_stage', targetStage.toLowerCase())
         .is('deleted_at', null)
         .limit(5);
 
       return (recommendations || []).map((course: any) => ({
         course_id: course.id,
         course_title: course.title,
+        course_slug: course.slug,
         course_description: course.description,
         recommendation_reason: `Advance your skills to the ${targetStage} stage with this course`,
         target_dreyfus_stage: targetStage,
@@ -371,6 +376,7 @@ export function useProfessionalRecommendations(userId: string) {
     },
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
+    enabled: !!userId,
   });
 }
 

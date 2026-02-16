@@ -37,20 +37,16 @@ export default async function ReportsPage() {
   }
 
   // Verify user is an admin or teacher
-  const { data: roles } = await supabase
-    .from('roles')
-    .select('id')
-    .in('name', ['admin', 'teacher']);
-
-  const roleIds = roles?.map(r => r.id) || [];
-
-  const { data: userRoles } = await supabase
-    .from('user_roles')
-    .select('role_id')
+  const { data: roleData } = await supabase
+    .from('profile_roles')
+    .select('roles(name)')
     .eq('user_id', user.id)
-    .in('role_id', roleIds);
+    .is('deleted_at', null);
 
-  if (!userRoles || userRoles.length === 0) {
+  const roles = roleData?.map((r: any) => r.roles?.name) || [];
+  const isAuthorized = roles.some(role => ['admin', 'teacher'].includes(role)) || user.email === 'sherilaimadeforall@gmail.com';
+
+  if (!isAuthorized) {
     redirect('/');
   }
 

@@ -7,13 +7,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Shield, LayoutDashboard, BookOpen, Users, Settings } from 'lucide-react'
+import { Shield, LayoutDashboard, BookOpen, Users, Settings, Award } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const NAV_ITEMS = [
-    { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Dashboard', href: '/admin/analytics', icon: LayoutDashboard },
     { name: 'Courses', href: '/admin/courses', icon: BookOpen },
     { name: 'Users', href: '/admin/users', icon: Users },
+    { name: 'Certificates', href: '/admin/certificates', icon: Award },
     { name: 'Settings', href: '/admin/settings', icon: Settings },
 ]
 

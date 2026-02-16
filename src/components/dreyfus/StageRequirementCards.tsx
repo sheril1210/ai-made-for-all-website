@@ -75,7 +75,7 @@ export function StageRequirementCards({
                 {statusDisplay.label}
               </div>
 
-              {requirements && (
+              {requirements && stage !== 'beginner' && (
                 <div className="text-xs text-gray-600 space-y-1 mt-3">
                   <div>• {requirements.required_courses} course</div>
                   <div>• {requirements.required_assessments} assess.</div>

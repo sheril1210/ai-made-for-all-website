@@ -1,6 +1,7 @@
 import { LearningStats } from '@/lib/db/history'
 import { StatsCard } from './stats-card'
-import { Clock, BookOpen, CheckCircle, Flame } from 'lucide-react'
+import { Clock, BookOpen, CheckCircle, Flame, GraduationCap, TrendingUp, Calendar } from 'lucide-react'
+import { format } from 'date-fns'
 
 interface StatsSummaryProps {
     stats: LearningStats | null
@@ -16,31 +17,37 @@ export function StatsSummary({ stats }: StatsSummaryProps) {
     }
 
     return (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5 mb-8">
             <StatsCard
-                title="Total Learning Time"
+                title="Learning Time"
                 value={formatTotalTime(stats.total_time_seconds)}
                 icon={Clock}
-                description="Time spent learning"
+                description="Total time spent"
             />
             <StatsCard
-                title="Courses Completed"
+                title="Courses Done"
                 value={stats.total_courses_completed}
                 icon={BookOpen}
-                description="Total courses finished"
+                description="Courses completed"
             />
             <StatsCard
-                title="Modules Completed"
-                value={stats.total_modules_completed}
+                title="Assessments"
+                value={stats.total_assessments_passed}
                 icon={CheckCircle}
-                description="Total modules finished"
+                description="Assessments passed"
             />
             <StatsCard
-                title="Learning Streak"
-                value={`${stats.current_streak_days} days`}
-                icon={Flame}
-                trend="Keep it up!"
-                description="Current consecutive days"
+                title="Current Stage"
+                value={stats.current_dreyfus_stage}
+                icon={GraduationCap}
+                description="Dreyfus Level"
+                className="capitalize"
+            />
+            <StatsCard
+                title="Last Progress"
+                value={stats.last_progression_date ? format(new Date(stats.last_progression_date), 'MMM d, yyyy') : 'N/A'}
+                icon={TrendingUp}
+                description="Last milestone"
             />
         </div>
     )

@@ -22,6 +22,8 @@ import {
   ChevronRight,
   Loader2,
 } from 'lucide-react';
+import { MyCoursesList } from '@/components/dashboard/MyCoursesList';
+import Link from 'next/link';
 
 export function ProfessionalDashboard() {
   const { user } = useAuth();
@@ -70,15 +72,28 @@ export function ProfessionalDashboard() {
   return (
     <div className="space-y-8 pb-12">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-slate-900">Professional Development Dashboard</h1>
-        <p className="text-slate-600">Track your learning journey and professional growth</p>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-bold text-slate-900">Professional Development Dashboard</h1>
+          <p className="text-slate-600">Track your learning journey and professional growth</p>
+        </div>
+        <Link href="/courses">
+          <Button className="bg-indigo-600 hover:bg-indigo-700 font-bold shadow-lg shadow-indigo-100">
+            <BookOpen className="w-4 h-4 mr-2" />
+            Browse All Courses
+          </Button>
+        </Link>
       </div>
 
       {/* Section 1: Professional Summary */}
       <ProfessionalSummary analytics={analytics!} />
 
-      {/* Section 2: Skill Progress */}
+      {/* Section 2: Enrolled Courses */}
+      <div className="space-y-4">
+        <MyCoursesList userId={user?.id || ''} />
+      </div>
+
+      {/* Section 3: Skill Progress */}
       <SkillProgressSection skills={skills} isLoading={skillsLoading} />
 
       {/* Section 3: Certificate Showcase */}
@@ -152,7 +167,7 @@ function ProfessionalSummary({ analytics }: { analytics: any }) {
 }
 
 function SkillProgressSection({ skills, isLoading }: { skills?: any[]; isLoading: boolean }) {
-  if (isLoading) {
+  if (isLoading && !skills) {
     return (
       <Card className="p-6">
         <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
@@ -197,7 +212,7 @@ function SkillProgressSection({ skills, isLoading }: { skills?: any[]; isLoading
 }
 
 function CertificateShowcase({ certificates, isLoading }: { certificates?: any[]; isLoading: boolean }) {
-  if (isLoading) {
+  if (isLoading && !certificates) {
     return (
       <Card className="p-6">
         <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
@@ -247,7 +262,7 @@ function CertificateShowcase({ certificates, isLoading }: { certificates?: any[]
 }
 
 function LearningTrajectorySection({ trajectory, isLoading }: { trajectory?: any[]; isLoading: boolean }) {
-  if (isLoading) {
+  if (isLoading && !trajectory) {
     return (
       <Card className="p-6">
         <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
@@ -294,7 +309,7 @@ function RecommendedCoursesSection({
   isLoading: boolean;
   currentStage?: string;
 }) {
-  if (isLoading) {
+  if (isLoading && !recommendations) {
     return (
       <Card className="p-6">
         <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
@@ -323,10 +338,12 @@ function RecommendedCoursesSection({
             <h3 className="font-semibold text-slate-900">{rec.course_title}</h3>
             <p className="text-sm text-slate-600">{rec.course_description}</p>
             <p className="text-xs text-slate-500 italic">{rec.recommendation_reason}</p>
-            <Button size="sm" className="w-full bg-blue-600 hover:bg-blue-700">
-              Enroll Now
-              <ChevronRight className="w-4 h-4 ml-2" />
-            </Button>
+            <Link href={`/courses/${rec.course_slug}`}>
+              <Button size="sm" className="w-full bg-blue-600 hover:bg-blue-700">
+                Enroll Now
+                <ChevronRight className="w-4 h-4 ml-2" />
+              </Button>
+            </Link>
           </div>
         ))}
       </div>

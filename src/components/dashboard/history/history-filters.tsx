@@ -14,6 +14,7 @@ export interface FilterState {
     dateRange: string
     activityType: string
     courseId: string
+    sortBy: string
 }
 
 interface HistoryFiltersProps {
@@ -27,10 +28,11 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
     const [dateRange, setDateRange] = useState(searchParams.get("dateRange") || "all")
     const [activityType, setActivityType] = useState(searchParams.get("activityType") || "all")
     const [courseId, setCourseId] = useState(searchParams.get("courseId") || "all")
+    const [sortBy, setSortBy] = useState(searchParams.get("sortBy") || "newest")
 
     const updateFilters = (newFilters: Partial<FilterState>) => {
         const params = new URLSearchParams(searchParams.toString())
-        const currentFilters = { dateRange, activityType, courseId, ...newFilters }
+        const currentFilters = { dateRange, activityType, courseId, sortBy, ...newFilters }
 
         if (currentFilters.dateRange && currentFilters.dateRange !== 'all') params.set("dateRange", currentFilters.dateRange)
         else params.delete("dateRange")
@@ -40,6 +42,9 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
 
         if (currentFilters.courseId && currentFilters.courseId !== 'all') params.set("courseId", currentFilters.courseId)
         else params.delete("courseId")
+
+        if (currentFilters.sortBy && currentFilters.sortBy !== 'newest') params.set("sortBy", currentFilters.sortBy)
+        else params.delete("sortBy")
 
         router.push(`?${params.toString()}`)
     }
@@ -59,8 +64,23 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
         updateFilters({ courseId: value })
     }
 
+    const handleSortChange = (value: string) => {
+        setSortBy(value)
+        updateFilters({ sortBy: value })
+    }
+
     return (
         <div className="flex flex-wrap gap-3">
+            <Select value={sortBy} onValueChange={handleSortChange}>
+                <SelectTrigger className="w-[140px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500">
+                    <SelectValue placeholder="Sort By" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="newest">Newest First</SelectItem>
+                    <SelectItem value="oldest">Oldest First</SelectItem>
+                </SelectContent>
+            </Select>
+
             <Select value={dateRange} onValueChange={handleDateRangeChange}>
                 <SelectTrigger className="w-[140px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500">
                     <SelectValue placeholder="Date" />

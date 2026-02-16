@@ -36,19 +36,16 @@ export async function GET(
     // Check if user has permission to download this report
     if (report.user_id !== user.id) {
       // Check if user is admin
-      const { data: userRole } = await supabase
-        .from('user_roles')
-        .select('role_id')
+      const { data: roleData } = await supabase
+        .from('profile_roles')
+        .select('roles(name)')
         .eq('user_id', user.id)
-        .single();
+        .is('deleted_at', null);
 
-      const { data: role } = await supabase
-        .from('roles')
-        .select('name')
-        .eq('id', userRole?.role_id)
-        .single();
+      const roles = roleData?.map((r: any) => r.roles?.name) || [];
+      const isAdmin = roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com';
 
-      if (!role || role.name !== 'admin') {
+      if (!isAdmin) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     }

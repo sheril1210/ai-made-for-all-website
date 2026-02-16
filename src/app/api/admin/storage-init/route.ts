@@ -22,7 +22,7 @@ export async function POST() {
 
         const isAdmin = (roleData && roleData.length > 0) ||
             session.user.email === 'admin@gmail.com' ||
-            session.user.email === 'sherilai.madeforall@gmail.com'
+            session.user.email === 'sherilaimadeforall@gmail.com'
 
         if (!isAdmin) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 })

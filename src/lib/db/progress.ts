@@ -346,32 +346,52 @@ export async function updateProgressPercentage(
 
         // If reaching 100%, check if we can mark as completed
         if (percentage >= 100) {
-            // Check for supplementary files
-            const { data: files } = await client
-                .from('module_files')
-                .select('id')
-                .eq('module_id', moduleId)
-                .is('deleted_at', null)
-                .limit(1);
-
-            const hasSupplementary = files && files.length > 0;
-
-            // Check if supplementary viewed (need current progress)
-            // Optimization: If no files, we can skip fetching progress if we assume 100% video is enough
-            // But if files exist, we MUST check `supplementary_viewed`.
-
             let canComplete = true;
 
-            if (hasSupplementary) {
-                const { data: currentProgress } = await client
-                    .from('module_progress')
-                    .select('supplementary_viewed')
-                    .eq('user_id', userId)
-                    .eq('module_id', moduleId)
-                    .single();
+            // 1. Check for published assessments (MANDATORY)
+            const { data: assessments } = await client
+                .from('assessments')
+                .select('id')
+                .eq('module_id', moduleId)
+                .eq('status', 'published')
+                .is('deleted_at', null);
 
-                if (!currentProgress?.supplementary_viewed) {
+            if (assessments && assessments.length > 0) {
+                const { data: attempts } = await client
+                    .from('student_assessment_attempts')
+                    .select('id')
+                    .eq('user_id', userId)
+                    .in('assessment_id', assessments.map(a => a.id))
+                    .eq('passed', true)
+                    .is('deleted_at', null);
+
+                if (!attempts || attempts.length === 0) {
                     canComplete = false;
+                }
+            }
+
+            // 2. Check for supplementary files
+            if (canComplete) {
+                const { data: files } = await client
+                    .from('module_files')
+                    .select('id')
+                    .eq('module_id', moduleId)
+                    .is('deleted_at', null)
+                    .limit(1);
+
+                const hasSupplementary = files && files.length > 0;
+
+                if (hasSupplementary) {
+                    const { data: currentProgress } = await client
+                        .from('module_progress')
+                        .select('supplementary_viewed')
+                        .eq('user_id', userId)
+                        .eq('module_id', moduleId)
+                        .single();
+
+                    if (!currentProgress?.supplementary_viewed) {
+                        canComplete = false;
+                    }
                 }
             }
 

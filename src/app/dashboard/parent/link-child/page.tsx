@@ -90,7 +90,10 @@ export default function LinkChildPage() {
 
             // Show success modal
             setModalType('link-request');
-            setModalData({ childEmail: existingEmail });
+            setModalData({
+                childEmail: existingEmail,
+                linkId: data.linkId
+            });
             setModalOpen(true);
 
             // Reset form and reload children
@@ -163,6 +166,15 @@ export default function LinkChildPage() {
             day: 'numeric',
             year: 'numeric',
         });
+    }
+
+    async function handleResendRequest(child: LinkedChild) {
+        setModalType('link-request');
+        setModalData({
+            childEmail: 'the student', // We don't have the email in the list but we can just say "the student" or similar
+            linkId: child.linkId
+        });
+        setModalOpen(true);
     }
 
     return (
@@ -364,10 +376,10 @@ export default function LinkChildPage() {
                                                     <h3 className="text-xl font-bold text-slate-900">{child.childName}</h3>
                                                     <span
                                                         className={`px-3 py-1 rounded-full text-xs font-bold ${child.status === 'active'
-                                                                ? 'bg-emerald-100 text-emerald-700'
-                                                                : child.status === 'pending'
-                                                                    ? 'bg-amber-100 text-amber-700'
-                                                                    : 'bg-rose-100 text-rose-700'
+                                                            ? 'bg-emerald-100 text-emerald-700'
+                                                            : child.status === 'pending'
+                                                                ? 'bg-amber-100 text-amber-700'
+                                                                : 'bg-rose-100 text-rose-700'
                                                             }`}
                                                     >
                                                         {child.status.charAt(0).toUpperCase() + child.status.slice(1)}
@@ -410,6 +422,7 @@ export default function LinkChildPage() {
                                                             variant="outline"
                                                             size="sm"
                                                             className="rounded-xl font-semibold"
+                                                            onClick={() => handleResendRequest(child)}
                                                         >
                                                             Resend Request
                                                         </Button>

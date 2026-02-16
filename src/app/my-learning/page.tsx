@@ -11,14 +11,16 @@ export default async function MyLearningPage() {
     }
 
     // Check if professional
-    const { data: userRole } = await supabase
-        .from('user_roles')
-        .select('role_id')
+    const { data: roleData } = await supabase
+        .from('profile_roles')
+        .select('roles(name)')
         .eq('user_id', session.user.id)
-        .eq('role_id', (await supabase.from('roles').select('id').eq('name', 'professional').single()).data?.id)
-        .single();
+        .is('deleted_at', null);
 
-    if (userRole) {
+    const roles = roleData?.map((r: any) => r.roles?.name) || [];
+    const isProfessional = roles.includes('professional');
+
+    if (isProfessional) {
         redirect('/my-learning/analytics');
     }
 

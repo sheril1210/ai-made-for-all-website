@@ -10,84 +10,51 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Award, TrendingUp, BookOpen } from 'lucide-react';
-import { formatDreyfusStage, DREYFUS_STAGES } from '@/lib/dreyfus';
+import { Award, TrendingUp, BookOpen, Calendar, ArrowUpDown } from 'lucide-react';
+import { formatDreyfusStage } from '@/lib/dreyfus';
+import { TimelineView } from './history/timeline-view';
+import { HistoryEvent, LearningStats } from '@/lib/db/history';
 
-interface LearningHistoryProps {
-  userId: string;
-}
-
-interface Certificate {
-  id: string;
-  certificate_number: string;
-  course_title: string;
-  completion_date: string;
-  issued_date: string;
-  dreyfus_stage: string;
-}
-
-interface Statistics {
-  totalCoursesCompleted: number;
-  totalAssessmentsPassed: number;
-  totalLearningHours: number;
-  currentDreyfusStage: string;
-  lastProgressionDate: string | null;
-  totalCertificatesEarned: number;
-}
-
-export function LearningHistoryTimeline({ userId }: LearningHistoryProps) {
-  const [certificates, setCertificates] = useState<Certificate[]>([]);
-  const [statistics, setStatistics] = useState<Statistics | null>(null);
+export function LearningHistoryTimeline() {
+  const [events, setEvents] = useState<HistoryEvent[]>([]);
+  const [statistics, setStatistics] = useState<LearningStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchLearningHistory = async () => {
+    const fetchData = async () => {
       try {
+        setLoading(true);
         // Fetch learning history
-        const historyRes = await fetch(`/api/users/${userId}/learning-history`);
+        const historyRes = await fetch(`/api/learning/history?dateRange=all`);
         if (!historyRes.ok) throw new Error('Failed to fetch learning history');
         const historyData = await historyRes.json();
-        setCertificates(historyData.certificates || []);
+        setEvents(historyData);
 
         // Fetch statistics
-        const statsRes = await fetch(`/api/users/${userId}/learning-statistics`);
+        const statsRes = await fetch(`/api/learning/stats`);
         if (!statsRes.ok) throw new Error('Failed to fetch statistics');
         const statsData = await statsRes.json();
         setStatistics(statsData);
 
         setLoading(false);
       } catch (err) {
-        console.error('Error fetching learning history:', err);
+        console.error('Error fetching data:', err);
         setError('Failed to load learning history. Please try again.');
         setLoading(false);
       }
     };
 
-    fetchLearningHistory();
-  }, [userId]);
+    fetchData();
+  }, []);
 
-  const sortedCertificates = [...certificates].sort((a, b) => {
-    const dateA = new Date(a.completion_date).getTime();
-    const dateB = new Date(b.completion_date).getTime();
+  const sortedEvents = [...events].sort((a, b) => {
+    const dateA = new Date(a.timestamp).getTime();
+    const dateB = new Date(b.timestamp).getTime();
 
     return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
   });
-
-  const groupedByCourse = sortedCertificates.reduce(
-    (acc, cert) => {
-      if (!acc[cert.dreyfus_stage]) {
-        acc[cert.dreyfus_stage] = [];
-      }
-      acc[cert.dreyfus_stage].push(cert);
-      return acc;
-    },
-    {} as Record<string, Certificate[]>
-  );
-
-  const stageOrder = ['beginner', 'intermediate', 'competent', 'proficient', 'expert'];
-  const orderedStages = stageOrder.filter((stage) => groupedByCourse[stage]);
 
   if (loading) {
     return (
@@ -101,151 +68,107 @@ export function LearningHistoryTimeline({ userId }: LearningHistoryProps) {
     return (
       <div className="p-6 bg-red-50 border border-red-200 rounded-lg">
         <p className="text-red-800">{error}</p>
+        <Button
+          className="mt-4"
+          variant="outline"
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 animate-in fade-in duration-500">
       {/* Statistics Summary */}
       {statistics && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-lg p-6 shadow">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-2">
-              <BookOpen className="w-5 h-5 text-blue-600" />
-              <p className="text-sm text-gray-600">Courses Completed</p>
+              <div className="p-2 bg-blue-50 rounded-lg">
+                <BookOpen className="w-5 h-5 text-blue-600" />
+              </div>
+              <p className="text-sm font-medium text-slate-500">Courses</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">
-              {statistics.totalCoursesCompleted}
+            <p className="text-3xl font-black text-slate-900">
+              {statistics.total_courses_completed}
             </p>
           </div>
 
-          <div className="bg-white rounded-lg p-6 shadow">
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-2">
-              <Award className="w-5 h-5 text-amber-600" />
-              <p className="text-sm text-gray-600">Certificates Earned</p>
+              <div className="p-2 bg-purple-50 rounded-lg">
+                <Award className="w-5 h-5 text-purple-600" />
+              </div>
+              <p className="text-sm font-medium text-slate-500">Certificates</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">
-              {statistics.totalCertificatesEarned}
+            <p className="text-3xl font-black text-slate-900">
+              {statistics.total_certificates_earned}
             </p>
           </div>
 
-          <div className="bg-white rounded-lg p-6 shadow">
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-100">
             <div className="flex items-center gap-3 mb-2">
-              <TrendingUp className="w-5 h-5 text-green-600" />
-              <p className="text-sm text-gray-600">Learning Hours</p>
+              <div className="p-2 bg-green-50 rounded-lg">
+                <TrendingUp className="w-5 h-5 text-green-600" />
+              </div>
+              <p className="text-sm font-medium text-slate-500">Hours</p>
             </div>
-            <p className="text-3xl font-bold text-gray-900">
-              {statistics.totalLearningHours}
+            <p className="text-3xl font-black text-slate-900">
+              {Math.round((statistics.total_time_seconds || 0) / 3600)}
             </p>
+          </div>
+
+          <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl p-6 text-white shadow-lg shadow-indigo-200">
+            <div className="flex items-center gap-2 mb-2 opacity-90">
+              <Award className="w-5 h-5" />
+              <p className="text-sm font-medium">Current Stage</p>
+            </div>
+            <p className="text-2xl font-black capitalize mb-1">
+              {formatDreyfusStage(statistics.current_dreyfus_stage)}
+            </p>
+            {statistics.last_learning_date && (
+              <p className="text-xs opacity-75">
+                Last active: {new Date(statistics.last_learning_date).toLocaleDateString()}
+              </p>
+            )}
           </div>
         </div>
       )}
 
-      {/* Current Stage and Progress */}
-      {statistics && (
-        <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-6 border border-blue-200">
-          <p className="text-sm text-gray-600 mb-2">Current Dreyfus Stage</p>
-          <p className="text-2xl font-bold text-gray-900 mb-2">
-            {formatDreyfusStage(statistics.currentDreyfusStage)}
-          </p>
-          {statistics.lastProgressionDate && (
-            <p className="text-sm text-gray-600">
-              Last advancement:{' '}
-              {new Date(statistics.lastProgressionDate).toLocaleDateString()}
-            </p>
-          )}
+      {/* Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Learning History</h2>
+          <p className="text-slate-500">Your journey through AI mastery</p>
         </div>
-      )}
 
-      {/* Sort Controls */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-gray-900">Learning History</h2>
         <div className="flex gap-2">
           <Button
-            variant={sortOrder === 'newest' ? 'default' : 'outline'}
+            variant="outline"
             size="sm"
-            onClick={() => setSortOrder('newest')}
+            onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
+            className="gap-2"
           >
-            Newest First
-          </Button>
-          <Button
-            variant={sortOrder === 'oldest' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setSortOrder('oldest')}
-          >
-            Oldest First
+            <ArrowUpDown className="w-4 h-4" />
+            {sortOrder === 'newest' ? 'Newest First' : 'Oldest First'}
           </Button>
         </div>
       </div>
 
-      {/* Empty State */}
-      {sortedCertificates.length === 0 ? (
-        <div className="text-center py-12 bg-gray-50 rounded-lg border border-gray-200">
-          <p className="text-gray-600 mb-4">
-            Your learning journey starts here! Enroll in your first course to begin.
-          </p>
+      {/* Timeline */}
+      <TimelineView events={sortedEvents} />
+
+      {/* Empty State Action */}
+      {sortedEvents.length === 0 && (
+        <div className="flex justify-center mt-6">
           <Link href="/courses">
-            <Button>Browse Courses</Button>
+            <Button size="lg" className="gap-2">
+              <BookOpen className="w-4 h-4" />
+              Browse Courses
+            </Button>
           </Link>
-        </div>
-      ) : (
-        /* Timeline */
-        <div className="space-y-12">
-          {orderedStages.map((stage) => (
-            <div key={stage}>
-              {/* Stage Milestone */}
-              <div className="flex items-center gap-4 mb-6">
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-100">
-                  <span className="text-lg">{DREYFUS_STAGES[stage].emoji}</span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    {DREYFUS_STAGES[stage].name} Stage
-                  </h3>
-                  <p className="text-sm text-gray-600">
-                    {DREYFUS_STAGES[stage].description}
-                  </p>
-                </div>
-              </div>
-
-              {/* Certificates for this stage */}
-              <div className="space-y-3 ml-6 border-l-2 border-blue-200 pl-6">
-                {groupedByCourse[stage]?.map((cert, idx) => (
-                  <div
-                    key={cert.id}
-                    className="relative pb-6"
-                  >
-                    {/* Timeline dot */}
-                    <div className="absolute left-0 top-2 w-4 h-4 bg-blue-600 rounded-full -ml-8 border-4 border-white"></div>
-
-                    {/* Certificate card */}
-                    <div className="bg-white rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow">
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <h4 className="font-semibold text-gray-900 mb-1">
-                            {cert.course_title}
-                          </h4>
-                          <p className="text-sm text-gray-600 mb-2">
-                            Completed:{' '}
-                            {new Date(cert.completion_date).toLocaleDateString()}
-                          </p>
-                          <p className="text-xs text-gray-500 font-mono">
-                            {cert.certificate_number}
-                          </p>
-                        </div>
-                        <Link href={`/my-learning/certificates/${cert.id}`}>
-                          <Button size="sm" variant="outline">
-                            View Certificate
-                          </Button>
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
         </div>
       )}
     </div>

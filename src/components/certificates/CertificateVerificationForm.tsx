@@ -24,6 +24,7 @@ interface VerificationResult {
     issuedDate: string;
     verificationTimestamp: string;
     verifiedBy: string;
+    revokedDate?: string;
   };
 }
 
@@ -69,40 +70,96 @@ export function CertificateVerificationForm() {
     setError(null);
   };
 
-  const downloadVerificationProof = () => {
+  const downloadVerificationProof = async () => {
     if (!result?.certificate) return;
 
-    const content = `
-Certificate Verification Report
-================================
+    try {
+      // Dynamically import pdf-lib to avoid SSR issues
+      const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
 
-Status: ${result.status === 'valid' ? 'VALID' : result.status === 'revoked' ? 'REVOKED' : 'INVALID'}
-Message: ${result.message}
+      const pdfDoc = await PDFDocument.create();
+      const page = pdfDoc.addPage([600, 800]);
+      const { width, height } = page.getSize();
+      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-Certificate Details
--------------------
-Certificate Number: ${result.certificate.number}
-Student Name: ${result.certificate.studentName}
-Course Title: ${result.certificate.courseTitle}
-Dreyfus Stage: ${result.certificate.dreyfusStage}
-Completion Date: ${result.certificate.completionDate}
-Issued Date: ${result.certificate.issuedDate}
+      // Helper to draw text centered
+      const drawCenteredText = (text: string, y: number, size: number, fontToUse = font, color = rgb(0, 0, 0)) => {
+        const textWidth = fontToUse.widthOfTextAtSize(text, size);
+        page.drawText(text, {
+          x: (width - textWidth) / 2,
+          y,
+          size,
+          font: fontToUse,
+          color,
+        });
+      };
 
-Verification Details
--------------------
-Verified On: ${result.certificate.verificationTimestamp}
-Verified By: ${result.certificate.verifiedBy}
+      // Header
+      drawCenteredText('AI Made For All', height - 100, 24, fontBold, rgb(0, 0.2, 0.4));
+      drawCenteredText('Certificate Verification Report', height - 140, 18, fontBold);
 
-This document serves as proof of verification.
-`;
+      // Status
+      const statusColor = result.status === 'valid' ? rgb(0, 0.5, 0) : rgb(0.8, 0, 0);
+      drawCenteredText(
+        result.status === 'valid' ? 'VALID CERTIFICATE' : 'INVALID/REVOKED',
+        height - 180,
+        20,
+        fontBold,
+        statusColor
+      );
 
-    const element = document.createElement('a');
-    element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(content));
-    element.setAttribute('download', `certificate-verification-${result.certificate.number}.txt`);
-    element.style.display = 'none';
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
+      // Certificate Details
+      let y = height - 240;
+      const lineHeight = 30;
+      const leftMargin = 50;
+
+      const drawDetail = (label: string, value: string) => {
+        page.drawText(label, { x: leftMargin, y, size: 12, font: font, color: rgb(0.4, 0.4, 0.4) });
+        page.drawText(value, { x: leftMargin + 150, y, size: 12, font: fontBold, color: rgb(0, 0, 0) });
+        y -= lineHeight;
+      };
+
+      drawDetail('Certificate Number:', result.certificate.number);
+      drawDetail('Student Name:', result.certificate.studentName);
+      drawDetail('Course Title:', result.certificate.courseTitle);
+      drawDetail('Dreyfus Stage:', result.certificate.dreyfusStage);
+      drawDetail('Completion Date:', result.certificate.completionDate);
+      drawDetail('Issued Date:', result.certificate.issuedDate);
+
+      // Verification Metadata
+      y -= 40;
+      page.drawLine({
+        start: { x: leftMargin, y: y + 20 },
+        end: { x: width - leftMargin, y: y + 20 },
+        thickness: 1,
+        color: rgb(0.8, 0.8, 0.8),
+      });
+
+      page.drawText('Verification Details', { x: leftMargin, y, size: 14, font: fontBold });
+      y -= 25;
+      drawDetail('Verified On:', result.certificate.verificationTimestamp);
+      drawDetail('Verified By:', result.certificate.verifiedBy);
+
+      // Footer
+      drawCenteredText('This document serves as proof of verification.', 50, 10, font, rgb(0.5, 0.5, 0.5));
+
+      // Serialize the PDFDocument to bytes (a Uint8Array)
+      const pdfBytes = await pdfDoc.save();
+
+      // Trigger download
+      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `verification-${result.certificate.number}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err) {
+      console.error('Error generating PDF:', err);
+      // Fallback to alert if PDF generation fails
+      alert('Failed to generate verification PDF. Please try again.');
+    }
   };
 
   return (
@@ -291,6 +348,18 @@ This document serves as proof of verification.
                     <dt className="text-gray-600">Certificate Number:</dt>
                     <dd className="font-mono text-gray-900">{result.certificate.number}</dd>
                   </div>
+                  {result.certificate.revokedDate && (
+                    <div className="flex justify-between py-2 border-t">
+                      <dt className="text-gray-600">Revoked On:</dt>
+                      <dd className="font-medium text-gray-900">
+                        {new Date(result.certificate.revokedDate).toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </div>
 

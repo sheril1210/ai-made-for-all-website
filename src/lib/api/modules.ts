@@ -10,6 +10,8 @@ import type {
   CourseProgress,
   LearningActivity,
 } from '@/types/module';
+import type { DreyfusStage } from '@/types/course';
+import { updateProgressionAfterCompletion } from '@/lib/services/dreyfus-service';
 
 const supabase = createClient();
 
@@ -319,6 +321,23 @@ export async function markModuleComplete(
       })
       .eq('user_id', userId)
       .eq('course_id', courseId);
+
+    // 6. Update Dreyfus Progression if course is completed
+    if (isActuallyComplete) {
+      const { data: courseData } = await supabase
+        .from('courses')
+        .select('dreyfus_stage')
+        .eq('id', courseId)
+        .single();
+
+      if (courseData) {
+        await updateProgressionAfterCompletion(
+          userId,
+          'course',
+          courseData.dreyfus_stage as DreyfusStage
+        );
+      }
+    }
   }
 
   return { status: 'completed' };

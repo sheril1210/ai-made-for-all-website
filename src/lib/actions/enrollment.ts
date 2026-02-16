@@ -49,7 +49,7 @@ export async function enrollInCourse(courseId: string, slug: string) {
             }
         }
 
-        // 4. Age and Stage validation (Warnings only as per AC)
+        // 4. Age and Stage validation
         const warnings: string[] = []
 
         if (student && course.age_group && course.age_group.length > 0) {
@@ -58,10 +58,46 @@ export async function enrollInCourse(courseId: string, slug: string) {
             }
         }
 
-        if (progression && course.dreyfus_stage) {
-            // Simplified stage check - in a real app, you'd compare stage levels
-            if (progression.current_stage !== course.dreyfus_stage) {
-                warnings.push(`This course is recommended for ${course.dreyfus_stage} level students. Your current level is ${progression.current_stage}.`)
+        if (course.dreyfus_stage && course.dreyfus_stage !== 'beginner') {
+            const stageHierarchy: Record<string, number> = {
+                'beginner': 1,
+                'intermediate': 2,
+                'competent': 3,
+                'proficient': 4,
+                'expert': 5
+            }
+
+            const userStage = progression?.current_stage || 'beginner'
+            const userLevel = stageHierarchy[userStage] || 1
+            const courseLevel = stageHierarchy[course.dreyfus_stage] || 1
+
+            // Fetch roles for admin/teacher bypass
+            const { data: roles } = await supabase.rpc('get_user_roles', { user_id: userId })
+            const isStaff = (Array.isArray(roles) && (roles.includes('admin') || roles.includes('teacher'))) ||
+                session.user.email === 'sherilaimadeforall@gmail.com';
+
+            if (!isStaff && userLevel < courseLevel) {
+                // Fetch requirements for the course stage
+                const { data: reqs } = await supabase
+                    .from('dreyfus_stage_requirements')
+                    .select('required_courses, required_assessments')
+                    .eq('stage', course.dreyfus_stage)
+                    .maybeSingle()
+
+                const stageName = course.dreyfus_stage.charAt(0).toUpperCase() + course.dreyfus_stage.slice(1)
+                const reqMessage = reqs
+                    ? `Complete ${reqs.required_courses} ${Object.keys(stageHierarchy).find(k => stageHierarchy[k] === courseLevel - 1)} courses and pass ${reqs.required_assessments} assessments to unlock.`
+                    : ''
+
+                return {
+                    success: false,
+                    message: `You need to reach ${stageName} stage before enrolling in this course. ${reqMessage}`
+                }
+            }
+
+            // If levels match but not exactly the same string (should not happen with level check but for safety)
+            if (userStage !== course.dreyfus_stage) {
+                warnings.push(`This course is recommended for ${course.dreyfus_stage} level students. Your current level is ${userStage}.`)
             }
         }
 

@@ -4,9 +4,11 @@
 import * as React from 'react';
 import { CircularProgress } from '@/components/ui/circular-progress';
 import { Card, CardContent } from '@/components/ui/card';
-import { Trophy, Clock, BookOpen, Star } from 'lucide-react';
+import { Trophy, Clock, BookOpen, Star, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { useDreyfusProgression } from '@/hooks/useDreyfusProgression';
 
 interface OverallStats {
     totalModulesCompleted: number;
@@ -18,6 +20,7 @@ interface OverallStats {
 
 export function OverallProgress({ userId }: { userId: string }) {
     const supabase = createClient();
+    const { progression } = useDreyfusProgression();
 
     // Fetch overall progress stats
     const { data: stats, isLoading } = useQuery({
@@ -71,12 +74,10 @@ export function OverallProgress({ userId }: { userId: string }) {
                 ? Math.round((totalModulesCompleted / totalModulesTotal) * 100)
                 : 0;
 
-            // Mock Stage for now (Epic 6 dependency)
+
+            // Use real stage from hook, fallback to Novice if loading/error
+            // We return a placeholder here, and override it in the component render
             let currentStage = 'Novice';
-            if (overallPercentage > 20) currentStage = 'Advanced Beginner';
-            if (overallPercentage > 40) currentStage = 'Competent';
-            if (overallPercentage > 60) currentStage = 'Proficient';
-            if (overallPercentage > 80) currentStage = 'Expert';
 
             return {
                 totalModulesCompleted,
@@ -101,7 +102,25 @@ export function OverallProgress({ userId }: { userId: string }) {
 
     if (!stats) return null;
 
+    if (!stats) return null;
+
     const hours = Math.floor(stats.totalTimeSeconds / 3600);
+
+    // Helper for display
+    const getStageDisplay = (stage: string | undefined) => {
+        if (!stage) return { label: 'Novice', emoji: '🌱' };
+        const label = stage.charAt(0).toUpperCase() + stage.slice(1);
+        const emojis: Record<string, string> = {
+            beginner: '🌱',
+            intermediate: '🌿',
+            competent: '🌳',
+            proficient: '🌲',
+            expert: '⭐',
+        };
+        return { label, emoji: emojis[stage] || '🌱' };
+    };
+
+    const stageInfo = getStageDisplay(progression?.current_stage);
 
     return (
         <Card className="border-none shadow-xl shadow-slate-200/50 bg-white relative overflow-hidden h-full">
@@ -109,10 +128,19 @@ export function OverallProgress({ userId }: { userId: string }) {
             <div className="absolute top-0 right-0 -mr-12 -mt-12 h-40 w-40 rounded-full bg-indigo-50 opacity-50 blur-3xl" />
 
             <CardContent className="p-6 relative z-10">
-                <h3 className="text-lg font-black text-slate-900 mb-6 flex items-center gap-2">
-                    <Trophy className="w-5 h-5 text-amber-500" />
-                    Overall Statistics
-                </h3>
+                <div className="flex items-center justify-between mb-6">
+                    <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <Trophy className="w-5 h-5 text-amber-500" />
+                        Overall Statistics
+                    </h3>
+                    <Link
+                        href="/my-learning/certificates"
+                        className="text-xs font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest flex items-center gap-1 group"
+                    >
+                        View Certificates
+                        <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                    </Link>
+                </div>
 
                 <div className="flex flex-col sm:flex-row items-center gap-8">
                     {/* Circular Progress */}
@@ -163,7 +191,7 @@ export function OverallProgress({ userId }: { userId: string }) {
                                 </div>
                                 <div>
                                     <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Current Stage</div>
-                                    <div className="font-bold text-slate-900">{stats.currentStage} 🌿</div>
+                                    <div className="font-bold text-slate-900">{stageInfo.label} {stageInfo.emoji}</div>
                                 </div>
                             </div>
                         </div>

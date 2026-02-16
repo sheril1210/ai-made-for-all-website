@@ -7,29 +7,27 @@ interface StatsCardProps {
     value: string | number
     icon: LucideIcon
     description?: string
-    className?: string
     trend?: string
+    className?: string
 }
 
-export function StatsCard({ title, value, icon: Icon, description, className, trend }: StatsCardProps) {
+export function StatsCard({ title, value, icon: Icon, description, trend, className }: StatsCardProps) {
     return (
-        <Card className={cn("border-none shadow-xl shadow-slate-200/50 bg-white rounded-2xl overflow-hidden", className)}>
+        <Card>
             <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">{title}</span>
-                    <div className="p-2 bg-indigo-50 rounded-lg">
-                        <Icon className="h-5 w-5 text-indigo-600" />
-                    </div>
+                <div className="flex items-center justify-between space-y-0 pb-2">
+                    <p className="text-sm font-medium text-muted-foreground">{title}</p>
+                    <Icon className="h-4 w-4 text-muted-foreground" />
                 </div>
-                <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-black text-slate-900">{value}</span>
+                <div className="flex flex-col">
+                    <div className={`text-2xl font-bold ${className || ''}`}>{value}</div>
+                    {(description || trend) && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                            {trend && <span className="text-emerald-500 font-medium mr-1">{trend}</span>}
+                            {description}
+                        </p>
+                    )}
                 </div>
-                {description && (
-                    <p className="text-xs text-slate-400 mt-2 font-bold">
-                        {trend && <span className="text-emerald-500 mr-1">{trend}</span>}
-                        {description}
-                    </p>
-                )}
             </CardContent>
         </Card>
     )

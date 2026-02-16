@@ -1,0 +1,6 @@
+﻿Listing ALL notifications for user 77a890a2-73a5-4efd-bd09-45bf159ba52f...
+Found 2 notifications:
+[2026-02-16T10:44:16.99553+00:00] Type: certificate_earned | Title: Certificate Earned: Fundamentals of AI | ID: 206752e7-c01e-4a9f-886d-d2de893406c7 | Del: null
+[2026-02-16T09:48:09.795932+00:00] Type: certificate_earned | Title: Certificate Earned: Data Science | ID: d1212a4e-69f2-4c18-bfc7-ef56f8eb6a9a | Del: null
+Certs found: 1
+Cert ID: c02d0913-6732-4876-b703-657cc026abcf | Celebration: undefined

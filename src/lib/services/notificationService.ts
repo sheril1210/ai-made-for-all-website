@@ -158,8 +158,8 @@ export async function notifyCertificateEarned(
   return createNotification({
     userId,
     type: 'certificate_earned',
-    title: 'Certificate Earned',
-    body: `Congratulations! You've earned your ${courseTitle} certificate.`,
+    title: `Certificate Earned: ${courseTitle}`,
+    body: `Congratulations! You've successfully completed ${courseTitle} and earned your certificate.`,
     linkUrl,
     sendEmail: true, // High-priority notification
   });
@@ -385,10 +385,19 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<void
     // TODO: Integrate with email service (SendGrid, Resend, etc.)
     // For now, this is a stub that logs the email
     console.log('Email notification would be sent:', {
-      userId: payload.userId,
-      type: payload.type,
-      title: payload.title,
-      body: payload.body,
+      to: payload.userId,
+      subject: "Congratulations! You've earned a certificate",
+      content: {
+        title: "Congratulations! You've earned a certificate",
+        body: payload.body,
+        certificate_preview: "[Image Link]",
+        completion_date: "[Date]",
+        certificate_number: "[Cert Number]",
+        actions: [
+          { text: "View Certificate", url: payload.linkUrl },
+          { text: "Download PDF", url: `${payload.linkUrl}/pdf` }
+        ]
+      }
     });
 
     // Example implementation with Resend:
@@ -407,5 +416,160 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<void
     // });
   } catch (error) {
     console.error('Failed to send email notification:', error);
+  }
+}
+/**
+ * Mark a notification as read
+ *
+ * @param notificationId - Notification ID
+ * @returns Updated notification record or null
+ */
+export async function markNotificationAsRead(notificationId: string): Promise<any | null> {
+  const supabase = createAdminClient();
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', notificationId)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Failed to mark notification as read:', error);
+      return null;
+    }
+
+    return data;
+  } catch (err) {
+    console.error('Error in markNotificationAsRead:', err);
+    return null;
+  }
+}
+
+/**
+ * Get unread notifications for a user
+ *
+ * @param userId - User ID
+ * @returns Array of unread notifications
+ */
+export async function getUnreadNotifications(userId: string): Promise<any[]> {
+  const supabase = createAdminClient();
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('user_id', userId)
+      .is('read_at', null)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Failed to fetch unread notifications:', error);
+      return [];
+    }
+
+    return data || [];
+  } catch (err) {
+    console.error('Error in getUnreadNotifications:', err);
+    return [];
+  }
+}
+
+/**
+ * Get unread notification count
+ *
+ * @param userId - User ID
+ * @returns Count of unread notifications
+ */
+export async function getUnreadNotificationCount(userId: string): Promise<number> {
+  const supabase = createAdminClient();
+  try {
+    const { count, error } = await supabase
+      .from('notifications')
+      .select('*', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .is('read_at', null)
+      .is('deleted_at', null);
+
+    if (error) {
+      console.error('Failed to get unread count:', error);
+      return 0;
+    }
+
+    return count || 0;
+  } catch (err) {
+    console.error('Error in getUnreadNotificationCount:', err);
+    return 0;
+  }
+}
+
+/**
+ * Get notification preferences for a user
+ *
+ * @param userId - User ID
+ * @returns Notification preferences or null
+ */
+export async function getNotificationPreferences(userId: string): Promise<any | null> {
+  const supabase = createAdminClient();
+  try {
+    const { data, error } = await supabase
+      .from('notification_preferences')
+      .select('*')
+      .eq('user_id', userId)
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') return null;
+      console.error('Failed to get notification preferences:', error);
+      return null;
+    }
+
+    return data;
+  } catch (err) {
+    console.error('Error in getNotificationPreferences:', err);
+    return null;
+  }
+}
+
+/**
+ * Update notification preferences for a user
+ *
+ * @param userId - User ID
+ * @param preferences - Partial preferences to update
+ * @returns Updated preferences or null
+ */
+export async function updateNotificationPreferences(
+  userId: string,
+  preferences: any
+): Promise<any | null> {
+  const supabase = createAdminClient();
+  try {
+    // Map camelCase to snake_case for common fields if they exist
+    const mappedPrefs: any = { ...preferences };
+    if (preferences.emailEnabled !== undefined) mappedPrefs.email_enabled = preferences.emailEnabled;
+    if (preferences.assessmentResults !== undefined) mappedPrefs.assessment_results = preferences.assessmentResults;
+    if (preferences.certificateEarned !== undefined) mappedPrefs.certificate_earned = preferences.certificateEarned;
+    if (preferences.stageAdvancement !== undefined) mappedPrefs.stage_advancement = preferences.stageAdvancement;
+    if (preferences.childActivityUpdates !== undefined) mappedPrefs.child_activity_updates = preferences.childActivityUpdates;
+
+    const { data, error } = await supabase
+      .from('notification_preferences')
+      .upsert({
+        user_id: userId,
+        ...mappedPrefs,
+        updated_at: new Date().toISOString(),
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Failed to update notification preferences:', error);
+      return null;
+    }
+
+    return data;
+  } catch (err) {
+    console.error('Error in updateNotificationPreferences:', err);
+    return null;
   }
 }

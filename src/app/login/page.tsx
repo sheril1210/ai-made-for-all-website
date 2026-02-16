@@ -5,9 +5,9 @@
  * Fully refined and high-end login experience.
  */
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useSearchParams } from 'next/navigation';
 import { Shield, Sparkles, Mail, Lock, ArrowRight, Loader2, Info } from 'lucide-react';
 
 const loginSchema = z.object({
@@ -26,7 +25,7 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectPath = searchParams.get('redirect');
@@ -35,7 +34,7 @@ export default function LoginPage() {
   const [formData, setFormData] = useState<LoginFormData>({
     email: '',
     password: '',
-    rememberMe: false,
+    rememberMe: false, // Default to session-only (false)
   });
   const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({});
   const [generalError, setGeneralError] = useState<string>(
@@ -117,18 +116,28 @@ export default function LoginPage() {
         return;
       }
 
-      // Get user's primary role for default redirection
-      const { data: roles } = await supabase
+      // Get user's roles for default redirection
+      const { data: roleData } = await supabase
         .from('profile_roles')
         .select('roles(name)')
         .eq('user_id', authData.user.id)
         .is('deleted_at', null);
 
-      const primaryRole = (roles?.[0] as any)?.roles?.name || '';
+      const rolesList = roleData?.map((r: any) => r.roles?.name).filter(Boolean) || [];
+      console.log('[DEBUG] LoginPage: Detected roles:', rolesList);
+      const primaryRole = rolesList[0] || '';
+      const isAdmin = rolesList.includes('admin') || authData.user.email === 'sherilaimadeforall@gmail.com';
+      const isProfessional = rolesList.includes('professional');
+
+      console.log('[DEBUG] LoginPage: isAdmin:', isAdmin, 'isProfessional:', isProfessional, 'primaryRole:', primaryRole);
 
       // Role-specific dashboard redirection
       router.refresh(); // Ensure server knows about the session before redirecting
-      if (primaryRole === 'student') {
+      if (isAdmin) {
+        router.push('/admin/users');
+      } else if (isProfessional) {
+        router.push('/my-learning/analytics');
+      } else if (primaryRole === 'student') {
         if (profile.account_status === 'pending_age_verification') {
           router.push('/onboarding/age-verification');
         } else {
@@ -138,8 +147,10 @@ export default function LoginPage() {
         router.push('/teacher/dashboard');
       } else if (primaryRole === 'parent') {
         router.push('/dashboard/parent');
-      } else if (primaryRole === 'admin' || primaryRole === 'professional') {
+      } else if (primaryRole === 'admin') {
         router.push('/admin/users');
+      } else if (primaryRole === 'professional') {
+        router.push('/my-learning/analytics');
       } else {
         console.log('Redirecting to dashboard (default)');
         router.push('/dashboard');
@@ -154,11 +165,102 @@ export default function LoginPage() {
         setErrors(fieldErrors);
       } else {
         setGeneralError('An unexpected error occurred. Please try again.');
+        console.error('Login error:', error);
       }
       setIsLoading(false);
     }
   };
 
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {generalError && (
+        <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
+          <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+          <p className="text-sm font-bold text-rose-700 leading-snug">{generalError}</p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        <Label htmlFor="email" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+          Email Address
+        </Label>
+        <div className="relative group">
+          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="name@example.com"
+            value={formData.email}
+            onChange={handleChange}
+            className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+            aria-invalid={!!errors.email}
+          />
+        </div>
+        {errors.email && <p className="text-xs font-bold text-rose-500 ml-1">{errors.email}</p>}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <Label htmlFor="password" className="text-slate-700 font-bold uppercase text-[10px] tracking-widest">
+            Password
+          </Label>
+          <Link
+            href="/reset-password"
+            className="text-[10px] font-black text-blue-600 hover:text-blue-700 uppercase tracking-widest transition-colors"
+          >
+            Forgot password?
+          </Link>
+        </div>
+        <div className="relative group">
+          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            placeholder="••••••••"
+            value={formData.password}
+            onChange={handleChange}
+            className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+            aria-invalid={!!errors.password}
+          />
+        </div>
+        {errors.password && <p className="text-xs font-bold text-rose-500 ml-1">{errors.password}</p>}
+      </div>
+
+      <div className="flex items-center gap-3 px-1">
+        <Checkbox
+          id="rememberMe"
+          checked={formData.rememberMe}
+          onCheckedChange={(checked) => handleCheckboxChange(checked as boolean)}
+          className="w-5 h-5 rounded-lg border-2 border-slate-200 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 transition-all"
+        />
+        <Label htmlFor="rememberMe" className="text-sm font-bold text-slate-500 cursor-pointer select-none">
+          Remember me for 30 days
+        </Label>
+      </div>
+
+      <div className="pt-4">
+        <Button
+          type="submit"
+          className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <Loader2 className="w-6 h-6 animate-spin" />
+          ) : (
+            <>
+              Log In
+              <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            </>
+          )}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export default function LoginPage() {
   return (
     <div className="min-h-screen bg-[#F8FAFF] flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Dynamic Abstract Background */}
@@ -179,91 +281,9 @@ export default function LoginPage() {
             <p className="text-slate-500 font-medium italic">Continue your AI learning journey</p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {generalError && (
-              <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
-                <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-                <p className="text-sm font-bold text-rose-700 leading-snug">{generalError}</p>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <Label htmlFor="email" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
-                Email Address
-              </Label>
-              <div className="relative group">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="name@example.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
-                  aria-invalid={!!errors.email}
-                />
-              </div>
-              {errors.email && <p className="text-xs font-bold text-rose-500 ml-1">{errors.email}</p>}
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <Label htmlFor="password" className="text-slate-700 font-bold uppercase text-[10px] tracking-widest">
-                  Password
-                </Label>
-                <Link
-                  href="/reset-password"
-                  className="text-[10px] font-black text-blue-600 hover:text-blue-700 uppercase tracking-widest transition-colors"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative group">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
-                  aria-invalid={!!errors.password}
-                />
-              </div>
-              {errors.password && <p className="text-xs font-bold text-rose-500 ml-1">{errors.password}</p>}
-            </div>
-
-            <div className="flex items-center gap-3 px-1">
-              <Checkbox
-                id="rememberMe"
-                checked={formData.rememberMe}
-                onCheckedChange={(checked) => handleCheckboxChange(checked as boolean)}
-                className="w-5 h-5 rounded-lg border-2 border-slate-200 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 transition-all"
-              />
-              <Label htmlFor="rememberMe" className="text-sm font-bold text-slate-500 cursor-pointer select-none">
-                Remember me for 30 days
-              </Label>
-            </div>
-
-            <div className="pt-4">
-              <Button
-                type="submit"
-                className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <Loader2 className="w-6 h-6 animate-spin" />
-                ) : (
-                  <>
-                    Log In
-                    <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
+          <Suspense fallback={<div className="flex justify-center p-8"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>}>
+            <LoginForm />
+          </Suspense>
 
           <div className="relative my-10">
             <div className="absolute inset-0 flex items-center">

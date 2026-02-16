@@ -59,86 +59,93 @@ export function QuizInterface({
     const [showSubmitModal, setShowSubmitModal] = useState(false)
     // State for time up
     const [isTimeUp, setIsTimeUp] = useState(false)
-
-    // Debounce timer ref
-    const debounceTimerRef = useRef<NodeJS.Timeout | null>(null)
     const [isSubmitted, setIsSubmitted] = useState(false)
 
+    // Debounce timers ref
+    const debounceTimersRef = useRef<Record<string, NodeJS.Timeout>>({})
+
+    // Track unsaved changes relative to last successful save
+    const [dirtyAnswers, setDirtyAnswers] = useState<Record<string, any>>({})
+
+    // Save Logic
+    const saveAnswer = async (questionId: string, answerData: any) => {
+        // Clear timer if exists
+        if (debounceTimersRef.current[questionId]) {
+            clearTimeout(debounceTimersRef.current[questionId])
+            delete debounceTimersRef.current[questionId]
+        }
+
+        setSavingStatus(prev => ({
+            ...prev,
+            [questionId]: { isSaving: true, lastSavedAt: prev[questionId]?.lastSavedAt || null }
+        }))
+
+        try {
+            // Remove forceSave flag
+            const { forceSave, ...cleanAnswerData } = answerData
+
+            const result = await saveAnswerAction(attempt.id, questionId, {
+                answer_text: cleanAnswerData.text,
+                answer_file_url: cleanAnswerData.fileUrl,
+                answer_metadata: cleanAnswerData
+            })
+
+            if (!result.success) throw new Error(result.error)
+
+            setSavingStatus(prev => ({
+                ...prev,
+                [questionId]: { isSaving: false, lastSavedAt: new Date() }
+            }))
+
+            // Clear dirty state for this question
+            setDirtyAnswers(prev => {
+                const next = { ...prev }
+                delete next[questionId]
+                return next
+            })
+
+        } catch (error) {
+            console.error('Failed to save answer:', error)
+            toast.error('Failed to save answer.')
+            setSavingStatus(prev => ({
+                ...prev,
+                [questionId]: { isSaving: false, lastSavedAt: prev[questionId]?.lastSavedAt || null }
+            }))
+        }
+    }
+
     // Handlers
-    const handleAnswerChange = useCallback(async (questionId: string, answerData: any) => {
+    const handleAnswerChange = useCallback((questionId: string, answerData: any) => {
         // 1. Optimistic Update
         setAnswers(prev => ({
             ...prev,
             [questionId]: answerData
         }))
 
-        // Clear existing timer
-        if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current)
+        // Mark as dirty
+        setDirtyAnswers(prev => ({
+            ...prev,
+            [questionId]: answerData
+        }))
+
+        // 2. Debounce Logic
+        if (debounceTimersRef.current[questionId]) {
+            clearTimeout(debounceTimersRef.current[questionId])
         }
 
-        const executeSave = async () => {
-            // 2. Set saving state
-            setSavingStatus(prev => ({
-                ...prev,
-                [questionId]: { isSaving: true, lastSavedAt: prev[questionId]?.lastSavedAt || null }
-            }))
-
-            // 3. Call Server Action
-            try {
-                // Remove forceSave flag before sending to server if it exists in answerData
-                const { forceSave, ...cleanAnswerData } = answerData
-
-                const result = await saveAnswerAction(attempt.id, questionId, {
-                    // For Short Answer, we send text directly as answer_text (if keeping schema simple) or inside metadata?
-                    // The action expects: answer_text?: string, answer_metadata?: any
-                    // QuestionCard sends { text: '...' } for short_answer
-                    answer_text: cleanAnswerData.text,
-                    answer_file_url: cleanAnswerData.fileUrl,
-                    answer_metadata: cleanAnswerData // Keep metadata as is for now, or filter
-                })
-
-                if (!result.success) {
-                    throw new Error(result.error)
-                }
-
-                // 4. Update saved state
-                setSavingStatus(prev => ({
-                    ...prev,
-                    [questionId]: { isSaving: false, lastSavedAt: new Date() }
-                }))
-            } catch (error) {
-                console.error('Failed to save answer:', error)
-                toast.error('Failed to save answer. Please check your connection.')
-                setSavingStatus(prev => ({
-                    ...prev,
-                    [questionId]: { isSaving: false, lastSavedAt: prev[questionId]?.lastSavedAt || null }
-                }))
-            }
-        }
-
-        // Check if forced save (manual button click)
         if (answerData.forceSave) {
-            await executeSave()
+            saveAnswer(questionId, answerData)
         } else {
-            // autosave with 3s debounce
-            setSavingStatus(prev => ({
-                ...prev,
-                [questionId]: { isSaving: true, lastSavedAt: prev[questionId]?.lastSavedAt || null } // Show saving immediately for feedback? Or wait? 
-                // Better UI: Show "Saving..." only when request starts? 
-                // For now, let's just debounce the REQUEST.
-            }))
-
-            debounceTimerRef.current = setTimeout(executeSave, 3000)
+            debounceTimersRef.current[questionId] = setTimeout(() => {
+                saveAnswer(questionId, answerData)
+            }, 3000)
         }
     }, [attempt.id])
 
-    // Clean up timer
+    // Clean up timers
     useEffect(() => {
         return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current)
-            }
+            Object.values(debounceTimersRef.current).forEach(timer => clearTimeout(timer))
         }
     }, [])
 
@@ -155,14 +162,19 @@ export function QuizInterface({
     const handleSubmit = useCallback(async () => {
         setIsSubmitting(true)
         try {
+            // 1. Force save all dirty answers
+            const dirtyQuestionIds = Object.keys(dirtyAnswers)
+            if (dirtyQuestionIds.length > 0) {
+                toast.loading('Saving answers...')
+                await Promise.all(dirtyQuestionIds.map(qId => saveAnswer(qId, dirtyAnswers[qId])))
+                toast.dismiss()
+            }
+
+            // 2. Submit
             const result = await submitAssessmentAction(courseId, assessment.id, attempt.id)
 
             if (result.success) {
                 toast.success('Assessment submitted successfully!')
-
-                // Redirect immediately to results page to avoid UI flicker
-                // The server-side page would redirect anyway, but client-side nav is smoother
-                // and avoids the "Success" -> "Pending" jump the user reported.
                 router.push(`/courses/${courseSlug}/assessments/${assessment.id}/results/${attempt.id}`)
             } else {
                 throw new Error(result.error)
@@ -173,7 +185,7 @@ export function QuizInterface({
             setIsSubmitting(false)
             setShowSubmitModal(false)
         }
-    }, [courseId, assessment.id, attempt.id, courseSlug, router])
+    }, [courseId, assessment.id, attempt.id, courseSlug, router, dirtyAnswers])
 
     const handleTimeExpire = useCallback(() => {
         // Auto-submit

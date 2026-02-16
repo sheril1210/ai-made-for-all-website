@@ -2,23 +2,27 @@
  * Database operations for Learning History & Timeline
  * Epic 4: Module Delivery & Navigation
  * Story 4.8: Learning History & Timeline
+ * Story 6.9: Dreyfus Progression History & Timeline
  */
 
 import { supabase } from '@/lib/supabase/client'
 import { SupabaseClient } from '@supabase/supabase-js'
-import { LearningActivity, CourseProgress, ModuleProgress } from '@/types/module'
 import { differenceInDays, parseISO, startOfDay } from 'date-fns'
+import { getAllStageRequirements } from '@/lib/services/dreyfus-service'
+import { DreyfusStage } from '@/types/course'
 
 // Re-using types if not fully exported:
 export interface HistoryEvent {
     id: string
-    type: 'course_enrolled' | 'module_completed' | 'course_completed' | 'certificate_earned'
-    course_name: string
+    type: 'course_enrolled' | 'module_completed' | 'course_completed' | 'certificate_earned' | 'stage_advancement'
+    course_name?: string
     module_name?: string
     timestamp: string
     duration_seconds?: number
     course_slug?: string
     module_slug?: string
+    dreyfus_stage?: string // For stage_advancement and certificate_earned
+    certificate_id?: string // Link to certificate for course_completed/certificate_earned
 }
 
 export interface LearningStats {
@@ -27,12 +31,17 @@ export interface LearningStats {
     total_courses_completed: number
     current_streak_days: number
     last_learning_date: string | null
+    current_dreyfus_stage: DreyfusStage
+    total_certificates_earned: number
+    total_assessments_passed: number
+    last_progression_date: string | null
 }
 
 export interface HistoryFilters {
     dateRange?: 'all' | 'today' | 'week' | 'month'
     courseId?: string
-    activityType?: ('enrolled' | 'completed' | 'certificate')[]
+    activityType?: ('enrolled' | 'completed' | 'certificate' | 'stage_advancement')[]
+    sortBy?: 'newest' | 'oldest'
 }
 
 /**
@@ -46,15 +55,32 @@ export async function getLearningHistory(
     try {
         const events: HistoryEvent[] = []
 
-        // 1. Fetch Enrollments (Course Enrolled & Course Completed & Certificates)
+        // 1. Fetch Certificates first to map them to course completions
+        const { data: certificates, error: certError } = await client
+            .from('certificates')
+            .select('*')
+            .eq('user_id', userId)
+            .is('deleted_at', null)
+
+        if (certError) console.error('Error fetching certificates:', certError)
+
+        const courseCertificateMap = new Map<string, string>()
+        certificates?.forEach((cert: any) => {
+            if (cert.course_id) {
+                courseCertificateMap.set(cert.course_id, cert.id)
+            }
+        })
+
+        // 2. Fetch Enrollments (Course Enrolled & Course Completed)
         let enrollmentsQuery = client
             .from('enrollments')
             .select(`
                 id,
+                course_id,
                 enrolled_at,
                 completed_at,
                 status,
-                courses (title, slug)
+                courses (id, title, slug, dreyfus_stage)
             `)
             .eq('user_id', userId)
             .is('deleted_at', null)
@@ -67,14 +93,17 @@ export async function getLearningHistory(
 
         if (enrollmentsError) throw enrollmentsError
 
+        // Store completed courses for stage calculation
+        const completedCourses: { stage: string; date: Date }[] = []
+
         enrollments?.forEach((enrollment: any) => {
             const courseTitle = enrollment.courses?.title || 'Unknown Course'
             const courseSlug = enrollment.courses?.slug || '#'
+            const courseStage = enrollment.courses?.dreyfus_stage
+            const courseId = enrollment.courses?.id
 
             // Event: Enrolled
             if (!filters.activityType || filters.activityType.includes('enrolled')) {
-                // Filter by date if needed (client side or enhance query logic for strictness)
-                // simpler to filter post-merge if volume isn't massive logic
                 events.push({
                     id: `enrolled_${enrollment.id}`,
                     type: 'course_enrolled',
@@ -84,7 +113,7 @@ export async function getLearningHistory(
                 })
             }
 
-            // Event: Course Completed & Certificate (derived)
+            // Event: Course Completed
             if (enrollment.status === 'completed' && enrollment.completed_at) {
                 if (!filters.activityType || filters.activityType.includes('completed')) {
                     events.push({
@@ -93,21 +122,40 @@ export async function getLearningHistory(
                         course_name: courseTitle,
                         course_slug: courseSlug,
                         timestamp: enrollment.completed_at,
+                        dreyfus_stage: courseStage, // Add stage info
+                        certificate_id: courseId ? courseCertificateMap.get(courseId) : undefined // Link certificate
                     })
                 }
-                if (!filters.activityType || filters.activityType.includes('certificate')) {
-                    events.push({
-                        id: `cert_${enrollment.id}`,
-                        type: 'certificate_earned',
-                        course_name: courseTitle,
-                        course_slug: courseSlug,
-                        timestamp: enrollment.completed_at, // Same as completion for now
+
+                if (courseStage) {
+                    completedCourses.push({
+                        stage: courseStage,
+                        date: new Date(enrollment.completed_at)
                     })
                 }
             }
         })
 
-        // 2. Fetch Module Completions
+        // 3. Add Certificate Events (Explicit source)
+        certificates?.forEach((cert: any) => {
+            // Check filters
+            if (filters.courseId && cert.course_id !== filters.courseId) return;
+
+            if (!filters.activityType || filters.activityType.includes('certificate')) {
+                events.push({
+                    id: `cert_${cert.id}`,
+                    type: 'certificate_earned',
+                    course_name: cert.course_title,
+                    course_slug: '#',
+                    timestamp: cert.issued_date || cert.completion_date,
+                    dreyfus_stage: cert.dreyfus_stage,
+                    certificate_id: cert.id
+                })
+            }
+        })
+
+
+        // 4. Fetch Module Completions
         let modulesQuery = client
             .from('module_progress')
             .select(`
@@ -145,9 +193,111 @@ export async function getLearningHistory(
             }
         })
 
-        // 3. Sort & Filter by Date Range (Post-processing for combined streams)
-        // Sort descending
-        events.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        // 5. Reconstruct Stage Advancements
+        if (!filters.activityType || filters.activityType.includes('stage_advancement')) {
+            try {
+                // Determine stage advancements based on completed courses history
+                const requirements = await getAllStageRequirements(client);
+
+                // Sort completed courses by date ascending for calculation
+                completedCourses.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+                let beginnerCount = 0;
+                let intermediateCount = 0;
+                let competentCount = 0;
+                let proficientCount = 0;
+                let expertCount = 0;
+
+                const milestones = {
+                    intermediate: false,
+                    competent: false,
+                    proficient: false,
+                    expert: false
+                };
+
+                for (const course of completedCourses) {
+                    if (course.stage === 'beginner') beginnerCount++;
+                    if (course.stage === 'intermediate') intermediateCount++;
+                    if (course.stage === 'competent') competentCount++;
+                    if (course.stage === 'proficient') proficientCount++;
+                    if (course.stage === 'expert') expertCount++;
+
+                    // Helper to get requirement for transitioning FROM a stage TO another
+                    const getReq = (fromStage: string, toStage: string) => {
+                        return requirements.find(r => r.stage === fromStage && r.next_stage === toStage);
+                    };
+
+                    // Check Intermediate Requirement (From Beginner -> Intermediate)
+                    // Assumption: The DB has a row with stage='beginner' and next_stage='intermediate' specifying what needs to be done.
+                    const intermediateReq = getReq('beginner', 'intermediate');
+                    if (intermediateReq && !milestones.intermediate) {
+                        if (beginnerCount >= intermediateReq.required_courses) {
+                            milestones.intermediate = true;
+                            events.push({
+                                id: `advancement_intermediate_${course.date.getTime()}`,
+                                type: 'stage_advancement',
+                                timestamp: course.date.toISOString(),
+                                dreyfus_stage: 'intermediate'
+                            });
+                        }
+                    }
+
+                    // Check Competent (From Intermediate -> Competent)
+                    const competentReq = getReq('intermediate', 'competent');
+                    if (competentReq && !milestones.competent) {
+                        if (intermediateCount >= competentReq.required_courses) {
+                            milestones.competent = true;
+                            events.push({
+                                id: `advancement_competent_${course.date.getTime()}`,
+                                type: 'stage_advancement',
+                                timestamp: course.date.toISOString(),
+                                dreyfus_stage: 'competent'
+                            });
+                        }
+                    }
+
+                    // Check Proficient (From Competent -> Proficient)
+                    const proficientReq = getReq('competent', 'proficient');
+                    if (proficientReq && !milestones.proficient) {
+                        if (competentCount >= proficientReq.required_courses) {
+                            milestones.proficient = true;
+                            events.push({
+                                id: `advancement_proficient_${course.date.getTime()}`,
+                                type: 'stage_advancement',
+                                timestamp: course.date.toISOString(),
+                                dreyfus_stage: 'proficient'
+                            });
+                        }
+                    }
+
+                    // Check Expert (From Proficient -> Expert)
+                    const expertReq = getReq('proficient', 'expert');
+                    if (expertReq && !milestones.expert) {
+                        if (proficientCount >= expertReq.required_courses) {
+                            milestones.expert = true;
+                            events.push({
+                                id: `advancement_expert_${course.date.getTime()}`,
+                                type: 'stage_advancement',
+                                timestamp: course.date.toISOString(),
+                                dreyfus_stage: 'expert'
+                            });
+                        }
+                    }
+                }
+
+            } catch (e) {
+                console.error("Error calculating stage history", e)
+            }
+        }
+
+        // 6. Sort & Filter by Date Range
+        // Sort based on sortBy filter
+        if (filters.sortBy === 'oldest') {
+            events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+        } else {
+            // Default: Newest first
+            events.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        }
 
         // Apply Date Range Filter
         let filteredEvents = events
@@ -191,9 +341,7 @@ export async function getLearningStats(
     client: SupabaseClient = supabase
 ): Promise<{ data: LearningStats | null; error: Error | null }> {
     try {
-        // 1. Total Learning Time (from learning_sessions for accuracy or aggregated module_progress)
-        // Using module_progress sum might be faster/easier if session rows are huge, but sessions is granular.
-        // Let's use `module_progress` sumOf(time_spent) as primary source for 'Total Time on Content'.
+        // 1. Total Learning Time
         const { data: timeData, error: timeError } = await client
             .from('module_progress')
             .select('time_spent_seconds')
@@ -214,8 +362,7 @@ export async function getLearningStats(
             .eq('user_id', userId)
             .eq('status', 'completed')
 
-        // 3. Streak Calculation (using learning_sessions)
-        // Get distinct dates from learning_sessions desc
+        // 3. Streak Calculation
         const { data: sessionDates, error: sessionError } = await client
             .from('learning_sessions')
             .select('session_start')
@@ -231,20 +378,13 @@ export async function getLearningStats(
                 sessionDates.map(s => startOfDay(parseISO(s.session_start)).toISOString())
             ))
 
-            // Calculate streak
             const today = startOfDay(new Date())
-            let streakParam = today
-
-            // If last learning was today, streak includes today. If yesterday, it continues.
-            // If older, streak is 0 (unless we strictly count active streaks)
-            // Implementation: Count backwards from latest date if it is Today or Yesterday.
 
             const latest = parseISO(uniqueDates[0])
             const diffFromToday = differenceInDays(today, latest)
 
             if (diffFromToday <= 1) {
-                // Streak is active
-                currentStreak = 1 // Start with 1 for the latest day
+                currentStreak = 1
                 for (let i = 0; i < uniqueDates.length - 1; i++) {
                     const current = parseISO(uniqueDates[i])
                     const prev = parseISO(uniqueDates[i + 1])
@@ -259,13 +399,53 @@ export async function getLearningStats(
             }
         }
 
+        // 4. Dreyfus Stage Info & Last Progression
+        // Fetch full table or latest history? 
+        // We need 'current_stage' and 'updated_at' from dreyfus_progression potentially.
+        const { data: dreyfusData } = await client
+            .from('dreyfus_progression')
+            .select('current_stage, updated_at')
+            .eq('user_id', userId)
+            .single()
+
+        // 5. Certificates Count
+        const { count: certCount } = await client
+            .from('certificates')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .is('deleted_at', null)
+
+        // 6. Assessments Passed Count
+        const { data: attempts } = await client
+            .from('student_assessment_attempts')
+            .select(`
+                score,
+                status,
+                assessments (passing_score)
+            `)
+            .eq('user_id', userId)
+            .in('status', ['submitted', 'graded'])
+
+        let assessmentsPassed = 0
+        attempts?.forEach((attempt: any) => {
+            const score = attempt.score || 0
+            const passing = attempt.assessments?.passing_score || 70 // Default 70 if not set
+            if (score >= passing) {
+                assessmentsPassed++
+            }
+        })
+
         return {
             data: {
                 total_time_seconds: totalTime,
                 total_modules_completed: completedModules || 0,
                 total_courses_completed: completedCourses || 0,
                 current_streak_days: currentStreak,
-                last_learning_date: lastLearningDate
+                last_learning_date: lastLearningDate,
+                current_dreyfus_stage: (dreyfusData?.current_stage as DreyfusStage) || 'beginner',
+                total_certificates_earned: certCount || 0,
+                total_assessments_passed: assessmentsPassed,
+                last_progression_date: dreyfusData?.updated_at || null
             },
             error: null
         }
