@@ -16,7 +16,6 @@ interface ModuleAccordionProps {
     enrollment: Enrollment | null
     courseSlug: string
     moduleProgress?: ModuleProgress[]
-    moduleProgress?: ModuleProgress[]
     assessmentStatusMap?: Record<string, { status: string; score: number | null }>
 }
 
@@ -32,7 +31,25 @@ export function ModuleAccordion({ modules, assessments = [], isEnrolled, enrollm
     // Helper to determine module status
     const getModuleStatus = (moduleId: string, index: number) => {
         const progress = moduleProgress.find(p => p.module_id === moduleId);
-        const isLocked = !isEnrolled && index > 0; // Simple lock logic for now
+
+        // Lock logic: 
+        // 1. Not enrolled -> locked (except maybe preview, but standard is locked)
+        // 2. Enrolled -> 
+        //    - First module (index 0) is always unlocked
+        //    - Subsequent modules are locked if the PREVIOUS module is not completed
+        let isLocked = !isEnrolled;
+
+        if (isEnrolled) {
+            if (index === 0) {
+                isLocked = false;
+            } else {
+                const prevModule = modules[index - 1];
+                const prevProgress = moduleProgress.find(p => p.module_id === prevModule.id);
+                // Check if previous is completed OR has enough progress (90%+)
+                const isPrevCompleted = prevProgress?.status === 'completed' || (prevProgress?.progress_percentage || 0) >= 90;
+                isLocked = !isPrevCompleted;
+            }
+        }
 
         if (isLocked) return { status: 'locked', progress: 0 };
         if (progress?.status === 'completed') return { status: 'completed', progress: 100 };
