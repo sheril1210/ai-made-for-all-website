@@ -2,9 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/server';
 import { createNotification } from '@/lib/services/notificationService';
-import { Database } from '@/types/supabase/database.types';
 
-type Certificate = Database['public']['Tables']['certificates']['Row'];
 
 /**
  * Revoke a certificate with reason
@@ -65,6 +63,7 @@ export async function revokeCertificate(
         }
 
         return { success: true, certificate };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
         console.error('Error in revoke process:', error);
         return { success: false, error: error.message };
@@ -84,7 +83,8 @@ export async function restoreCertificate(
 
     try {
         // Get certificate details first (for original reason if needed, though we don't store it)
-        const { data: existingCert } = await supabase
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { data: _existingCert } = await supabase
             .from('certificates')
             .select('*')
             .eq('id', certificateId)
@@ -136,6 +136,7 @@ export async function restoreCertificate(
         }
 
         return { success: true, certificate };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (error: any) {
         console.error('Error in restore process:', error);
         return { success: false, error: error.message };

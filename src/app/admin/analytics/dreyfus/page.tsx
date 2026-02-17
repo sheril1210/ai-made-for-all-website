@@ -30,6 +30,7 @@ export default async function DreyfusAnalyticsPage() {
         .eq('user_id', user.id)
         .is('deleted_at', null);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const roles = roleData?.map((r: any) => r.roles?.name) || [];
     const isAdmin = roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com';
 

@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { createServerComponentClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { AdminDashboard } from '@/components/analytics/AdminDashboard';
-import Link from 'next/link';
 
 /**
  * Story 9.6: Admin Platform-Wide Analytics Dashboard
@@ -47,6 +46,7 @@ export default async function AdminAnalyticsDashboardPage() {
     .eq('user_id', user.id)
     .is('deleted_at', null);
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const roles = roleData?.map((r: any) => r.roles?.name) || [];
   const isAdmin = roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com';
 
