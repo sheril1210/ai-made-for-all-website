@@ -56,7 +56,7 @@ export const AGE_GROUP_STYLES = {
         },
         banner: {
             className: 'bg-slate-50 border-l-4 border-slate-900 p-4 mb-8 animate-in slide-in-from-left duration-300',
-            title: 'Module Completed',
+            title: 'Nice Work! 👍',
             titleClass: 'text-lg font-bold text-slate-900',
             message: 'Points have been credited to your profile.',
             messageClass: 'text-sm text-slate-600'

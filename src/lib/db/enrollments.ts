@@ -15,18 +15,38 @@ export async function getUserEnrollments(
   client: SupabaseClient = defaultSupabase
 ): Promise<{ data: Enrollment[]; error: Error | null }> {
   try {
-    const { data, error } = await client
+    // 1. Fetch enrollments
+    const { data: enrollments, error: enrollmentsError } = await client
       .from('enrollments')
       .select('*')
       .eq('user_id', userId)
       .is('deleted_at', null)
       .order('enrolled_at', { ascending: false })
 
-    if (error) {
-      return { data: [], error: new Error(error.message) }
+    if (enrollmentsError) {
+      return { data: [], error: new Error(enrollmentsError.message) }
     }
 
-    return { data: data || [], error: null }
+    if (!enrollments || enrollments.length === 0) {
+      return { data: [], error: null }
+    }
+
+    // 2. Fetch certificates for these courses/user
+    const courseIds = enrollments.map(e => e.course_id)
+    const { data: certificates, error: certError } = await client
+      .from('certificates')
+      .select('id, course_id')
+      .eq('user_id', userId)
+      .in('course_id', courseIds)
+      .is('deleted_at', null)
+
+    // 3. Map certificates to enrollments
+    const enrollmentsWithCerts = enrollments.map(enrollment => ({
+      ...enrollment,
+      certificates: certificates?.filter(c => c.course_id === enrollment.course_id) || []
+    }))
+
+    return { data: enrollmentsWithCerts as Enrollment[], error: null }
   } catch (err) {
     return {
       data: [],

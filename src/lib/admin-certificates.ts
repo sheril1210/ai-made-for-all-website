@@ -3,11 +3,11 @@
  * Story 6.10: Admin Certificate Management & Revocation
  *
  * Functions for administrators to view, revoke, and restore certificates
+ * Updated: Refactored to separate client/server logic
  */
 
 import { supabaseClient } from './supabase/client';
 import { Database } from '@/types/supabase/database.types';
-import { createNotification } from './notifications';
 
 type Certificate = Database['public']['Tables']['certificates']['Row'];
 type AdminAction = Database['public']['Tables']['admin_actions']['Row'];
@@ -19,6 +19,10 @@ export interface CertificateManagementFilter {
   endDate?: Date;
 }
 
+// Removing server-side imports
+// import { createNotification } from './services/notificationService';
+
+
 /**
  * Get all certificates with admin filters
  * Story 6.10: Certificate management dashboard
@@ -28,9 +32,10 @@ export async function getAdminCertificates(
   page = 1,
   pageSize = 20
 ) {
+  // 1. Fetch certificates (without join to avoid RLS/Foreign Key issues)
   let query = supabaseClient
     .from('certificates')
-    .select('*, profiles:user_id(full_name, email)', { count: 'exact' })
+    .select('*', { count: 'exact' })
     .is('deleted_at', null);
 
   // Filter by status
@@ -40,7 +45,7 @@ export async function getAdminCertificates(
     query = query.eq('is_revoked', true);
   }
 
-  // Search by student name, course title, or certificate number
+  // Search by course title, cert number, or student name (via manual filter if needed, but here we check fields on cert)
   if (filters?.searchTerm) {
     const searchTerm = `%${filters.searchTerm}%`;
     query = query.or(
@@ -57,7 +62,7 @@ export async function getAdminCertificates(
   }
 
   const offset = (page - 1) * pageSize;
-  const { data, error, count } = await query
+  const { data: certificates, error, count } = await query
     .order('issued_date', { ascending: false })
     .range(offset, offset + pageSize - 1);
 
@@ -66,8 +71,28 @@ export async function getAdminCertificates(
     return { certificates: [], total: 0 };
   }
 
+  if (!certificates || certificates.length === 0) {
+    return { certificates: [], total: 0 };
+  }
+
+  // 2. Fetch Profiles Manually
+  const userIds = Array.from(new Set(certificates.map(c => c.user_id)));
+  const { data: profiles } = await supabaseClient
+    .from('profiles')
+    .select('id, full_name, email')
+    .in('id', userIds);
+
+  const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+  // 3. Merge Data
+  const enrichedCertificates = certificates.map(cert => ({
+    ...cert,
+    profiles: profileMap.get(cert.user_id) || { full_name: 'Unknown', email: 'N/A' },
+    full_name: profileMap.get(cert.user_id)?.full_name || cert.full_name || 'Unknown',
+  }));
+
   return {
-    certificates: (data || []) as any[],
+    certificates: enrichedCertificates,
     total: count || 0,
   };
 }
@@ -76,9 +101,9 @@ export async function getAdminCertificates(
  * Get single certificate with details
  */
 export async function getAdminCertificateDetail(certificateId: string) {
-  const { data, error } = await supabaseClient
+  const { data: cert, error } = await supabaseClient
     .from('certificates')
-    .select('*, profiles:user_id(full_name, email)')
+    .select('*')
     .eq('id', certificateId)
     .is('deleted_at', null)
     .single();
@@ -88,165 +113,24 @@ export async function getAdminCertificateDetail(certificateId: string) {
     throw new Error(`Failed to fetch certificate: ${error.message}`);
   }
 
-  return data;
+  // Fetch profile
+  const { data: profile } = await supabaseClient
+    .from('profiles')
+    .select('full_name, email')
+    .eq('id', cert.user_id)
+    .single();
+
+  return {
+    ...cert,
+    profiles: profile || { full_name: 'Unknown', email: 'N/A' },
+    full_name: profile?.full_name || cert.full_name || 'Unknown',
+  };
 }
 
-/**
- * Revoke a certificate with reason
- * Story 6.10: Admin revocation workflow
- */
-export async function revokeCertificateWithReason(
-  certificateId: string,
-  reason: string,
-  adminId: string
-) {
-  try {
-    // Update certificate
-    const { data: certificate, error: updateError } = await supabaseClient
-      .from('certificates')
-      .update({ is_revoked: true })
-      .eq('id', certificateId)
-      .select()
-      .single();
 
-    if (updateError) {
-      throw new Error(`Failed to revoke certificate: ${updateError.message}`);
-    }
+// Server-side functions moved to src/app/admin/certificates/actions.ts
+// to avoid importing server components in client files.
 
-    // Log to audit log
-    const { error: auditError } = await supabaseClient
-      .from('admin_actions')
-      .insert({
-        admin_id: adminId,
-        action: 'certificate_revoked',
-        resource_type: 'certificate',
-        resource_id: certificateId,
-        reason,
-        details: {
-          certificate_number: certificate.certificate_number,
-          student_id: certificate.user_id,
-          course_title: certificate.course_title,
-        },
-      });
-
-    if (auditError) {
-      console.error('Error logging revocation:', auditError);
-      // Don't fail if audit fails, but log it
-    }
-
-    // Notify student
-    try {
-      await notifyStudentCertificateRevoked(
-        certificate.user_id,
-        certificate.course_title,
-        reason
-      );
-    } catch (notificationError) {
-      console.error('Error notifying student:', notificationError);
-    }
-
-    return certificate as Certificate;
-  } catch (error) {
-    console.error('Error in revoke process:', error);
-    throw error;
-  }
-}
-
-/**
- * Restore a revoked certificate
- * Story 6.10: Certificate restoration workflow
- */
-export async function restoreCertificateWithReason(
-  certificateId: string,
-  reason: string,
-  adminId: string
-) {
-  try {
-    // Get certificate details first
-    const cert = await getAdminCertificateDetail(certificateId);
-
-    // Update certificate
-    const { data: certificate, error: updateError } = await supabaseClient
-      .from('certificates')
-      .update({ is_revoked: false })
-      .eq('id', certificateId)
-      .select()
-      .single();
-
-    if (updateError) {
-      throw new Error(`Failed to restore certificate: ${updateError.message}`);
-    }
-
-    // Log to audit log
-    const { error: auditError } = await supabaseClient
-      .from('admin_actions')
-      .insert({
-        admin_id: adminId,
-        action: 'certificate_restored',
-        resource_type: 'certificate',
-        resource_id: certificateId,
-        reason,
-        details: {
-          certificate_number: certificate.certificate_number,
-          student_id: certificate.user_id,
-          course_title: certificate.course_title,
-          was_revoked_reason: cert.details?.original_revocation_reason,
-        },
-      });
-
-    if (auditError) {
-      console.error('Error logging restoration:', auditError);
-    }
-
-    // Notify student
-    try {
-      await notifyStudentCertificateRestored(
-        certificate.user_id,
-        certificate.course_title
-      );
-    } catch (notificationError) {
-      console.error('Error notifying student:', notificationError);
-    }
-
-    return certificate as Certificate;
-  } catch (error) {
-    console.error('Error in restore process:', error);
-    throw error;
-  }
-}
-
-/**
- * Notify student of certificate revocation
- */
-async function notifyStudentCertificateRevoked(
-  userId: string,
-  courseTitle: string,
-  reason: string
-) {
-  return createNotification({
-    userId,
-    type: 'system',
-    title: `Certificate Revoked: ${courseTitle}`,
-    body: `Your certificate for ${courseTitle} has been revoked. Reason: ${reason}. Contact support if you believe this is an error.`,
-    linkUrl: '/support',
-  });
-}
-
-/**
- * Notify student of certificate restoration
- */
-async function notifyStudentCertificateRestored(
-  userId: string,
-  courseTitle: string
-) {
-  return createNotification({
-    userId,
-    type: 'system',
-    title: `Certificate Restored: ${courseTitle}`,
-    body: `Your certificate for ${courseTitle} has been restored and is now valid again.`,
-    linkUrl: `/my-learning/certificates`,
-  });
-}
 
 /**
  * Get revocation audit trail
@@ -266,6 +150,7 @@ export async function getCertificateAuditTrail(certificateId: string) {
 
   return data as AdminAction[];
 }
+
 
 /**
  * Export certificates to CSV
@@ -293,11 +178,24 @@ export async function exportCertificatesToCSV(
     );
   }
 
-  const { data, error } = await query.order('issued_date', { ascending: false });
+  const { data: certificates, error } = await query.order('issued_date', { ascending: false });
 
   if (error) {
     throw new Error(`Failed to export certificates: ${error.message}`);
   }
+
+  if (!certificates || certificates.length === 0) {
+    return '';
+  }
+
+  // Fetch Profiles Manually
+  const userIds = Array.from(new Set(certificates.map(c => c.user_id)));
+  const { data: profiles } = await supabaseClient
+    .from('profiles')
+    .select('id, full_name, email')
+    .in('id', userIds);
+
+  const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
 
   // Convert to CSV
   const headers = [
@@ -310,15 +208,18 @@ export async function exportCertificatesToCSV(
     'Status',
   ];
 
-  const rows = (data || []).map((cert) => [
-    cert.certificate_number,
-    cert.full_name,
-    cert.course_title,
-    cert.dreyfus_stage,
-    cert.completion_date,
-    new Date(cert.issued_date).toLocaleDateString(),
-    cert.is_revoked ? 'REVOKED' : 'ACTIVE',
-  ]);
+  const rows = certificates.map((cert) => {
+    const profile = profileMap.get(cert.user_id);
+    return [
+      cert.certificate_number,
+      profile?.full_name || 'Unknown',
+      cert.course_title,
+      cert.dreyfus_stage,
+      cert.completion_date,
+      new Date(cert.issued_date).toLocaleDateString(),
+      cert.is_revoked ? 'REVOKED' : 'ACTIVE',
+    ];
+  });
 
   const csv = [
     headers.join(','),

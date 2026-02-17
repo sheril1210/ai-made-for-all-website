@@ -1,4 +1,4 @@
-import { createRouteHandlerClient } from '@/lib/supabase/server';
+import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -25,12 +25,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const adminSupabase = createAdminClient();
+
     // Parse and validate request body
     const body = await request.json();
     const { linkId, accept } = acceptLinkSchema.parse(body);
 
-    // Get link request
-    const { data: link, error: linkError } = await supabase
+    // Get link request - Use adminSupabase to ensure we see the record regardless of RLS at this stage
+    const { data: link, error: linkError } = await adminSupabase
       .from('parent_child_links')
       .select('id, parent_id, child_id, status, profiles!parent_child_links_parent_id_fkey(full_name)')
       .eq('id', linkId)
@@ -45,9 +47,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify the current user is the child
-    if (link.child_id !== session.user.id) {
+    if (String(link.child_id) !== String(session.user.id)) {
       return NextResponse.json(
-        { error: 'You are not authorized to respond to this link request' },
+        { error: 'You are not authorized to respond to this link request. Please make sure you are logged in as the student.' },
         { status: 403 }
       );
     }
@@ -120,15 +122,10 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const supabase = createRouteHandlerClient(cookies());
+    const adminSupabase = createAdminClient();
 
-    // Verify user is authenticated
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401 }
-      );
-    }
+    // Get session if it exists, but don't fail if it doesn't
+    const { data: { session } } = await supabase.auth.getSession();
 
     const searchParams = request.nextUrl.searchParams;
     const linkId = searchParams.get('linkId');
@@ -140,8 +137,8 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get link request with parent details
-    const { data: link, error: linkError } = await supabase
+    // Get link request with parent details - Use adminSupabase to allow unauthenticated viewing of details
+    const { data: link, error: linkError } = await adminSupabase
       .from('parent_child_links')
       .select(`
         id,
@@ -166,21 +163,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Verify the current user is the child
-    if (link.child_id !== session.user.id) {
-      return NextResponse.json(
-        { error: 'You are not authorized to view this link request' },
-        { status: 403 }
-      );
-    }
+    // Check if the current user is the child
+    const isAuthorized = session?.user?.id ? String(session.user.id) === String(link.child_id) : false;
+    const isParent = session?.user?.id ? String(session.user.id) === String(link.parent_id) : false;
 
     return NextResponse.json({
       linkId: link.id,
       parentName: (link.profiles as any)?.full_name,
-      parentEmail: (link.profiles as any)?.email,
+      parentEmail: isAuthorized ? (link.profiles as any)?.email : undefined,
       relationship: link.relationship,
       status: link.status,
       createdAt: link.created_at,
+      isAuthorized,
+      isParent,
+      isLoggedIn: !!session,
     });
 
   } catch (error) {

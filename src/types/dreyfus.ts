@@ -17,6 +17,11 @@ export interface DreyfusProgression {
   competent_courses_completed: number
   proficient_courses_completed: number
   expert_courses_completed: number
+  beginner_assessments_passed: number
+  intermediate_assessments_passed: number
+  competent_assessments_passed: number
+  proficient_assessments_passed: number
+  expert_assessments_passed: number
   total_assessments_passed: number
   total_learning_hours: number
   last_progression_date: string | null
@@ -54,6 +59,7 @@ export interface Certificate {
   pdf_url: string | null
   verification_url: string
   is_revoked: boolean
+  revoked_at: string | null
   created_at: string
   deleted_at: string | null
 }
@@ -121,6 +127,7 @@ export interface GenerateCertificateInput {
   student_name: string
   course_title: string
   dreyfus_stage: DreyfusStage
+  is_professional?: boolean
 }
 
 /**

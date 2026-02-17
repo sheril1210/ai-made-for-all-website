@@ -150,38 +150,19 @@ export async function saveAnswerAction(
         // Helper handles upsert logic
         // const { error } = await upsertStudentAnswer(attemptId, questionId, answerData, supabase)
 
-        const { data: existingAnswer } = await supabase
+        // Use atomic upsert to prevent race conditions
+        const { error } = await supabase
             .from('student_answers')
-            .select('id')
-            .eq('attempt_id', attemptId)
-            .eq('question_id', questionId)
-            .is('deleted_at', null)
+            .upsert({
+                attempt_id: attemptId,
+                question_id: questionId,
+                ...answerData,
+                updated_at: new Date().toISOString(),
+            }, {
+                onConflict: 'attempt_id,question_id'
+            })
+            .select()
             .single()
-
-        let result
-        if (existingAnswer) {
-            result = await supabase
-                .from('student_answers')
-                .update({
-                    ...answerData,
-                    updated_at: new Date().toISOString(),
-                })
-                .eq('id', existingAnswer.id)
-                .select()
-                .single()
-        } else {
-            result = await supabase
-                .from('student_answers')
-                .insert({
-                    attempt_id: attemptId,
-                    question_id: questionId,
-                    ...answerData,
-                })
-                .select()
-                .single()
-        }
-
-        const error = result.error
 
         if (error) {
             console.error('Error saving answer:', error)
@@ -347,6 +328,39 @@ export async function submitAssessmentAction(
         if (submitError) {
             console.error('Error submitting attempt:', submitError)
             return { success: false, error: 'Failed to submit assessment' }
+        }
+
+        if (passed) {
+            // Story 6.4: Check if this was the final requirement for a certificate
+            // We use the service which robustly checks all requirements (assessments + modules)
+            console.log(`Assessment passed by user ${user.id}. Checking for certificate eligibility...`)
+
+            try {
+                // Fetch enrollment for completion date if available
+                const { data: enrollment } = await supabase
+                    .from('enrollments')
+                    .select('completed_at')
+                    .eq('user_id', user.id)
+                    .eq('course_id', courseId)
+                    .single()
+
+                const { triggerCertificateGeneration } = await import('@/lib/services/certificate-generation-service')
+                const certResult = await triggerCertificateGeneration(
+                    user.id,
+                    courseId,
+                    enrollment?.completed_at || new Date().toISOString()
+                )
+
+                if (certResult.success) {
+                    console.log(`Certificate logic processed for user ${user.id}. Result: success.`)
+                } else if (certResult.assessmentsPending) {
+                    console.log(`Certificate not yet eligible: ${certResult.error}`)
+                } else {
+                    console.warn(`Certificate generation attempt for user ${user.id}: ${certResult.error}`)
+                }
+            } catch (certError) {
+                console.error('Failed to trigger certificate logic in assessment action:', certError)
+            }
         }
 
         revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)

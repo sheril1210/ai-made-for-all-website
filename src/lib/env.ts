@@ -23,7 +23,13 @@ const envSchema = z.object({
     .min(1, 'NEXT_PUBLIC_SUPABASE_ANON_KEY is required'),
   SUPABASE_SERVICE_ROLE_KEY: z
     .string()
-    .min(1, 'SUPABASE_SERVICE_ROLE_KEY is required (server-side only)'),
+    .optional(),
+
+  // Site Configuration
+  NEXT_PUBLIC_SITE_URL: z
+    .string()
+    .url('NEXT_PUBLIC_SITE_URL must be a valid URL')
+    .optional(),
 
   // Sentry Error Tracking (Optional)
   NEXT_PUBLIC_SENTRY_DSN: z
@@ -106,19 +112,39 @@ let validatedEnv: Env | null = null;
  * Throws ZodError if any required variables are missing or invalid
  */
 function initializeEnv(): Env {
+  const isServer = typeof window === 'undefined';
+
   try {
-    return envSchema.parse(process.env);
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      console.error('Environment validation failed:');
-      error.issues.forEach((issue) => {
-        console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
-      });
-      throw new Error(
-        'Failed to validate environment variables. Please check your .env configuration.',
-      );
+    // On the client, we skip strict validation of server-only variables
+    // Next.js handles NEXT_PUBLIC_* variables automatically
+    if (!isServer) {
+      return process.env as unknown as Env;
     }
-    throw error;
+
+    const parsed = envSchema.parse(process.env);
+
+    // Server-side only requirements
+    if (!parsed.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error('SUPABASE_SERVICE_ROLE_KEY is required on the server');
+    }
+
+    return parsed;
+  } catch (error) {
+    if (isServer) {
+      if (error instanceof z.ZodError) {
+        console.error('Environment validation failed:');
+        error.issues.forEach((issue) => {
+          console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
+        });
+        throw new Error(
+          'Failed to validate environment variables. Please check your .env configuration.',
+        );
+      }
+      throw error;
+    }
+
+    // On client, if something goes wrong, we fall back to process.env
+    return process.env as unknown as Env;
   }
 }
 
@@ -143,6 +169,7 @@ export const {
   NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY,
+  NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_SENTRY_DSN,
   SENTRY_AUTH_TOKEN,
   VERCEL_URL,
@@ -185,6 +212,15 @@ export function isDevelopment(): boolean {
  * Returns Vercel URL if available, otherwise falls back to localhost
  */
 export function getDeploymentUrl(): string {
+  if (NEXT_PUBLIC_SITE_URL) {
+    return NEXT_PUBLIC_SITE_URL.endsWith('/') ? NEXT_PUBLIC_SITE_URL.slice(0, -1) : NEXT_PUBLIC_SITE_URL;
+  }
+
+  // Safe client-side fallback
+  if (typeof window !== 'undefined') {
+    return window.location.origin;
+  }
+
   if (VERCEL_URL) {
     return `https://${VERCEL_URL}`;
   }

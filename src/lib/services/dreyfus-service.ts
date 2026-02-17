@@ -10,7 +10,6 @@ import type {
   DreyfusStageRequirements,
   Certificate,
   ProgressionMetrics,
-  StageAdvancementEvent,
   GenerateCertificateInput,
   GenerateCertificateResult,
 } from '@/types/dreyfus'
@@ -65,13 +64,15 @@ export async function getUserDreyfusProgression(
   return data as DreyfusProgression
 }
 
+import { SupabaseClient } from '@supabase/supabase-js'
+
 /**
  * Get all Dreyfus stage requirements
  */
-export async function getAllStageRequirements(): Promise<
-  DreyfusStageRequirements[]
-> {
-  const supabase = createClient()
+export async function getAllStageRequirements(
+  client?: SupabaseClient
+): Promise<DreyfusStageRequirements[]> {
+  const supabase = client || createClient()
 
   const { data, error } = await supabase
     .from('dreyfus_stage_requirements')
@@ -149,32 +150,23 @@ export async function updateProgressionAfterCompletion(
               ? 'proficient_courses_completed'
               : 'expert_courses_completed'
 
-    const { error: updateError } = await supabase
-      .from('dreyfus_progression')
-      .update({
-        [countField]: supabase.rpc('increment_progression_counter', {
-          p_user_id: userId,
-          p_field: countField,
-        }),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', userId)
+    const { error: updateError } = await supabase.rpc('increment_progression_counter', {
+      p_user_id: userId,
+      p_field: countField,
+    })
 
     if (updateError) {
       console.error('Error updating progression:', updateError)
       return false
     }
-  } else if (type === 'assessment') {
-    const { error: updateError } = await supabase
-      .from('dreyfus_progression')
-      .update({
-        total_assessments_passed: await supabase.rpc('increment_progression_counter', {
-          p_user_id: userId,
-          p_field: 'total_assessments_passed',
-        }),
-        updated_at: new Date().toISOString(),
-      })
-      .eq('user_id', userId)
+  } else if (type === 'assessment' && courseStage) {
+    // Logic for stage-specific assessment counters if triggered manually
+    // However, the triggers in the DB now handle this automatically.
+    // We increment total for legacy, but DB trigger will recalculate per stage.
+    const { error: updateError } = await supabase.rpc('increment_progression_counter', {
+      p_user_id: userId,
+      p_field: 'total_assessments_passed',
+    })
 
     if (updateError) {
       console.error('Error updating assessments:', updateError)
@@ -235,6 +227,29 @@ export async function getUserCertificates(userId: string): Promise<Certificate[]
 }
 
 /**
+ * Get certificate by ID
+ */
+export async function getCertificateById(
+  id: string
+): Promise<Certificate | null> {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from('certificates')
+    .select('*')
+    .eq('id', id)
+    .is('deleted_at', null)
+    .single()
+
+  if (error) {
+    console.error('Error fetching certificate by ID:', error)
+    return null
+  }
+
+  return data as Certificate
+}
+
+/**
  * Get certificate by number (for verification)
  */
 export async function getCertificateByNumber(
@@ -247,7 +262,6 @@ export async function getCertificateByNumber(
     .select('*')
     .eq('certificate_number', certificateNumber)
     .is('deleted_at', null)
-    .eq('is_revoked', false)
     .single()
 
   if (error) {
@@ -313,6 +327,27 @@ export async function createCertificate(
 }
 
 /**
+ * Mark certificate celebration as shown
+ */
+export async function markCertificateCelebrated(certificateId: string): Promise<boolean> {
+  const supabase = createClient()
+
+  const { error } = await supabase
+    .from('certificates')
+    .update({
+      celebration_shown_at: new Date().toISOString()
+    })
+    .eq('id', certificateId)
+
+  if (error) {
+    console.error('Error marking certificate celebrated:', error)
+    return false
+  }
+
+  return true
+}
+
+/**
  * Get progression metrics for dashboard display
  */
 export async function getProgressionMetrics(
@@ -321,28 +356,21 @@ export async function getProgressionMetrics(
   const progression = await getUserDreyfusProgression(userId)
   if (!progression) return null
 
+  // Fetch requirements for the CURRENT stage (what needs to be done to complete this stage)
   const currentRequirements = await getStageRequirements(progression.current_stage)
-  const nextStageRequirements =
-    currentRequirements?.next_stage
-      ? await getStageRequirements(currentRequirements.next_stage)
-      : null
 
-  if (!currentRequirements || !nextStageRequirements) {
-    // Expert stage (no next stage)
+  if (!currentRequirements) {
+    // Should not happen for valid stages
+    return null
+  }
+
+  // If no next_stage, we are at Expert/Max level
+  if (!currentRequirements.next_stage) {
     return {
       current_stage: progression.current_stage,
       next_stage: null,
-      courses_completed_at_stage:
-        progression.current_stage === 'beginner'
-          ? progression.beginner_courses_completed
-          : progression.current_stage === 'intermediate'
-            ? progression.intermediate_courses_completed
-            : progression.current_stage === 'competent'
-              ? progression.competent_courses_completed
-              : progression.current_stage === 'proficient'
-                ? progression.proficient_courses_completed
-                : progression.expert_courses_completed,
-      assessments_passed: progression.total_assessments_passed,
+      courses_completed_at_stage: progression.expert_courses_completed,
+      assessments_passed: progression.expert_assessments_passed,
       progress_percentage: 100,
       requirements: {
         courses_needed: 0,
@@ -350,64 +378,78 @@ export async function getProgressionMetrics(
         courses_remaining: 0,
         assessments_remaining: 0,
       },
-      motivational_message:
-        'You are an Expert! Keep sharing your knowledge with others.',
+      motivational_message: 'You are an Expert! Keep sharing your knowledge with others.',
     }
   }
 
-  const coursesCompleted =
-    progression.current_stage === 'beginner'
-      ? progression.beginner_courses_completed
-      : progression.current_stage === 'intermediate'
-        ? progression.intermediate_courses_completed
-        : progression.current_stage === 'competent'
-          ? progression.competent_courses_completed
-          : progression.current_stage === 'proficient'
-            ? progression.proficient_courses_completed
-            : progression.expert_courses_completed
+  // Get counts specific to the CURRENT stage
+  let coursesCompleted = 0
+  let assessmentsPassed = 0
 
-  const coursesRemaining = Math.max(
-    0,
-    nextStageRequirements.required_courses - coursesCompleted
-  )
-  const assessmentsRemaining = Math.max(
-    0,
-    nextStageRequirements.required_assessments - progression.total_assessments_passed
-  )
+  switch (progression.current_stage) {
+    case 'beginner':
+      coursesCompleted = progression.beginner_courses_completed
+      assessmentsPassed = progression.beginner_assessments_passed
+      break
+    case 'intermediate':
+      coursesCompleted = progression.intermediate_courses_completed
+      assessmentsPassed = progression.intermediate_assessments_passed
+      break
+    case 'competent':
+      coursesCompleted = progression.competent_courses_completed
+      assessmentsPassed = progression.competent_assessments_passed
+      break
+    case 'proficient':
+      // Ensure we use the Proficient counters explicitly
+      coursesCompleted = progression.proficient_courses_completed
+      assessmentsPassed = progression.proficient_assessments_passed
 
-  const totalRequirements =
-    nextStageRequirements.required_courses +
-    nextStageRequirements.required_assessments
+      // Fallback/Correction: If passed is 0 but user has legacy data, maybe check total? 
+      // But we want STRICT stage progression now.
+      break
+    case 'expert':
+      coursesCompleted = progression.expert_courses_completed
+      assessmentsPassed = progression.expert_assessments_passed
+      break
+  }
+
+  // Calculate metrics based on CURRENT stage requirements
+  const coursesNeeded = currentRequirements.required_courses
+  const assessmentsNeeded = currentRequirements.required_assessments
+
+  const coursesRemaining = Math.max(0, coursesNeeded - coursesCompleted)
+  const assessmentsRemaining = Math.max(0, assessmentsNeeded - assessmentsPassed)
+
+  const totalRequirements = coursesNeeded + assessmentsNeeded
   const completedRequirements =
-    Math.min(coursesCompleted, nextStageRequirements.required_courses) +
-    Math.min(
-      progression.total_assessments_passed,
-      nextStageRequirements.required_assessments
-    )
-  const progressPercentage = Math.round(
-    (completedRequirements / totalRequirements) * 100
-  )
+    Math.min(coursesCompleted, coursesNeeded) +
+    Math.min(assessmentsPassed, assessmentsNeeded)
+
+  // Avoid division by zero
+  const progressPercentage = totalRequirements > 0
+    ? Math.round((completedRequirements / totalRequirements) * 100)
+    : 100
 
   let motivationalMessage = ''
   if (progressPercentage === 0) {
     motivationalMessage = "You're just getting started! Keep learning."
   } else if (progressPercentage < 75) {
-    motivationalMessage = `You're making great progress toward ${nextStageRequirements.stage}!`
+    motivationalMessage = `You're making great progress toward ${currentRequirements.next_stage}!`
   } else if (progressPercentage < 100) {
-    motivationalMessage = `Almost there! Just a little more to unlock ${nextStageRequirements.stage}.`
+    motivationalMessage = `Almost there! Just a little more to unlock ${currentRequirements.next_stage}.`
   } else {
-    motivationalMessage = `Congratulations! You've advanced to ${nextStageRequirements.stage}!`
+    motivationalMessage = `Congratulations! You've advanced to ${currentRequirements.next_stage}!`
   }
 
   return {
     current_stage: progression.current_stage,
-    next_stage: nextStageRequirements.stage,
+    next_stage: currentRequirements.next_stage,
     courses_completed_at_stage: coursesCompleted,
-    assessments_passed: progression.total_assessments_passed,
+    assessments_passed: assessmentsPassed,
     progress_percentage: progressPercentage,
     requirements: {
-      courses_needed: nextStageRequirements.required_courses,
-      assessments_needed: nextStageRequirements.required_assessments,
+      courses_needed: coursesNeeded,
+      assessments_needed: assessmentsNeeded,
       courses_remaining: coursesRemaining,
       assessments_remaining: assessmentsRemaining,
     },

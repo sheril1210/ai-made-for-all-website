@@ -19,12 +19,10 @@ export default async function Home() {
       .from('profile_roles')
       .select('roles!inner(name)')
       .eq('user_id', session.user.id)
-      .in('roles.name', ['admin', 'professional'])
+      .in('roles.name', ['admin'])
       .is('deleted_at', null)
 
-    isAdmin = (roleData && roleData.length > 0) ||
-      session.user.email === 'admin@gmail.com' ||
-      session.user.email === 'sherilai.madeforall@gmail.com'
+    isAdmin = !!(roleData && roleData.length > 0)
   }
   return (
     <div className="flex min-h-screen flex-col">

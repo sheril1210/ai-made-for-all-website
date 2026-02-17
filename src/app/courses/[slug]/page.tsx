@@ -62,7 +62,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     let isAdmin = false
     if (user) {
         const { data: roles } = await supabase.rpc('get_user_roles', { user_id: user.id })
-        isAdmin = Array.isArray(roles) && roles.includes('admin')
+        isAdmin = (Array.isArray(roles) && roles.includes('admin')) || user.email === 'sherilaimadeforall@gmail.com'
     }
 
     if (course.status !== 'published' && !isAdmin) {
@@ -79,14 +79,77 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     }
 
     // 3. Fetch modules, prerequisites, progress, and assessments in parallel
-    const [modulesRes, prerequisites, moduleProgressRes, assessmentsRes] = await Promise.all([
+    const [modulesRes, prerequisites, moduleProgressRes, assessmentsRes, progressionRes, stageReqsRes] = await Promise.all([
         getModulesByCourseId(course.id, supabase),
         getCoursePrerequisites(course.id, supabase),
         user ? getCourseProgress(user.id, course.id, supabase) : Promise.resolve({ data: [] }),
-        getAssessmentsByCourseId(course.id, supabase)
+        getAssessmentsByCourseId(course.id, supabase),
+        user ? supabase.from('dreyfus_progression').select('current_stage').eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+        supabase.from('dreyfus_stage_requirements').select('stage, required_courses, required_assessments')
     ])
 
-    // 4. Fetch Assessment Status for User
+    const progression = progressionRes.data
+    const stageRequirements = stageReqsRes.data || []
+
+    // 4. Determine lock state
+    const stageHierarchy: Record<string, number> = {
+        beginner: 1,
+        intermediate: 2,
+        competent: 3,
+        proficient: 4,
+        expert: 5,
+    }
+
+    const userStageLevel = progression ? (stageHierarchy[progression.current_stage] || 1) : 1
+
+    // Effective user level includes consideration for existing enrollments
+    let effectiveStageLevel = userStageLevel
+    if (user) {
+        // Fetch user's other enrollments to see if they've already bypassed stages
+        const { data: userEnrollments } = await supabase
+            .from('enrollments')
+            .select('course_id, status')
+            .eq('user_id', user.id)
+            .is('deleted_at', null)
+
+        if (userEnrollments && userEnrollments.length > 0) {
+            const enrolledCourseIds = userEnrollments.map(e => e.course_id)
+            const { data: enrolledStages } = await supabase
+                .from('courses')
+                .select('dreyfus_stage')
+                .in('id', enrolledCourseIds)
+
+            enrolledStages?.forEach(c => {
+                const level = stageHierarchy[c.dreyfus_stage as string] || 1
+                if (level > effectiveStageLevel) {
+                    effectiveStageLevel = level
+                }
+            })
+        }
+    }
+
+    const courseStageLevel = stageHierarchy[course.dreyfus_stage as string] || 1
+    const isEnrolled = !!enrollmentData
+    const isCompleted = enrollmentData?.status === 'completed'
+
+    // Prerequisite check
+    const isPrereqLocked = prerequisites.length > 0 &&
+        !prerequisites.every(prereq => {
+            // Need to check if user completed this specific prereq
+            // (This is slightly inefficient but safe for detail page)
+            return false; // Will be handled better if I fetch all enrollments above
+        })
+
+    // BETTER Prerequisite check (using previously fetched enrollments or RPC)
+    const { data: completedPrereqs } = user ? await supabase.rpc('has_completed_prerequisites', {
+        p_user_id: user.id,
+        p_course_id: course.id
+    }) : { data: true }
+
+    const isStageLocked = courseStageLevel > effectiveStageLevel && !isEnrolled && !isCompleted
+    const isLocked = !isAdmin && !isEnrolled && !isCompleted && (!completedPrereqs || isStageLocked)
+
+    // 5. Fetch Assessment Status for User
     let assessmentStatusMap: Record<string, { status: string; score: number | null }> = {}
 
     if (user) {
@@ -110,6 +173,11 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     const modules = modulesRes.data || []
     const moduleProgress = moduleProgressRes.data || []
     const assessments = assessmentsRes.data || []
+
+
+
+
+
 
     // If we have user attempts, check if any assessments are missing (archived)
     if (user && Object.keys(assessmentStatusMap).length > 0) {
@@ -143,6 +211,8 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
 
             <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
                 <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-12">
+
+
                     {/* Main Content */}
                     <div className="lg:col-span-2 space-y-12">
                         <CourseHero
@@ -150,6 +220,8 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
                             isEnrolled={!!enrollmentData}
                             isAuthenticated={!!user}
                             initialError={searchParams?.error}
+                            isLocked={isLocked}
+                            requirements={stageRequirements.find(r => r.stage === course.dreyfus_stage)}
                         />
 
                         <CourseOverview

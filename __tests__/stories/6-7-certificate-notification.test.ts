@@ -5,6 +5,7 @@
  * and parent notifications for minors
  */
 
+import { supabase } from '@/lib/supabase/client';
 import {
   createNotification,
   getUnreadNotifications,
@@ -13,7 +14,7 @@ import {
   markNotificationAsRead,
   getNotificationPreferences,
   updateNotificationPreferences,
-} from '@/lib/notifications';
+} from '@/lib/services/notificationService';
 
 describe('Story 6.7: Certificate Notification & Celebration', () => {
   const testUserId = 'test-user-' + Math.random().toString(36);
@@ -22,13 +23,21 @@ describe('Story 6.7: Certificate Notification & Celebration', () => {
 
   describe('Notification System', () => {
     it('should create a certificate_earned notification when a certificate is generated', async () => {
-      const notification = await createNotification({
+      const notificationId = await createNotification({
         userId: testUserId,
         type: 'certificate_earned',
         title: `Certificate Earned: ${testCourseTitle}`,
-        body: `Congratulations! You've completed ${testCourseTitle} and earned your certificate.`,
+        body: `Congratulations! You've successfully completed ${testCourseTitle} and earned your certificate.`,
         linkUrl: `/my-learning/certificates/${testCertificateId}`,
       });
+
+      expect(notificationId).toBeDefined();
+
+      const { data: notification } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('id', notificationId)
+        .single();
 
       expect(notification).toBeDefined();
       expect(notification.user_id).toBe(testUserId);
@@ -40,11 +49,19 @@ describe('Story 6.7: Certificate Notification & Celebration', () => {
     });
 
     it('should add entry to notifications table with type certificate_earned', async () => {
-      const notification = await notifyCertificateEarned(
+      const notificationId = await notifyCertificateEarned(
         testUserId,
-        testCertificateId,
-        testCourseTitle
+        testCourseTitle,
+        `/my-learning/certificates/${testCertificateId}`
       );
+
+      expect(notificationId).toBeDefined();
+
+      const { data: notification } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('id', notificationId)
+        .single();
 
       expect(notification).toBeDefined();
       expect(notification.notification_type).toBe('certificate_earned');
@@ -73,7 +90,7 @@ describe('Story 6.7: Certificate Notification & Celebration', () => {
     });
 
     it('should retrieve unread notifications with details', async () => {
-      const notification = await createNotification({
+      const notificationId = await createNotification({
         userId: testUserId,
         type: 'certificate_earned',
         title: 'Test Certificate',
@@ -84,7 +101,7 @@ describe('Story 6.7: Certificate Notification & Celebration', () => {
       const unreadNotifications = await getUnreadNotifications(testUserId);
 
       expect(Array.isArray(unreadNotifications)).toBe(true);
-      expect(unreadNotifications.some(n => n.id === notification.id)).toBe(true);
+      expect(unreadNotifications.some(n => n.id === notificationId)).toBe(true);
     });
   });
 
@@ -104,23 +121,29 @@ describe('Story 6.7: Certificate Notification & Celebration', () => {
     });
 
     it('should show filled circle for unread notifications', async () => {
-      const notification = await createNotification({
+      const notificationId = await createNotification({
         userId: testUserId,
         type: 'certificate_earned',
         title: 'Test',
       });
+
+      const { data: notification } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('id', notificationId)
+        .single();
 
       expect(notification.read_at).toBeNull(); // Unread = null read_at
     });
 
     it('should show empty circle for read notifications', async () => {
-      const notification = await createNotification({
+      const notificationId = await createNotification({
         userId: testUserId,
         type: 'certificate_earned',
         title: 'Test',
       });
 
-      const marked = await markNotificationAsRead(notification.id);
+      const marked = await markNotificationAsRead(notificationId!);
       expect(marked.read_at).not.toBeNull();
     });
   });

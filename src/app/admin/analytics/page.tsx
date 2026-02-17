@@ -40,14 +40,17 @@ export default async function AdminAnalyticsDashboardPage() {
   }
 
   // Verify user is an admin
-  const { data: userRole } = await supabase
-    .from('user_roles')
-    .select('role_id')
+  const { data: roleData } = await supabase
+    .from('profile_roles')
+    .select('roles(name)')
     .eq('user_id', user.id)
-    .eq('role_id', (await supabase.from('roles').select('id').eq('name', 'admin').single()).data?.id)
-    .single();
+    .is('deleted_at', null);
 
-  if (!userRole) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const roles = roleData?.map((r: any) => r.roles?.name) || [];
+  const isAdmin = roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com';
+
+  if (!isAdmin) {
     redirect('/');
   }
 

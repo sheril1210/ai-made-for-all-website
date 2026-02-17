@@ -256,7 +256,7 @@ describe('Notification System (Story 9.8)', () => {
         .insert({
           user_id: testUserId,
           notification_type: 'assessment_result',
-          title: 'Test Notification',
+          title: 'Unit Test Notification',
           body: 'Test body',
           read_at: null,
         })

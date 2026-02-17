@@ -207,7 +207,8 @@ export async function middleware(request: NextRequest) {
 
       // 3. RBAC checks for protected routes
       if (pathname.startsWith('/admin')) {
-        if (!roles.includes('admin') && !roles.includes('professional')) {
+        const isAdminEmail = user.email === 'sherilaimadeforall@gmail.com'
+        if (!roles.includes('admin') && !isAdminEmail) {
           console.log('[DEBUG] Redirecting non-admin from /admin');
           return redirect(new URL('/', request.url))
         }
@@ -234,9 +235,9 @@ export async function middleware(request: NextRequest) {
         }
       }
 
-      if (pathname.startsWith('/dashboard/professional')) {
+      if (pathname.startsWith('/my-learning/analytics')) {
         if (!roles.includes('professional')) {
-          console.log('[DEBUG] Redirecting non-professional from /dashboard/professional');
+          console.log('[DEBUG] Redirecting non-professional from /my-learning/analytics');
           return redirect(new URL('/dashboard', request.url))
         }
       }

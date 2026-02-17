@@ -29,6 +29,7 @@ export default async function HistoryPage({ searchParams }: PageProps) {
     const dateRange = typeof searchParams.dateRange === 'string' ? searchParams.dateRange : 'all'
     const courseId = typeof searchParams.courseId === 'string' ? searchParams.courseId : undefined
     const activityTypeParam = typeof searchParams.activityType === 'string' ? searchParams.activityType : 'all'
+    const sortBy = typeof searchParams.sortBy === 'string' ? searchParams.sortBy : 'newest'
 
     let activityTypes: HFilters['activityType'] = undefined
     if (activityTypeParam !== 'all') {
@@ -42,7 +43,8 @@ export default async function HistoryPage({ searchParams }: PageProps) {
     const { data: events } = await getLearningHistory(userId, {
         dateRange: dateRange as any,
         courseId,
-        activityType: activityTypes
+        activityType: activityTypes,
+        sortBy: sortBy as any
     }, supabase)
 
     // Fetch Stats

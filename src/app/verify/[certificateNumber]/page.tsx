@@ -26,7 +26,10 @@ function capitalizeStage(stage: string): string {
 }
 
 function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('en-US', {
+  if (!dateString) return 'N/A'
+  // Handle date-only strings by appending T00:00:00 to avoid timezone shifts
+  const date = dateString.includes('T') ? new Date(dateString) : new Date(`${dateString}T00:00:00`)
+  return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -51,9 +54,44 @@ export default function CertificateVerificationPage() {
     )
   }
 
-  if (revoked || !certificate) {
+  if (revoked && certificate) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-red-50 to-orange-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md text-center">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h1 className="text-2xl font-bold text-orange-900 mb-2">
+            Certificate Revoked
+          </h1>
+          <p className="text-orange-700 mb-6">
+            This certificate has been revoked and is no longer valid.
+            Contact support for more information.
+          </p>
+
+          <div className="border-t border-gray-200 pt-4 mt-4 text-left">
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">Certificate Details (Audit)</h3>
+            <p className="text-sm text-gray-600"><span className="font-medium">Course:</span> {certificate.course_title}</p>
+            <p className="text-sm text-gray-600"><span className="font-medium">Number:</span> {certificate.certificate_number}</p>
+            {certificate.revoked_at && (
+              <p className="text-sm text-gray-600"><span className="font-medium">Revoked On:</span> {formatDate(certificate.revoked_at)}</p>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <Link
+              href="/verify"
+              className="inline-block px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 w-full"
+            >
+              Verify Another
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !certificate) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-red-50 to-pink-50 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-md text-center">
           <div className="text-6xl mb-4">❌</div>
           <h1 className="text-2xl font-bold text-red-900 mb-2">
@@ -61,13 +99,13 @@ export default function CertificateVerificationPage() {
           </h1>
           <p className="text-red-700 mb-6">
             {error?.message ||
-              'This certificate does not exist, has been revoked, or is no longer available.'}
+              'This certificate does not exist in our system. Please check the number and try again.'}
           </p>
           <Link
-            href="/"
-            className="inline-block px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            href="/verify"
+            className="inline-block px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 w-full"
           >
-            Return to Home
+            Try Again
           </Link>
         </div>
       </div>

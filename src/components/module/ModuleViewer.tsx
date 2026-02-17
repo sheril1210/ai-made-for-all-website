@@ -96,7 +96,7 @@ export function ModuleViewer({
 
       if (res.status === 'completed') {
         setShowCompletionCelebration(true);
-        setTimeout(() => setShowCompletionCelebration(false), 3000);
+        setTimeout(() => setShowCompletionCelebration(false), 5000);
       } else if (res.message) {
         // Use a simple alert or console for now, assuming toast not readily available in this scope
         // Ideally use toast()

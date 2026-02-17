@@ -10,18 +10,48 @@ import { ContinueLearningWidget } from '@/components/dashboard/ContinueLearningW
 import { OverallProgress } from '@/components/dashboard/OverallProgress';
 import { MyCoursesList } from '@/components/dashboard/MyCoursesList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useRouter } from 'next/navigation';
 import { Trophy, Clock, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DreyfusProgressionTracker } from '@/components/dreyfus/DreyfusProgressionTracker';
+import { CertificateCelebrationModal } from '@/components/dashboard/CertificateCelebrationModal';
+import { markCertificateCelebratedAction } from '@/lib/actions/certificates';
 
 export default function StudentDashboard() {
     const [userId, setUserId] = useState<string | null>(null);
+    const [celebrationCert, setCelebrationCert] = useState<any>(null);
     const supabase = createClient();
+    const router = useRouter();
 
     useEffect(() => {
         supabase.auth.getUser().then(({ data }: { data: { user: { id: string } | null } }) => {
-            setUserId(data.user?.id || null);
+            const id = data.user?.id || null;
+            setUserId(id);
+
+            if (id) {
+                // Check for un-celebrated certificates
+                supabase
+                    .from('certificates')
+                    .select('*')
+                    .eq('user_id', id)
+                    .is('celebration_shown_at', null)
+                    .order('issued_date', { ascending: false })
+                    .limit(1)
+                    .then(({ data: certs }) => {
+                        if (certs && certs.length > 0) {
+                            setCelebrationCert(certs[0]);
+                        }
+                    });
+            }
         });
     }, [supabase]);
+
+    const handleCloseCelebration = async () => {
+        if (celebrationCert) {
+            await markCertificateCelebratedAction(celebrationCert.id);
+            setCelebrationCert(null);
+        }
+    };
 
     if (!userId) {
         return (
@@ -38,6 +68,23 @@ export default function StudentDashboard() {
         <div className="min-h-screen bg-[#F8FAFF]">
             <Navbar />
 
+            {/* Celebration Modal */}
+            {celebrationCert && (
+                <CertificateCelebrationModal
+                    certificateId={celebrationCert.id}
+                    courseTitle={celebrationCert.course_title}
+                    studentName={celebrationCert.full_name}
+                    dreyfusStage={celebrationCert.dreyfus_stage}
+                    completionDate={celebrationCert.completion_date}
+                    certificateNumber={celebrationCert.certificate_number}
+                    onClose={handleCloseCelebration}
+                    onContinueLearning={() => {
+                        handleCloseCelebration();
+                        router.push('/courses');
+                    }}
+                />
+            )}
+
             <main className="max-w-7xl mx-auto py-12 px-6">
                 <div className="mb-8">
                     <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
@@ -46,7 +93,8 @@ export default function StudentDashboard() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
                     {/* Main Hero Widget - Spans 2 columns on large screens */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-2 space-y-8">
+                        <DreyfusProgressionTracker />
                         <ContinueLearningWidget userId={userId} className="h-full" />
                     </div>
 
@@ -80,7 +128,7 @@ export default function StudentDashboard() {
                                 <Button
                                     variant="ghost"
                                     className="w-full text-indigo-600 font-bold hover:text-indigo-700 hover:bg-indigo-50"
-                                    onClick={() => window.location.href = '/dashboard/student/history'}
+                                    onClick={() => router.push('/dashboard/student/history')}
                                 >
                                     View Full History
                                 </Button>
@@ -96,28 +144,7 @@ export default function StudentDashboard() {
                     <MyCoursesList userId={userId} />
                 </div>
 
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-2xl font-black text-slate-900">Recommended Courses</h2>
-                    <Button variant="ghost" className="text-indigo-600 font-black flex items-center gap-2">
-                        View Catalog <ArrowRight className="w-4 h-4" />
-                    </Button>
-                </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                    {[1, 2, 3, 4].map((i) => (
-                        <Card key={i} className="group cursor-pointer hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 border-none shadow-lg shadow-slate-200/50 overflow-hidden">
-                            <div className="h-40 bg-slate-100 transition-colors group-hover:bg-indigo-50" />
-                            <CardContent className="p-6">
-                                <h4 className="font-black text-slate-900 mb-2">Ethics in AI</h4>
-                                <p className="text-sm text-slate-500 font-bold mb-4">Master the foundational concepts</p>
-                                <div className="flex items-center gap-4 text-xs font-black text-slate-400 uppercase tracking-widest">
-                                    <span>12 Modules</span>
-                                    <span>4.5 ★</span>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
             </main>
         </div>
     );

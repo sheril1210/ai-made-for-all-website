@@ -56,25 +56,23 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify user permissions
-    const { data: userRole } = await supabase
-      .from('user_roles')
-      .select('role_id')
+    const { data: roleData } = await supabase
+      .from('profile_roles')
+      .select('roles(name)')
       .eq('user_id', user.id)
-      .single();
+      .is('deleted_at', null);
 
-    const { data: role } = await supabase
-      .from('roles')
-      .select('name')
-      .eq('id', userRole?.role_id)
-      .single();
+    const roles = roleData?.map((r: any) => r.roles?.name) || [];
+    const isAdmin = roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com';
+    const isTeacher = roles.includes('teacher');
 
     // Check if user is admin or teacher
-    if (!role || !['admin', 'teacher'].includes(role.name)) {
+    if (!isAdmin && !isTeacher) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     // For teachers, restrict to their own class/students
-    if (role.name === 'teacher' && !teacherId) {
+    if (isTeacher && !isAdmin && !teacherId) {
       // Use teacher's own ID
       const teacherId = user.id;
     }

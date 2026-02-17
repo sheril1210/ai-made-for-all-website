@@ -339,10 +339,11 @@ export async function getAssessmentsByCourseId(
         }
 
         return { data: data || [], error: null }
-    } catch (err) {
+    } catch (err: any) {
+        console.error('getAssessmentsByCourseId error:', err)
         return {
             data: null,
-            error: err instanceof Error ? err : new Error('Unknown error'),
+            error: err instanceof Error ? err : new Error(JSON.stringify(err) || 'Unknown error'),
         }
     }
 }
@@ -790,6 +791,61 @@ export async function getAssessmentExportData(
         return {
             data: null,
             error: err instanceof Error ? err : new Error('Unknown error'),
+        }
+    }
+}
+
+/**
+ * Check if a user has passed all assessments for a course
+ */
+export async function checkCourseAssessmentsPassed(
+    courseId: string,
+    userId: string,
+    client: SupabaseClient = supabase
+): Promise<{ passedAll: boolean; totalAssessments: number; passedCount: number; error?: Error }> {
+    try {
+        // 1. Get all assessments for the course
+        const { data: allAssessments, error: assessmentsError } = await getAssessmentsByCourseId(courseId, client)
+
+        if (assessmentsError) throw assessmentsError
+
+        // Filter only published ones (Story 5.2 requirement: draft assessments aren't visible/required)
+        const assessments = allAssessments?.filter(a => a.status === 'published') || []
+
+        if (assessments.length === 0) {
+            return { passedAll: true, totalAssessments: 0, passedCount: 0 }
+        }
+
+        const assessmentIds = assessments.map(a => a.id)
+
+        // 2. Get all passed attempts for these assessments by this user
+        const { data: passedAttempts, error: attemptsError } = await client
+            .from('student_assessment_attempts')
+            .select('assessment_id')
+            .eq('user_id', userId)
+            .eq('passed', true)
+            .in('assessment_id', assessmentIds)
+            .is('deleted_at', null)
+
+        if (attemptsError) throw attemptsError
+
+        // Count unique assessments passed
+        const uniquePassedIds = new Set(passedAttempts?.map(a => a.assessment_id) || [])
+        const passedCount = uniquePassedIds.size
+        const totalAssessments = assessments.length
+
+        return {
+            passedAll: passedCount === totalAssessments,
+            totalAssessments,
+            passedCount
+        }
+    } catch (err: any) {
+        console.error('checkCourseAssessmentsPassed error:', err)
+        return {
+            passedAll: false,
+            totalAssessments: 0,
+            passedCount: 0,
+            error: err instanceof Error ? err : new Error(JSON.stringify(err) || 'Unknown error')
         }
     }
 }

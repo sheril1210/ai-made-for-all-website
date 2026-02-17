@@ -10,6 +10,8 @@ import type {
   CourseProgress,
   LearningActivity,
 } from '@/types/module';
+import type { DreyfusStage } from '@/types/course';
+import { updateProgressionAfterCompletion } from '@/lib/services/dreyfus-service';
 
 const supabase = createClient();
 
@@ -319,6 +321,23 @@ export async function markModuleComplete(
       })
       .eq('user_id', userId)
       .eq('course_id', courseId);
+
+    // 6. Update Dreyfus Progression if course is completed
+    if (isActuallyComplete) {
+      const { data: courseData } = await supabase
+        .from('courses')
+        .select('dreyfus_stage')
+        .eq('id', courseId)
+        .single();
+
+      if (courseData) {
+        await updateProgressionAfterCompletion(
+          userId,
+          'course',
+          courseData.dreyfus_stage as DreyfusStage
+        );
+      }
+    }
   }
 
   return { status: 'completed' };
@@ -525,6 +544,7 @@ export async function getContinueLearningNode(
         .single();
 
       if (firstModule) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const courseData: any = Array.isArray(enrollment.courses) ? enrollment.courses[0] : enrollment.courses;
         return {
           courseId: courseData.id, // TS still complains if not handled, so use courseData
@@ -564,9 +584,9 @@ export async function getContinueLearningNode(
 
   // 2. If valid activity found
   const course = Array.isArray(lastActivity.courses) ? lastActivity.courses[0] : lastActivity.courses;
-  const module = Array.isArray(lastActivity.modules) ? lastActivity.modules[0] : lastActivity.modules;
+  const currentModule = Array.isArray(lastActivity.modules) ? lastActivity.modules[0] : lastActivity.modules;
 
-  if (!course || !module) return null;
+  if (!course || !currentModule) return null;
 
   // If last module was completed, try to find next one
   if (lastActivity.status === 'completed') {
@@ -575,7 +595,7 @@ export async function getContinueLearningNode(
       .from('modules')
       .select('id, slug, title, sequence')
       .eq('course_id', course.id)
-      .gt('sequence', module.sequence)
+      .gt('sequence', currentModule.sequence)
       .order('sequence', { ascending: true })
       .limit(1)
       .single();
@@ -619,6 +639,7 @@ export async function getContinueLearningNode(
           .single();
 
         if (firstMod) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const courseData: any = Array.isArray(otherEnrollment.courses) ? otherEnrollment.courses[0] : otherEnrollment.courses;
           const stats = await getCourseStats(otherEnrollment.course_id);
           return {
@@ -642,11 +663,11 @@ export async function getContinueLearningNode(
       const stats = await getCourseStats(course.id);
       return {
         courseId: course.id,
-        moduleId: module.id,
+        moduleId: currentModule.id,
         courseSlug: course.slug,
-        moduleSlug: module.slug,
+        moduleSlug: currentModule.slug,
         courseTitle: course.title,
-        moduleTitle: module.title,
+        moduleTitle: currentModule.title,
         thumbnailUrl: course.thumbnail_url,
         progress: 100,
         totalModules: stats.total,
@@ -659,11 +680,11 @@ export async function getContinueLearningNode(
   const stats = await getCourseStats(course.id);
   return {
     courseId: course.id,
-    moduleId: module.id,
+    moduleId: currentModule.id,
     courseSlug: course.slug,
-    moduleSlug: module.slug,
+    moduleSlug: currentModule.slug,
     courseTitle: course.title,
-    moduleTitle: module.title,
+    moduleTitle: currentModule.title,
     thumbnailUrl: course.thumbnail_url,
     progress: Math.round((stats.completed / (stats.total || 1)) * 100),
     totalModules: stats.total,

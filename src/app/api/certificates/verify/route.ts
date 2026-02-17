@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
         certificate: {
           number: result.certificate?.certificate_number,
           courseTitle: result.certificate?.course_title,
-          revokedDate: result.certificate?.updated_at,
+          revokedDate: result.certificate?.revoked_at || result.certificate?.updated_at,
         },
       });
     } else {

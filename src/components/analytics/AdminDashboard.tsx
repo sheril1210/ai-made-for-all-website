@@ -27,6 +27,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import Link from 'next/link';
 
 type DateRange = '7' | '30' | '90' | '365';
 
@@ -95,6 +96,12 @@ export function AdminDashboard() {
           <p className="text-slate-600">Monitor platform health, user engagement, and KPIs</p>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/admin/analytics/dreyfus">
+            <Button variant="outline" className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50">
+              <TrendingUp className="w-4 h-4" />
+              Dreyfus Analytics
+            </Button>
+          </Link>
           <select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as DateRange)}
@@ -303,6 +310,16 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
   );
 }
 
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip
+} from 'recharts';
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
+
 function DreyfusSection({
   distribution,
   isLoading,
@@ -314,12 +331,44 @@ function DreyfusSection({
     return <SkeletonCard />;
   }
 
+  // If no data, show empty state
+  if (!distribution || distribution.length === 0) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card className="p-6 flex items-center justify-center text-slate-500">
+          No progression data available
+        </Card>
+        <Card className="p-6 flex items-center justify-center text-slate-500">
+          No stage data available
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <Card className="p-6">
         <h3 className="text-lg font-semibold text-slate-900 mb-4">User Distribution by Stage</h3>
-        <div className="h-64 bg-slate-100 rounded flex items-center justify-center text-slate-500">
-          [Pie Chart]
+        <div className="h-64 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={distribution}
+                cx="50%"
+                cy="50%"
+                innerRadius={60}
+                outerRadius={80}
+                paddingAngle={5}
+                dataKey="user_count"
+                nameKey="stage_name"
+              >
+                {distribution.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                ))}
+              </Pie>
+              <Tooltip />
+            </PieChart>
+          </ResponsiveContainer>
         </div>
       </Card>
 
@@ -334,8 +383,8 @@ function DreyfusSection({
               </div>
               <div className="w-full bg-slate-200 rounded-full h-2">
                 <div
-                  className="bg-blue-600 h-2 rounded-full"
-                  style={{ width: `${stage.percentage}%` }}
+                  className="h-2 rounded-full"
+                  style={{ width: `${stage.percentage}%`, backgroundColor: COLORS[index % COLORS.length] }}
                 />
               </div>
             </div>

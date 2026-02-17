@@ -29,6 +29,7 @@ interface ModuleContentProps {
     courseId: string
     files?: ModuleFile[]
     onComplete?: () => void
+    ageGroup?: '10-13' | '14-17' | '18-22'
 }
 
 export function ModuleContent({
@@ -40,13 +41,17 @@ export function ModuleContent({
     userId,
     courseId,
     files = [],
-    onComplete
+    onComplete,
+    ageGroup = '14-17' // Default from prop
 }: ModuleContentProps) {
     const router = useRouter()
     const [supplementaryCompleted, setSupplementaryCompleted] = useState(initialProgress?.supplementary_viewed || false)
     const [complete, setComplete] = useState(initialProgress?.status === 'completed')
     const [videoCompleted, setVideoCompleted] = useState(initialProgress?.status === 'completed')
     const [textCompleted, setTextCompleted] = useState(initialProgress?.status === 'completed')
+
+    // Added for aggregate tracking
+    const [videoProgress, setVideoProgress] = useState(initialProgress?.progress_percentage || 0)
 
     // Celebration State
     const calculatePercent = (list: ModuleProgress[], total: number) => {
@@ -81,9 +86,12 @@ export function ModuleContent({
         }
     }, [initialProgress?.supplementary_viewed])
 
-    // Age Group Styling
+    // Age Group Styling - Use prop for immediate rendering (SSR/Server Component passed)
+    // We still fetch profile to keep generic hook usage if needed elsewhere, but styles rely on prop now.
     const { profile, loading } = useStudentProfile(userId);
-    const ageStyles = getAgeGroupStyles(profile?.age_group);
+    // Prefer prop if available, fallback to profile, fallback to default
+    const effectiveAgeGroup = ageGroup || profile?.age_group;
+    const ageStyles = getAgeGroupStyles(effectiveAgeGroup);
 
     // Session Tracking
     useLearningSession({
@@ -125,7 +133,12 @@ export function ModuleContent({
                     toast.success(ageStyles.feedback.complete || "Module completed!", { duration: 3000 })
                 }
                 onComplete?.()
-                router.refresh()
+
+                // Delay refresh to allow celebration/toast to be seen and "Nice work" banner to persist
+                // before re-fetching data which might reset state or show "Module Completed" (18-22 style) immediately.
+                setTimeout(() => {
+                    router.refresh()
+                }, 3000)
             } else if (res.status === 'in_progress' && res.message) {
                 if (isManual) {
                     toast.warning(res.message)
@@ -187,29 +200,35 @@ export function ModuleContent({
         onComplete: () => setTextCompleted(true)
     });
 
-    // Autosave for Text Modules
+    // Aggregate Progress Calculation
+    const aggregateProgress = (() => {
+        if (module.content_type === 'video') return videoProgress;
+        if (module.content_type === 'text') return scrollProgress;
+        if (module.content_type === 'mixed') return Math.round((videoProgress + scrollProgress) / 2);
+        return Math.max(videoProgress, scrollProgress); // Fallback
+    })();
+
+    // Centralized Autosave for all content types
     const { updateProgress, isSaving, lastSaved, error: saveError } = useProgressAutosave({
         userId,
         moduleId: module.id,
         courseId,
-        enabled: hasText && !complete
+        enabled: !complete
     });
 
-    // Sync scroll progress to autosave
+    // Sync aggregate progress to autosave
     useEffect(() => {
-        if (hasText && !complete && scrollProgress > 0) {
-            updateProgress(scrollProgress);
+        if (!complete && aggregateProgress > 0) {
+            updateProgress(aggregateProgress);
         }
-    }, [scrollProgress, hasText, complete, updateProgress]);
+    }, [aggregateProgress, complete, updateProgress]);
 
     return (
         <div className={cn("space-y-8 animate-in fade-in duration-500", ageStyles.container)}>
             <div className="space-y-4 flex justify-between items-start">
                 <h1 className={cn(ageStyles.heading)}>{module.title}</h1>
                 <div className="flex gap-2 items-center">
-                    {hasText && (
-                        <AutosaveIndicator isSaving={isSaving} lastSaved={lastSaved} error={saveError} />
-                    )}
+                    <AutosaveIndicator isSaving={isSaving} lastSaved={lastSaved} error={saveError} />
                 </div>
             </div>
 
@@ -232,7 +251,8 @@ export function ModuleContent({
                         moduleId={module.id}
                         courseId={courseId}
                         initialProgress={initialProgress?.progress_percentage || 0}
-                        enableTracking={true}
+                        enableTracking={false} // Disable independent tracking
+                        onProgressUpdate={setVideoProgress}
                         onComplete={() => setVideoCompleted(true)}
                     />
                 </div>

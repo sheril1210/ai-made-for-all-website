@@ -60,7 +60,8 @@ export default async function ModulePage({ params }: PageProps) {
         previousModule,
         nextModule,
         isLocked,
-        userId
+        userId,
+        ageGroup
     } = data
 
     // Handle Locked State
@@ -154,6 +155,7 @@ export default async function ModulePage({ params }: PageProps) {
                     files={files}
                     progressList={progress}
                     totalModules={modules.length}
+                    ageGroup={ageGroup}
                 />
 
                 <SupplementalFilesList

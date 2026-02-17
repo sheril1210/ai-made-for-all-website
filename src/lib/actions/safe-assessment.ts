@@ -138,38 +138,19 @@ export async function saveAnswerAction(
             return { success: false, error: 'Unauthorized' }
         }
 
-        const { data: existingAnswer } = await supabase
+        // Use atomic upsert to prevent race conditions
+        const { error } = await supabase
             .from('student_answers')
-            .select('id')
-            .eq('attempt_id', attemptId)
-            .eq('question_id', questionId)
-            .is('deleted_at', null)
+            .upsert({
+                attempt_id: attemptId,
+                question_id: questionId,
+                ...answerData,
+                updated_at: new Date().toISOString(),
+            }, {
+                onConflict: 'attempt_id,question_id'
+            })
+            .select()
             .single()
-
-        let result
-        if (existingAnswer) {
-            result = await supabase
-                .from('student_answers')
-                .update({
-                    ...answerData,
-                    updated_at: new Date().toISOString(),
-                })
-                .eq('id', existingAnswer.id)
-                .select()
-                .single()
-        } else {
-            result = await supabase
-                .from('student_answers')
-                .insert({
-                    attempt_id: attemptId,
-                    question_id: questionId,
-                    ...answerData,
-                })
-                .select()
-                .single()
-        }
-
-        const error = result.error
 
         if (error) {
             console.error('Error saving answer:', error)
@@ -271,7 +252,14 @@ export async function submitAssessmentAction(
                     const correctAnswer = metadata?.correctAnswer
                     const selectedOption = studentAnswer.answer_metadata?.selectedOption || studentAnswer.answer_metadata
 
-                    if (correctAnswer && selectedOption === correctAnswer) {
+                    // Robust comparison: check for string equality, case-insensitive, trimmed
+                    const normalize = (val: any) => String(val || '').trim().toLowerCase()
+
+                    if (correctAnswer && normalize(selectedOption) === normalize(correctAnswer)) {
+                        isCorrect = true
+                        pointsAwarded = question.points
+                    } else if (correctAnswer && selectedOption === correctAnswer) {
+                        // Fallback strict check in case potential type issues with normalize
                         isCorrect = true
                         pointsAwarded = question.points
                     }
@@ -341,6 +329,11 @@ export async function submitAssessmentAction(
             console.error('Error submitting attempt:', submitError)
             return { success: false, error: 'Failed to submit assessment' }
         }
+
+        // 7. Update Dreyfus Progression (if passed)
+        // 7. Update Dreyfus Progression (handled by trigger)
+        // trigger_recalc_dreyfus_on_assessment listens for implementation of 'passed' status
+        // and automatically recalculates total passed and updates stage.
 
         revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
         return {

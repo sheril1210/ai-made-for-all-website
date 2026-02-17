@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Shield, User, LogOut, Settings, ChevronDown } from 'lucide-react';
+import { Shield, User, LogOut, Settings, ChevronDown, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -111,6 +111,12 @@ export function Navbar() {
                                     <Link href="/profile" className="cursor-pointer w-full flex items-center">
                                         <User className="mr-2 h-4 w-4" />
                                         <span>Profile</span>
+                                    </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                    <Link href="/my-learning/certificates" className="cursor-pointer w-full flex items-center">
+                                        <Award className="mr-2 h-4 w-4" />
+                                        <span>My Certificates</span>
                                     </Link>
                                 </DropdownMenuItem>
                                 {profile.role === 'admin' && (

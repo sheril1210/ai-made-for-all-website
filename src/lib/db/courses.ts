@@ -206,16 +206,19 @@ export async function getCourseBySlug(
  * List courses with filters
  * Story 3.6: Public Course Catalog with SSR
  */
-export async function listCourses(options?: {
-  status?: CourseStatus | 'deleted'
-  search?: string
-  dreyfus_stage?: DreyfusStage
-  age_group?: string
-  region?: string
-  sort?: 'recent' | 'popular' | 'title'
-  page?: number
-  pageSize?: number
-}): Promise<{ data: CourseWithDetails[]; count: number; error: Error | null }> {
+export async function listCourses(
+  options?: {
+    status?: CourseStatus | 'deleted'
+    search?: string
+    dreyfus_stage?: DreyfusStage
+    age_group?: string
+    region?: string
+    sort?: 'recent' | 'popular' | 'title'
+    page?: number
+    pageSize?: number
+  },
+  client: SupabaseClient = supabase
+): Promise<{ data: CourseWithDetails[]; count: number; error: Error | null }> {
   try {
     const {
       status,
@@ -229,7 +232,7 @@ export async function listCourses(options?: {
     } = options || {}
 
     // We use a query that selects courses and counts enrollments
-    let query = supabase
+    let query = client
       .from('courses')
       .select('*, enrollments(count), modules(count)', { count: 'exact' })
 
@@ -413,16 +416,29 @@ export async function validateCourseForPublishing(
     // Check modules
     const { data: modules } = await supabase
       .from('modules')
-      .select('id, content_url')
+      // Fetch core content + count of assessments (as valid content type)
+      .select('id, content_url, description, assessments(count)')
       .eq('course_id', courseId)
       .is('deleted_at', null)
 
     if (!modules || modules.length === 0) {
       errors.modules = 'At least one module is required'
     } else {
-      const modulesWithoutContent = modules.filter((m) => !m.content_url)
+      // Impact Analysis: 
+      // Previously strictly checked for content_url (Video) or Description (Text).
+      // Now checks for EITHER content_url OR substantial description OR assessments (Quiz).
+      // This allows quiz-only modules to be published.
+      const modulesWithoutContent = modules.filter((m: any) => {
+        const hasVideo = !!m.content_url;
+        const hasText = !!m.description && m.description.trim().length > 10;
+        // Check if module has any associated assessments
+        const hasAssessment = m.assessments?.[0]?.count > 0;
+
+        return !hasVideo && !hasText && !hasAssessment;
+      })
+
       if (modulesWithoutContent.length > 0) {
-        errors.content = `${modulesWithoutContent.length} module(s) missing content`
+        errors.content = `${modulesWithoutContent.length} module(s) missing content (video, text, or assessment)`
       }
     }
 

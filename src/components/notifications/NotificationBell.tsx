@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, X, Link as LinkIcon } from 'lucide-react';
+import { Bell, X, Link as LinkIcon, Award, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import {
   useNotifications,
@@ -39,6 +39,7 @@ export function NotificationBell() {
   // Fetch notifications and unread count
   // MOVED UP: Hooks must be called unconditionally
   const { data: notifications = [] } = useNotifications(user?.id ?? '', 10, 0, { enabled: !!user });
+
   const { data: unreadCount = 0 } = useUnreadNotificationCount(user?.id ?? '', { enabled: !!user });
   const markAsReadMutation = useMarkNotificationAsRead();
   const markAllAsReadMutation = useMarkAllNotificationsAsRead();
@@ -132,35 +133,45 @@ export function NotificationBell() {
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
                     className={cn(
-                      'px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors',
-                      !notification.read_at && 'bg-blue-50'
+                      'px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-l-4',
+                      !notification.read_at ? 'bg-indigo-50/50 border-indigo-600' : 'bg-transparent border-transparent'
                     )}
                   >
-                    <div className="flex justify-between items-start gap-2">
+                    <div className="flex gap-3">
+                      <div className={cn(
+                        "mt-1 p-2 rounded-full",
+                        notification.notification_type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : "bg-indigo-100 text-indigo-600"
+                      )}>
+                        {notification.notification_type === 'certificate_earned' ? <Award className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <p
-                          className={cn(
+                        <div className="flex justify-between items-start">
+                          <p className={cn(
                             'text-sm',
-                            !notification.read_at ? 'font-semibold text-gray-900' : 'font-normal text-gray-700'
+                            !notification.read_at ? 'font-bold text-slate-900' : 'font-medium text-slate-700'
+                          )}>
+                            {notification.title}
+                          </p>
+                          {!notification.read_at && (
+                            <div className="w-2 h-2 bg-indigo-600 rounded-full flex-shrink-0 mt-1.5" />
                           )}
-                        >
-                          {notification.title}
-                        </p>
+                        </div>
                         {notification.body && (
-                          <p className="text-xs text-gray-600 mt-1 line-clamp-2">
-                            {notification.body.substring(0, 50)}
-                            {notification.body.length > 50 ? '...' : ''}
+                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                            {notification.body}
                           </p>
                         )}
-                        <p className="text-xs text-gray-500 mt-1">
-                          {formatRelativeTime(notification.created_at)}
-                        </p>
+                        <div className="flex justify-between items-center mt-2">
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                            {formatRelativeTime(notification.created_at)}
+                          </p>
+                          {notification.notification_type === 'certificate_earned' && (
+                            <span className="text-[10px] font-bold text-indigo-600 flex items-center gap-1 hover:underline">
+                              View Certificate <ExternalLink className="w-3 h-3" />
+                            </span>
+                          )}
+                        </div>
                       </div>
-
-                      {/* Unread Indicator */}
-                      {!notification.read_at && (
-                        <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1" />
-                      )}
                     </div>
                   </li>
                 ))}
