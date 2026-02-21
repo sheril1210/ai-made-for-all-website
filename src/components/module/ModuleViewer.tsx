@@ -141,7 +141,7 @@ export function ModuleViewer({
   }, [previousModule, nextModule, isNextModuleLocked]);
 
   return (
-    <div className={cn('mx-auto max-w-5xl space-y-6', className)}>
+    <main role="main" className={cn('mx-auto max-w-5xl space-y-6', className)}>
       {/* Completion Celebration */}
       {showCompletionCelebration && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
@@ -174,7 +174,7 @@ export function ModuleViewer({
       </div>
 
       {/* Progress Indicator */}
-      <div className="rounded-lg bg-neutral-50 p-4 dark:bg-neutral-800">
+      <section aria-label="Module Progress" className="rounded-lg bg-neutral-50 p-4 dark:bg-neutral-800">
         <Progress
           value={progressPercentage}
           label="Module Progress"
@@ -189,7 +189,7 @@ export function ModuleViewer({
             <span>Estimated: {module.estimated_duration} minutes</span>
           )}
         </div>
-      </div>
+      </section>
 
       {/* Main Content */}
       <div className="space-y-6">
@@ -248,7 +248,7 @@ export function ModuleViewer({
       </div>
 
       {/* Navigation Controls */}
-      <div className="flex items-center justify-between border-t pt-6">
+      <nav aria-label="Module Navigation" className="flex items-center justify-between border-t pt-6">
         <Button
           onClick={navigateToPrevious}
           disabled={!previousModule}
@@ -276,7 +276,7 @@ export function ModuleViewer({
             Back to Course
           </Button>
         )}
-      </div>
+      </nav>
 
       {/* Module List Sidebar (Mobile-friendly) */}
       <div className="rounded-lg border bg-white p-4 dark:bg-neutral-800">
@@ -340,7 +340,7 @@ export function ModuleViewer({
           })}
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 

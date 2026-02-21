@@ -53,20 +53,17 @@ export function OverallProgress({ userId }: { userId: string }) {
 
             let totalModulesTotal = 0;
             if (enrollments && enrollments.length > 0) {
-                // This assumes we can get total modules count easily. 
-                // A simple approach: count distinct modules in these courses.
-                // Let's rely on an estimate or separate query.
-                // Better: Use a simple RPC or assume a fixed "Target" for now if RPC is complex to add in this step.
-                // Let's use a rough estimate based on enrollment * avg modules or fetch. 
-                // Let's fetch actual count of modules for enrolled courses.
                 const courseIds = enrollments.map((e: { course_id: string }) => e.course_id);
-                const { count } = await supabase
-                    .from('modules')
-                    .select('*', { count: 'exact', head: true })
-                    .in('course_id', courseIds)
-                    .is('deleted_at', null); // Assuming modules table has course_id
 
-                totalModulesTotal = count || 0;
+                if (courseIds.length > 0) {
+                    const { count } = await supabase
+                        .from('modules')
+                        .select('*', { count: 'exact', head: true })
+                        .in('course_id', courseIds)
+                        .is('deleted_at', null);
+
+                    totalModulesTotal = count || 0;
+                }
             }
 
             // Percentage

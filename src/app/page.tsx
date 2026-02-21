@@ -53,7 +53,7 @@ export default async function Home() {
                   </Link>
                 </>
               )}
-              <Link href="/courses" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
+              <Link href="/courses" data-testid="courses-link" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
                 Courses
               </Link>
               {session ? (
@@ -67,7 +67,7 @@ export default async function Home() {
                 </>
               ) : (
                 <>
-                  <Link href="/login" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
+                  <Link href="/login" data-testid="signin-link" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
                     Sign In
                   </Link>
                   <Link href="/signup">
