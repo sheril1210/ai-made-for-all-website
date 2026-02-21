@@ -30,6 +30,11 @@ export function ModuleNavigation({
 }: ModuleNavigationProps) {
     const router = useRouter()
     const [isMarkingComplete, setIsMarkingComplete] = useState(false)
+    const [optimisticCompleted, setOptimisticCompleted] = useState(isCompleted)
+
+    useEffect(() => {
+        setOptimisticCompleted(isCompleted)
+    }, [isCompleted])
 
     // Keyboard Shortcuts
     useEffect(() => {
@@ -40,7 +45,7 @@ export function ModuleNavigation({
                 router.push(`/courses/${courseSlug}/modules/${previousModule.slug}`)
             }
 
-            if (e.key === 'ArrowRight' && nextModule && isCompleted) {
+            if (e.key === 'ArrowRight' && nextModule && optimisticCompleted) {
                 // Only allow arrow right navigation if current module is completed
                 router.push(`/courses/${courseSlug}/modules/${nextModule.slug}`)
             }
@@ -48,21 +53,32 @@ export function ModuleNavigation({
 
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [previousModule, nextModule, courseSlug, router, isCompleted])
+    }, [previousModule, nextModule, courseSlug, router, optimisticCompleted])
 
     const handleMarkComplete = async () => {
         setIsMarkingComplete(true)
-        try {
-            const result = await markModuleCompleteAction(userId, currentModuleId, courseId)
+        // Only set optimistic if we're fairly sure, but here we wait for result or set/revert
+        setOptimisticCompleted(true)
 
-            if (result.success) {
-                toast.success('Module completed!')
+        try {
+            const res = await markModuleCompleteAction(userId, currentModuleId, courseId)
+
+            if (res.status === 'completed') {
                 router.refresh()
-                // Optional: Auto-redirect or show a "Continue" prompt (handled by UI state update)
             } else {
-                toast.error(result.error || 'Failed to mark as complete')
+                // Revert if in_progress or failed
+                setOptimisticCompleted(isCompleted) // Revert to original status
+
+                if (res.message) {
+                    import('sonner').then(({ toast }) => toast.warning(res.message));
+                } else if (res.error) {
+                    import('sonner').then(({ toast }) => toast.error(res.error));
+                } else {
+                    import('sonner').then(({ toast }) => toast.error('Failed to mark as complete'));
+                }
             }
         } catch (error) {
+            setOptimisticCompleted(isCompleted) // Revert on error
             toast.error('An unexpected error occurred')
         } finally {
             setIsMarkingComplete(false)
@@ -82,7 +98,7 @@ export function ModuleNavigation({
     return (
         <div className="flex flex-col gap-6 pt-12 mt-12 border-t border-slate-100">
             {/* Completion CTA - Centered if not completed */}
-            {!isCompleted && (
+            {!optimisticCompleted && (
                 <div className="flex justify-center pb-6">
                     <Button
                         size="lg"
@@ -125,25 +141,25 @@ export function ModuleNavigation({
                     {nextModule && (
                         <Button
                             onClick={handleNext}
-                            disabled={!isCompleted}
+                            disabled={!optimisticCompleted}
                             className={cn(
                                 "group pr-2 h-14 rounded-xl shadow-lg transition-all",
-                                isCompleted
+                                optimisticCompleted
                                     ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20 hover:scale-105"
                                     : "bg-slate-100 text-slate-400 cursor-not-allowed hover:bg-slate-100"
                             )}
-                            title={!isCompleted ? "Complete current module first" : undefined}
+                            title={!optimisticCompleted ? "Complete current module first" : undefined}
                         >
                             <div className="text-right hidden sm:block mr-2">
                                 <p className={cn(
                                     "text-[10px] uppercase tracking-widest font-black",
-                                    isCompleted ? "text-indigo-200" : "text-slate-400"
+                                    optimisticCompleted ? "text-indigo-200" : "text-slate-400"
                                 )}>
-                                    {isCompleted ? "Continue" : "Next Module"}
+                                    {optimisticCompleted ? "Continue" : "Next Module"}
                                 </p>
                                 <p className={cn(
                                     "text-sm font-bold truncate max-w-[180px]",
-                                    isCompleted ? "text-white" : "text-slate-500"
+                                    optimisticCompleted ? "text-white" : "text-slate-500"
                                 )}>
                                     {nextModule.title}
                                 </p>
@@ -151,7 +167,7 @@ export function ModuleNavigation({
                             <span className="sm:hidden font-bold mr-2">Next</span>
                             <ChevronRight className={cn(
                                 "h-5 w-5 transition-transform",
-                                isCompleted && "group-hover:translate-x-1"
+                                optimisticCompleted && "group-hover:translate-x-1"
                             )} />
                         </Button>
                     )}

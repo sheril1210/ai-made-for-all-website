@@ -96,14 +96,15 @@ export function ModuleViewer({
 
       if (res.status === 'completed') {
         setShowCompletionCelebration(true);
+        import('sonner').then(({ toast }) => toast.success('Module completed!'));
         setTimeout(() => setShowCompletionCelebration(false), 5000);
-      } else if (res.message) {
-        // Use a simple alert or console for now, assuming toast not readily available in this scope
-        // Ideally use toast()
-        alert(res.message);
+        router.refresh();
+      } else if (res.status === 'in_progress' && res.message) {
+        import('sonner').then(({ toast }) => toast.warning(res.message));
       }
     } catch (error) {
       console.error('Failed to mark module complete:', error);
+      import('sonner').then(({ toast }) => toast.error('Failed to update progress'));
     }
   };
 

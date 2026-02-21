@@ -2,6 +2,7 @@
 
 import { createServerClient, createAdminClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
+import { revalidatePath } from 'next/cache'
 import { getCourseBySlug } from '@/lib/db/courses'
 import { getModuleBySlug, getModulesByCourseId, getRegionalContent, getModuleFiles } from '@/lib/db/modules'
 import { isUserEnrolledInCourse, createEnrollment } from '@/lib/db/enrollments'
@@ -320,6 +321,9 @@ export async function markModuleCompleteAction(userId: string, moduleId: string,
                 new Date().toISOString()
             );
         }
+
+        // Force refresh all layouts related to courses to unlock next modules globally
+        revalidatePath('/courses', 'layout')
 
         return { success: true, error: null, status: 'completed' }
     } catch (error) {

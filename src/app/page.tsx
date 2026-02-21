@@ -162,9 +162,9 @@ export default async function Home() {
               <h3 className="font-semibold text-lg mb-2">Get Started</h3>
               <p className="text-neutral-600 text-sm">Create your free account</p>
             </Link>
-            <Link href="/courses" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
-              <h3 className="font-semibold text-lg mb-2">Learn More</h3>
-              <p className="text-neutral-600 text-sm">Discover what we offer</p>
+            <Link href="/verify" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
+              <h3 className="font-semibold text-lg mb-2">Verify Certificate</h3>
+              <p className="text-neutral-600 text-sm">Validate your learning achievements</p>
             </Link>
           </div>
         </section>

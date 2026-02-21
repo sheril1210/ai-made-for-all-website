@@ -64,20 +64,22 @@ export function ModuleRightSidebar({
             const res = await markModuleCompleteAction(userId, moduleId, courseId)
 
             if (res.status === 'completed') {
+                import('sonner').then(({ toast }) => toast.success('Module completed!'));
                 router.refresh()
             } else {
                 // Revert if in_progress or failed
                 setOptimisticStatus(status) // Revert to original status
 
                 if (res.message) {
-                    alert(res.message) // Show the warning
+                    import('sonner').then(({ toast }) => toast.warning(res.message));
                 } else if (res.error) {
-                    console.error(res.error)
+                    import('sonner').then(({ toast }) => toast.error(res.error));
                 }
             }
         } catch (error) {
             console.error(error)
             setOptimisticStatus(status)
+            import('sonner').then(({ toast }) => toast.error('Failed to update progress'));
         } finally {
             setIsLoading(false)
         }

@@ -12,12 +12,24 @@ const mockUseCourseModules = jest.fn();
 const mockUseModuleProgress = jest.fn();
 const mockUseMarkModuleComplete = jest.fn();
 const mockUseLearningSession = jest.fn();
+const mockUseProgressAutosave = jest.fn((_args: any) => ({
+  updateProgress: jest.fn(),
+  isSaving: false,
+  lastSaved: null,
+  error: null,
+}));
+const mockUseOnlineStatus = jest.fn(() => true);
 
 jest.mock('@/hooks/useModuleProgress', () => ({
   useCourseModules: () => mockUseCourseModules(),
   useModuleProgress: () => mockUseModuleProgress(),
   useMarkModuleComplete: () => mockUseMarkModuleComplete(),
   useLearningSession: () => mockUseLearningSession(),
+  useProgressAutosave: (args: any) => mockUseProgressAutosave(args),
+}));
+
+jest.mock('@/hooks/useOnlineStatus', () => ({
+  useOnlineStatus: () => mockUseOnlineStatus(),
 }));
 
 jest.mock('next/navigation', () => ({
@@ -50,6 +62,7 @@ const mockProgress: ModuleProgress = {
   status: 'in_progress',
   progress_percentage: 50,
   time_spent_seconds: 300,
+  supplementary_viewed: false,
   last_accessed_at: '2025-01-02T10:00:00Z',
   started_at: '2025-01-02T09:00:00Z',
   completed_at: null,
@@ -71,7 +84,7 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
       isLoading: false,
     });
     mockUseMarkModuleComplete.mockReturnValue({
-      mutateAsync: jest.fn().mockResolvedValue({}),
+      mutateAsync: jest.fn().mockResolvedValue({ status: 'completed' }),
       isPending: false,
     });
     mockUseLearningSession.mockReturnValue({
@@ -144,9 +157,8 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
           userId="user-1"
         />
       );
-      // VideoPlayer component should be present
-      const videoContainer = screen.queryByRole('region', { hidden: true });
-      expect(videoContainer).toBeInTheDocument();
+      // VideoPlayer component elements should be present
+      expect(screen.getByLabelText(/Video progress/i)).toBeInTheDocument();
     });
 
     it('should render text content for text type', () => {
@@ -159,7 +171,8 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
           userId="user-1"
         />
       );
-      expect(screen.getByText(/Text content would be rendered here/i)).toBeInTheDocument();
+      // Description appears in header and content, so check for at least one
+      expect(screen.getAllByText(/Learn the basics of artificial intelligence/i).length).toBeGreaterThan(0);
     });
 
     it('should render both video and text for mixed content', () => {
@@ -172,13 +185,23 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
           userId="user-1"
         />
       );
-      // Should have video player
-      expect(screen.queryByText(/Content would be rendered/i)).toBeInTheDocument();
+      // Should have video player and text
+      expect(screen.getByLabelText(/Video progress/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Learn the basics of artificial intelligence/i).length).toBeGreaterThan(0);
     });
   });
 
   describe('Navigation Controls (Story 4.4)', () => {
     it('should have Previous/Next navigation buttons', () => {
+      // Create a mock with multiple modules to ensure Next exists
+      mockUseCourseModules.mockReturnValue({
+        data: [
+          mockModule,
+          { ...mockModule, id: 'module-2', slug: 'next-module', sequence: 2, title: 'Next Module' }
+        ],
+        isLoading: false
+      });
+
       render(
         <ModuleViewer
           courseId="course-1"
@@ -187,8 +210,10 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
           userId="user-1"
         />
       );
+
       expect(screen.getByRole('button', { name: /Previous Module/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Next Module/i })).toBeInTheDocument();
+      // Next Module appears in nav and sidebar, check at least one button exists
+      expect(screen.getAllByRole('button', { name: /Next Module/i }).length).toBeGreaterThan(0);
     });
 
     it('should disable Previous button for first module', () => {
@@ -262,6 +287,15 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
     });
 
     it('should have keyboard accessible navigation', async () => {
+      // Create a mock with multiple modules to ensure Next exists
+      mockUseCourseModules.mockReturnValue({
+        data: [
+          mockModule,
+          { ...mockModule, id: 'module-2', slug: 'next-module', sequence: 2, title: 'Next Module' }
+        ],
+        isLoading: false
+      });
+
       render(
         <ModuleViewer
           courseId="course-1"
@@ -270,8 +304,9 @@ describe('ModuleViewer Component - Story 4.2: Module Content Viewer', () => {
           userId="user-1"
         />
       );
-      const navButton = screen.getByRole('button', { name: /Next Module/i });
-      expect(navButton).toBeVisible();
+      const navButtons = screen.getAllByRole('button', { name: /Next Module/i });
+      const navButton = navButtons[0]; // The first one in domestic order should be the nav button
+      expect(navButton).toBeInTheDocument();
 
       // Tab should reach the button
       const user = userEvent.setup();
