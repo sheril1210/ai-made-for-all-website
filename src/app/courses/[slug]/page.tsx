@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { createServerComponentClient } from '@/lib/supabase/server'
@@ -15,6 +15,8 @@ import { RegionalAvailability } from '@/components/courses/RegionalAvailability'
 import { InstructorBio } from '@/components/courses/InstructorBio'
 import { ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
+import { CourseTabs } from '@/components/courses/CourseTabs'
+import { QASection } from '@/components/courses/QASection'
 import '../courses.css'
 
 interface PageProps {
@@ -132,13 +134,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     const isEnrolled = !!enrollmentData
     const isCompleted = enrollmentData?.status === 'completed'
 
-    // Prerequisite check
-    const isPrereqLocked = prerequisites.length > 0 &&
-        !prerequisites.every(prereq => {
-            // Need to check if user completed this specific prereq
-            // (This is slightly inefficient but safe for detail page)
-            return false; // Will be handled better if I fetch all enrollments above
-        })
+
 
     // BETTER Prerequisite check (using previously fetched enrollments or RPC)
     const { data: completedPrereqs } = user ? await supabase.rpc('has_completed_prerequisites', {
@@ -150,7 +146,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     const isLocked = !isAdmin && !isEnrolled && !isCompleted && (!completedPrereqs || isStageLocked)
 
     // 5. Fetch Assessment Status for User
-    let assessmentStatusMap: Record<string, { status: string; score: number | null }> = {}
+    const assessmentStatusMap: Record<string, { status: string; score: number | null }> = {}
 
     if (user) {
         const { data: attempts } = await supabase
@@ -224,19 +220,29 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
                             requirements={stageRequirements.find(r => r.stage === course.dreyfus_stage)}
                         />
 
-                        <CourseOverview
-                            course={course}
-                            prerequisites={prerequisites}
-                        />
+                        <CourseTabs
+                            overviewContent={
+                                <div className="space-y-12">
+                                    <CourseOverview
+                                        course={course}
+                                        prerequisites={prerequisites}
+                                    />
 
-                        <ModuleAccordion
-                            modules={modules}
-                            assessments={assessments}
-                            isEnrolled={!!enrollmentData}
-                            enrollment={enrollmentData}
-                            courseSlug={course.slug}
-                            moduleProgress={moduleProgress}
-                            assessmentStatusMap={assessmentStatusMap}
+                                    <ModuleAccordion
+                                        modules={modules}
+                                        assessments={assessments}
+                                        isEnrolled={!!enrollmentData}
+                                        enrollment={enrollmentData}
+                                        courseSlug={course.slug}
+                                        moduleProgress={moduleProgress}
+                                        assessmentStatusMap={assessmentStatusMap}
+                                    />
+                                </div>
+                            }
+                            qaContent={
+                                <QASection courseId={course.id} />
+                            }
+                            canAccessQA={isAdmin || (!!user && course.created_by === user.id) || !!enrollmentData}
                         />
                     </div>
 

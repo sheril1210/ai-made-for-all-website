@@ -124,7 +124,7 @@ export default async function ModulePage({ params }: PageProps) {
                 <ModuleRightSidebar
                     moduleId={module.id}
                     courseId={course.id}
-                    userId={currentProgress?.user_id!}
+                    userId={userId}
                     status={currentProgress?.status || 'not_started'}
                     progressPercentage={currentProgress?.progress_percentage || 0}
                     estimatedDuration={module.estimated_duration}
@@ -174,6 +174,6 @@ export default async function ModulePage({ params }: PageProps) {
                     userId={userId}
                 />
             </div>
-        </ModuleLayout>
+        </ModuleLayout >
     )
 }

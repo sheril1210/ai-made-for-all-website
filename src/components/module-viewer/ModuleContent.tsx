@@ -134,11 +134,8 @@ export function ModuleContent({
                 }
                 onComplete?.()
 
-                // Delay refresh to allow celebration/toast to be seen and "Nice work" banner to persist
-                // before re-fetching data which might reset state or show "Module Completed" (18-22 style) immediately.
-                setTimeout(() => {
-                    router.refresh()
-                }, 3000)
+                // Immediate refresh to allow UI to update (optimistic state handles immediate feedback)
+                router.refresh()
             } else if (res.status === 'in_progress' && res.message) {
                 if (isManual) {
                     toast.warning(res.message)

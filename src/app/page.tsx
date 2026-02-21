@@ -77,6 +77,9 @@ export default async function Home() {
               )}
             </nav>
             <div className="md:hidden flex items-center gap-2">
+              <Link href="/courses">
+                <Button variant="ghost" size="sm" className="text-neutral-600">Courses</Button>
+              </Link>
               {isAdmin && (
                 <>
                   <Link href="/admin/users">
@@ -121,9 +124,9 @@ export default async function Home() {
                 Start your AI journey today with progressive learning paths.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                <Link href="/signup">
+                <Link href={session ? "/dashboard" : "/signup"}>
                   <Button size="lg" className="bg-white text-blue-600 hover:bg-neutral-100">
-                    Start Learning Free
+                    {session ? "View Dashboard" : "Start Learning Free"}
                   </Button>
                 </Link>
                 <Link href="/courses">
@@ -154,13 +157,13 @@ export default async function Home() {
               <h3 className="font-semibold text-lg mb-2">Browse Courses</h3>
               <p className="text-neutral-600 text-sm">Explore our catalog of AI courses</p>
             </Link>
-            <Link href="/login" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
-              <h3 className="font-semibold text-lg mb-2">Sign In</h3>
-              <p className="text-neutral-600 text-sm">Access your learning dashboard</p>
+            <Link href={session ? "/dashboard" : "/login"} className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
+              <h3 className="font-semibold text-lg mb-2">{session ? "My Dashboard" : "Sign In"}</h3>
+              <p className="text-neutral-600 text-sm">{session ? "Access your learning overview" : "Access your learning dashboard"}</p>
             </Link>
-            <Link href="/signup" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
-              <h3 className="font-semibold text-lg mb-2">Get Started</h3>
-              <p className="text-neutral-600 text-sm">Create your free account</p>
+            <Link href={session ? "/my-learning" : "/signup"} className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
+              <h3 className="font-semibold text-lg mb-2">{session ? "Learning History" : "Get Started"}</h3>
+              <p className="text-neutral-600 text-sm">{session ? "Track your progress and stats" : "Create your free account"}</p>
             </Link>
             <Link href="/verify" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
               <h3 className="font-semibold text-lg mb-2">Verify Certificate</h3>

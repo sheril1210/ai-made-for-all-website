@@ -20,6 +20,12 @@ import type {
   ParentQAActivity,
 } from '@/types/qa';
 import { sanitizeQAContent, checkRateLimit } from '@/lib/sanitization';
+import {
+  notifyQuestionReply,
+  notifyReplyHelpful,
+  notifyQuestionUpvote,
+  notifyContentFlagged,
+} from '@/lib/services/notificationService';
 
 const supabase = createClient();
 
@@ -133,7 +139,29 @@ export async function postReply(
     }
 
     // TODO Story 7.9: Send notification to question author
-    // await notifyQuestionAuthor(data.question_id, reply.id);
+    // Get question details for notification
+    const { data: question } = await supabase
+      .from('qa_questions')
+      .select('user_id, title')
+      .eq('id', data.question_id)
+      .single();
+
+    if (question && question.user_id !== user.id) {
+      // Get replier name
+      const { data: replier } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', user.id)
+        .single();
+
+      const linkUrl = `/courses/${question.course_id || 'unknown'}/qa/${data.question_id}`;
+      await notifyQuestionReply(
+        question.user_id,
+        question.title,
+        replier?.full_name || 'Someone',
+        linkUrl
+      );
+    }
 
     return { success: true, data: reply };
   } catch (error) {
@@ -324,6 +352,24 @@ export async function upvoteContent(
       p_votable_id: contentId,
     });
 
+    if (contentType === 'question') {
+      const { data: question } = await supabase
+        .from('qa_questions')
+        .select('user_id, title, upvotes, course_id')
+        .eq('id', contentId)
+        .single();
+
+      if (question && question.user_id !== user.id) {
+        const linkUrl = `/courses/${question.course_id}/qa/${contentId}`;
+        await notifyQuestionUpvote(
+          question.user_id,
+          question.title,
+          (question.upvotes || 0) + 1, // Optimistic count
+          linkUrl
+        );
+      }
+    }
+
     if (funcError) {
       return { success: false, error: funcError.message };
     }
@@ -392,7 +438,20 @@ export async function markReplyHelpful(
     }
 
     // TODO Story 7.9: Notify reply author
-    // await notifyReplyAuthor(replyId, 'helpful');
+    const { data: reply } = await supabase
+      .from('qa_replies')
+      .select('user_id')
+      .eq('id', replyId)
+      .single();
+
+    if (reply && reply.user_id !== user.id) {
+      const linkUrl = `/courses/${question?.course_id || 'unknown'}/qa/${questionId}`;
+      await notifyReplyHelpful(
+        reply.user_id,
+        question?.title || 'Unknown Question',
+        linkUrl
+      );
+    }
 
     return { success: true };
   } catch (error) {
@@ -460,7 +519,10 @@ export async function flagContent(
     }
 
     // TODO Story 7.9: Notify moderators
-    // await notifyModerators(data.flaggable_type, data.flaggable_id);
+    // For now, we'll notify teachers of the course if possible, or just log
+    // In a real app, we'd query for users with 'admin' or 'teacher' role
+    // const teacherIds = await getCourseTeachers(courseId); 
+    // await notifyContentFlagged(teacherIds, data.flaggable_type, '/admin/moderation');
 
     return { success: true };
   } catch (error) {
