@@ -14,7 +14,7 @@
 
 import { createAdminClient } from '@/lib/supabase/server';
 
-export type NotificationType = 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system';
+export type NotificationType = 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system' | 'question_reply' | 'reply_helpful' | 'question_upvote';
 
 export interface NotificationPayload {
   userId: string;
@@ -572,4 +572,113 @@ export async function updateNotificationPreferences(
     console.error('Error in updateNotificationPreferences:', err);
     return null;
   }
+}
+
+/**
+ * Create notification for new reply to question (Student FR107)
+ *
+ * @param userId - Question author ID
+ * @param questionTitle - Title of the question
+ * @param replyAuthorName - Name of the user who replied
+ * @param linkUrl - Link to the question
+ */
+export async function notifyQuestionReply(
+  userId: string,
+  questionTitle: string,
+  replyAuthorName: string,
+  linkUrl: string
+): Promise<string | null> {
+  return createNotification({
+    userId,
+    type: 'question_reply',
+    title: 'New Reply to Your Question',
+    body: `${replyAuthorName} replied to "${truncateText(questionTitle, 50)}"`,
+    linkUrl,
+    sendEmail: true,
+  });
+}
+
+/**
+ * Create notification for reply marked helpful (Student FR107)
+ *
+ * @param userId - Reply author ID
+ * @param questionTitle - Title of the question
+ * @param linkUrl - Link to the question
+ */
+export async function notifyReplyHelpful(
+  userId: string,
+  questionTitle: string,
+  linkUrl: string
+): Promise<string | null> {
+  return createNotification({
+    userId,
+    type: 'reply_helpful',
+    title: 'Your Reply Was Marked Helpful!',
+    body: `Your reply to "${truncateText(questionTitle, 50)}" was marked as helpful.`,
+    linkUrl,
+    sendEmail: true,
+  });
+}
+
+/**
+ * Create notification for question upvote milestone (Student FR107)
+ *
+ * @param userId - Question author ID
+ * @param questionTitle - Title of the question
+ * @param upvoteCount - New upvote count
+ * @param linkUrl - Link to the question
+ */
+export async function notifyQuestionUpvote(
+  userId: string,
+  questionTitle: string,
+  upvoteCount: number,
+  linkUrl: string
+): Promise<string | null> {
+  // Only notify on milestones
+  if (![5, 10, 25, 50, 100].includes(upvoteCount)) {
+    return null;
+  }
+
+  return createNotification({
+    userId,
+    type: 'question_upvote',
+    title: `Your Question has ${upvoteCount} Upvotes!`,
+    body: `Congratulations! Your question "${truncateText(questionTitle, 50)}" is popular.`,
+    linkUrl,
+    sendEmail: false,
+  });
+}
+
+/**
+ * Create notification for content flagged (Moderator/Teacher)
+ *
+ * @param moderatorIds - List of moderator user IDs
+ * @param contentType - Type of content (question/reply)
+ * @param linkUrl - Link to moderation queue
+ */
+export async function notifyContentFlagged(
+  moderatorIds: string[],
+  contentType: string,
+  linkUrl: string
+): Promise<void> {
+  // Create notification for each moderator
+  // In a real app, this might go to a shared inbox or specific role
+  // For now, we iterate
+  await Promise.all(
+    moderatorIds.map((userId) =>
+      createNotification({
+        userId,
+        type: 'teacher_message',
+        title: 'Content Flagged for Review',
+        body: `A ${contentType} has been flagged by users and requires moderation.`,
+        linkUrl,
+        sendEmail: true,
+      })
+    )
+  );
+}
+
+function truncateText(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  return text.slice(0, maxLength).trim() + '...';
 }
