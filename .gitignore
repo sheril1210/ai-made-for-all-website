@@ -50,3 +50,14 @@ Thumbs.db
 
 #supabase
 supabase/.temp/*
+
+# debug & logs
+*.log
+build_log.txt
+server_debug.log
+debug_*.txt
+debug_*.json
+test_*.txt
+test_*.json
+lint_*.log
+*.txt.bak

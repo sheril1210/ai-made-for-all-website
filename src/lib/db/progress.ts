@@ -207,8 +207,8 @@ export async function startLearningSession(
             .select('id')
             .single()
 
-        if (error) {
-            return { sessionId: null, error: new Error(error.message) }
+        if (error || !data) {
+            return { sessionId: null, error: new Error(error?.message || 'Failed to create learning session') }
         }
 
         return { sessionId: data.id, error: null }
