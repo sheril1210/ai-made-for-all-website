@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 import { createQuestion, getQuestionsForCourse } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
 import { getProfileForSelf } from '@/lib/db/queries';
+import { triggerQuestionNotifications } from '@/lib/services/qaNotificationService';
 
 /**
  * POST /api/qa/questions
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get user profile for age
-    const profile = await getProfileForSelf(user.id);
+    const profile = await getProfileForSelf(user.id, supabase);
     if (!profile) {
       return NextResponse.json(
         { error: 'User profile not found' },
@@ -60,6 +61,9 @@ export async function POST(req: NextRequest) {
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
+
+    // Trigger Notifications
+    await triggerQuestionNotifications(courseId);
 
     return NextResponse.json(result.data, { status: 201 });
   } catch (error) {

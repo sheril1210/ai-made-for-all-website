@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/auth'
 import { Navbar } from '@/components/layout/Navbar'
+import Link from 'next/link'
 import { ArrowRight, BookOpen, Users, AlertCircle, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -245,9 +246,15 @@ export default function TeacherDashboardPage() {
               <AlertCircle className="h-5 w-5" />
               Grade Assessments
             </Button>
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
-              <MessageSquare className="h-5 w-5" />
-              Moderate Q&A
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center gap-2"
+              asChild
+            >
+              <Link href="/teacher/qa-moderation">
+                <MessageSquare className="h-5 w-5" />
+                Moderate Q&A
+              </Link>
             </Button>
             <Button
               variant="outline"

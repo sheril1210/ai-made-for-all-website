@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Verify user is a parent
-    const profile = await getProfileForSelf(user.id);
+    const profile = await getProfileForSelf(user.id, supabase);
     if (!profile || profile.role !== 'parent') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

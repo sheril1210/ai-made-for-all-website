@@ -226,63 +226,34 @@ describe('Q&A Service Integration', () => {
             // 3. Update question
             // 4. Get reply details for notification
 
-            const fromMock = jest.fn();
-            mockSupabase.from = fromMock;
-
             // Setup complex mocking for sequential calls
             // Use mockImplementation to handle different tables/chains
 
-            // Simplified approach for unit test readability:
-            // We assume the permission check passes if we mock the question response correctly
-
-            mockFrom.mockImplementation((table: any) => {
-                console.error('DEBUG MOCK FROM (markReplyHelpful):', table);
-                if (table === 'qa_questions') {
-                    // Used for permission check AND update
-                    const mockChain = {
-                        select: jest.fn().mockReturnValue({
-                            eq: jest.fn().mockReturnValue({
-                                single: jest.fn().mockResolvedValue({ data: mockQuestion })
-                            })
-                        }),
-                        update: jest.fn().mockReturnValue({
-                            eq: jest.fn().mockResolvedValue({ error: null })
-                        })
-                    };
-                    return mockChain;
-                }
-                if (table === 'profile_roles') {
-                    console.error('DEBUG: Matched profile_roles');
-                    return {
-                        select: jest.fn().mockReturnValue({
-                            eq: jest.fn().mockReturnValue({
-                                is: jest.fn().mockResolvedValue({ data: mockRoles })
-                            })
-                        })
-                    };
-                }
-                if (table === 'qa_replies') {
-                    return {
-                        update: jest.fn().mockReturnValue({
-                            eq: jest.fn().mockResolvedValue({ error: null })
-                        }),
-                        select: jest.fn().mockReturnValue({
-                            eq: jest.fn().mockReturnValue({
-                                single: jest.fn().mockResolvedValue({ data: mockReply })
-                            })
-                        })
-                    };
-                }
-                console.error('DEBUG: Unmatched table:', table);
-                // Fallback to prevent crash
-                return {
-                    select: jest.fn().mockReturnThis(),
-                    insert: jest.fn().mockReturnThis(),
-                    update: jest.fn().mockReturnThis(),
-                    eq: jest.fn().mockReturnThis(),
-                    is: jest.fn().mockReturnThis(),
-                    single: jest.fn().mockResolvedValue({ data: null })
+            mockFrom.mockImplementation((table: string) => {
+                const chain = {
+                    select: jest.fn().mockImplementation(() => chain),
+                    update: jest.fn().mockImplementation(() => chain),
+                    insert: jest.fn().mockImplementation(() => chain),
+                    eq: jest.fn().mockImplementation(() => chain),
+                    is: jest.fn().mockImplementation(() => chain),
+                    single: jest.fn().mockImplementation(() => {
+                        if (table === 'qa_questions') return Promise.resolve({ data: mockQuestion, error: null });
+                        if (table === 'qa_replies') return Promise.resolve({ data: mockReply, error: null });
+                        return Promise.resolve({ data: null, error: null });
+                    }),
+                    order: jest.fn().mockImplementation(() => chain),
+                    match: jest.fn().mockImplementation(() => chain),
+                    // For awaited chains that return error/data
+                    then: jest.fn().mockImplementation((onFulfilled) => {
+                        return Promise.resolve({ data: null, error: null }).then(onFulfilled);
+                    })
                 };
+
+                if (table === 'profile_roles') {
+                    chain.is = jest.fn().mockResolvedValue({ data: mockRoles });
+                }
+
+                return chain;
             });
 
             const result = await markReplyHelpful('r-1', 'q-1');

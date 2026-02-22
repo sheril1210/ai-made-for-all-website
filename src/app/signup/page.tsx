@@ -266,6 +266,7 @@ export default function SignupPage() {
                       value={formData.fullName}
                       onChange={handleChange}
                       className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                      autoComplete="name"
                     />
                     {errors.fullName && <p className="text-xs text-red-500">{errors.fullName}</p>}
                   </div>
@@ -280,6 +281,7 @@ export default function SignupPage() {
                       value={formData.email}
                       onChange={handleChange}
                       className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                      autoComplete="email"
                     />
                     {errors.email && <p className="text-xs text-red-500">{errors.email}</p>}
                   </div>
@@ -295,6 +297,7 @@ export default function SignupPage() {
                         value={formData.password}
                         onChange={handleChange}
                         className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                        autoComplete="new-password"
                       />
                       {errors.password && <p className="text-xs text-red-500">{errors.password}</p>}
                     </div>
@@ -309,6 +312,7 @@ export default function SignupPage() {
                         value={formData.confirmPassword}
                         onChange={handleChange}
                         className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
+                        autoComplete="new-password"
                       />
                       {errors.confirmPassword && <p className="text-xs text-red-500">{errors.confirmPassword}</p>}
                     </div>

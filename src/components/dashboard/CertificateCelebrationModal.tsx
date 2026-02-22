@@ -267,13 +267,15 @@ export function CertificateCelebrationModal({
                       Dreyfus Stage: {dreyfusStage}
                     </p>
                     <p className="text-sm opacity-75">
-                      {completionDate.includes('T') || completionDate.includes('-')
-                        ? new Date(completionDate.includes('T') ? completionDate : `${completionDate}T00:00:00`).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric',
-                        })
-                        : completionDate}
+                      {completionDate ? (
+                        completionDate.includes('T') || completionDate.includes('-')
+                          ? new Date(completionDate.includes('T') ? completionDate : `${completionDate}T00:00:00`).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'long',
+                            day: 'numeric',
+                          })
+                          : completionDate
+                      ) : 'Recent'}
                     </p>
                     <div className="mt-6 pt-6 border-t border-amber-300">
                       <p className="text-xs font-mono opacity-75">

@@ -64,17 +64,19 @@ export function ModuleNavigation({
             const res = await markModuleCompleteAction(userId, currentModuleId, courseId)
 
             if (res.status === 'completed') {
+                setOptimisticCompleted(true)
                 router.refresh()
+                toast.success('Module completed!')
             } else {
                 // Revert if in_progress or failed
-                setOptimisticCompleted(isCompleted) // Revert to original status
+                setOptimisticCompleted(false) // Use explicit false since it failed to complete
 
                 if (res.message) {
-                    import('sonner').then(({ toast }) => toast.warning(res.message));
+                    toast.warning(res.message);
                 } else if (res.error) {
-                    import('sonner').then(({ toast }) => toast.error(res.error));
+                    toast.error(res.error);
                 } else {
-                    import('sonner').then(({ toast }) => toast.error('Failed to mark as complete'));
+                    toast.error('Failed to mark as complete');
                 }
             }
         } catch (error) {

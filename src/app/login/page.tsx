@@ -195,6 +195,7 @@ function LoginForm() {
             onChange={handleChange}
             className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
             aria-invalid={!!errors.email}
+            autoComplete="email"
           />
         </div>
         {errors.email && <p className="text-xs font-bold text-rose-500 ml-1">{errors.email}</p>}
@@ -223,6 +224,7 @@ function LoginForm() {
             onChange={handleChange}
             className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
             aria-invalid={!!errors.password}
+            autoComplete="current-password"
           />
         </div>
         {errors.password && <p className="text-xs font-bold text-rose-500 ml-1">{errors.password}</p>}

@@ -137,9 +137,7 @@ export function ModuleContent({
                 // Immediate refresh to allow UI to update (optimistic state handles immediate feedback)
                 router.refresh()
             } else if (res.status === 'in_progress' && res.message) {
-                if (isManual) {
-                    toast.warning(res.message)
-                }
+                toast.warning(res.message)
                 setComplete(false)
             }
         } catch (e) {

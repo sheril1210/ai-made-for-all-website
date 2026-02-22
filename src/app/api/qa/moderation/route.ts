@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Check if user is teacher/admin
-    const role = await getUserRole(user.id);
+    const role = await getUserRole(user.id, supabase);
     if (!role || !['teacher', 'admin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
@@ -45,11 +45,13 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get('type') || 'pending';
     const page = parseInt(searchParams.get('page') || '1');
     const courseId = searchParams.get('courseId');
+    const teacherId = searchParams.get('teacherId');
 
     if (type === 'pending') {
       const result = await getPendingModerationQueue({
         page,
         courseId: courseId || undefined,
+        teacherId: teacherId || (role === 'teacher' ? user.id : undefined),
       });
 
       if ('error' in result) {
@@ -69,13 +71,10 @@ export async function GET(req: NextRequest) {
       // Admin only - get analytics
       const analytics = await getModerationAnalytics();
       return NextResponse.json(analytics);
-    } else if (type === 'log' && role === 'admin') {
-      // Admin only - get moderation log
+    } else if (type === 'log') {
+      // Both teachers and admins can see logs
       const moderatorId = searchParams.get('moderatorId');
-      const contentType = searchParams.get('contentType') as
-        | 'question'
-        | 'reply'
-        | undefined;
+      const contentType = searchParams.get('contentType') as 'question' | 'reply' | undefined;
       const action = searchParams.get('action');
 
       const result = await getModerationLog({
@@ -83,6 +82,7 @@ export async function GET(req: NextRequest) {
         moderatorId: moderatorId || undefined,
         contentType,
         action: action || undefined,
+        teacherId: role === 'admin' ? (searchParams.get('teacherId') || undefined) : user.id,
       });
 
       if ('error' in result) {
@@ -101,16 +101,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(result);
     }
 
-    return NextResponse.json(
-      { error: 'Invalid request type' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'Invalid request type' }, { status: 400 });
   } catch (error) {
     console.error('GET /api/qa/moderation error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -131,14 +125,25 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if user is teacher/admin
-    const role = await getUserRole(user.id);
+    const role = await getUserRole(user.id, supabase);
     if (!role || !['teacher', 'admin'].includes(role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     // Parse request
     const body = await req.json();
-    const { contentType, contentId, status, reason } = body;
+    let { contentType, contentId, status, reason } = body;
+
+    // Handle frontend payload format (questionId/replyId)
+    if (!contentType) {
+      if (body.questionId) {
+        contentType = 'question';
+        contentId = body.questionId;
+      } else if (body.replyId) {
+        contentType = 'reply';
+        contentId = body.replyId;
+      }
+    }
 
     if (!contentType || !contentId || !status) {
       return NextResponse.json(

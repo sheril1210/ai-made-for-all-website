@@ -126,10 +126,10 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                         onClick={() => router.push(`/courses/${enrollment.courses.slug}`)}
                     >
                         <div className="h-48 relative overflow-hidden">
-                            {enrollment.courses.thumbnail_url ? (
+                            {enrollment.courses?.thumbnail_url ? (
                                 <img
                                     src={enrollment.courses.thumbnail_url}
-                                    alt={enrollment.courses.title}
+                                    alt={enrollment.courses.title || 'Course'}
                                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                                 />
                             ) : (
@@ -150,7 +150,7 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                 </span>
                             </div>
 
-                            {enrollment.courses.dreyfus_stage && (
+                            {enrollment.courses?.dreyfus_stage && (
                                 <div className="absolute top-4 right-4">
                                     <span className="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg bg-indigo-600 text-white backdrop-blur-md">
                                         {enrollment.courses.dreyfus_stage}
@@ -179,10 +179,10 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
 
                         <CardContent className="p-6 flex-1 flex flex-col bg-gradient-to-b from-white to-slate-50/50">
                             <h4 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight group-hover:text-indigo-600 transition-colors uppercase tracking-tight">
-                                {enrollment.courses.title}
+                                {enrollment.courses?.title || 'Unknown Course'}
                             </h4>
                             <p className="text-xs text-slate-500 font-bold mb-6 line-clamp-2 flex-1 italic leading-relaxed">
-                                {stripHtml(enrollment.courses.description)}
+                                {enrollment.courses?.description ? stripHtml(enrollment.courses.description) : 'No description available'}
                             </p>
 
                             <div className="flex gap-3 mt-auto">

@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get user profile for age
-    const profile = await getProfileForSelf(user.id);
+    const profile = await getProfileForSelf(user.id, supabase);
     if (!profile) {
       return NextResponse.json(
         { error: 'User profile not found' },

@@ -91,6 +91,7 @@ export async function getQuestionsForCourse(
     sort?: 'recent' | 'upvotes' | 'replies';
     search?: string;
     includeUnapproved?: boolean;
+    userId?: string;
   } = {}
 ) {
   const supabase = getSupabaseClient();
@@ -101,6 +102,7 @@ export async function getQuestionsForCourse(
     sort = 'recent',
     search = '',
     includeUnapproved = false,
+    userId = null,
   } = options;
 
   let query = supabase
@@ -115,7 +117,7 @@ export async function getQuestionsForCourse(
       reply_count,
       is_answered,
       created_at,
-      user:profiles(id, username),
+      user:profiles(id, username:full_name),
       module:modules(id, title)
     `,
       { count: 'exact' }
@@ -124,8 +126,13 @@ export async function getQuestionsForCourse(
     .is('deleted_at', null);
 
   // Filter by approval status
+  // If includeUnapproved is true, or if we have a userId, show approved OR those belonging to user
   if (!includeUnapproved) {
-    query = query.eq('status', 'approved');
+    if (userId) {
+      query = query.or(`status.eq.approved,user_id.eq.${userId}`);
+    } else {
+      query = query.eq('status', 'approved');
+    }
   }
 
   // Filter by answered status
@@ -194,7 +201,7 @@ export async function getQuestionWithReplies(questionId: string) {
       updated_at,
       course_id,
       module_id,
-      user:profiles(id, username, avatar_url),
+      user:profiles(id, username:full_name, avatar_url),
       module:modules(id, title)
     `
     )
@@ -217,7 +224,7 @@ export async function getQuestionWithReplies(questionId: string) {
       upvotes,
       is_helpful,
       created_at,
-      user:profiles(id, username, avatar_url),
+      user:profiles(id, username:full_name, avatar_url),
       role:profile_roles(role:roles(name))
     `
     )
@@ -509,11 +516,56 @@ export async function getPendingModerationQueue(
     page?: number;
     limit?: number;
     courseId?: string;
+    teacherId?: string;
   } = {}
 ) {
   const supabase = getSupabaseClient();
-  const { page = 1, limit = 20, courseId } = options;
+  const { page = 1, limit = 20, courseId, teacherId } = options;
 
+  let relevantCourseIds: string[] | null = courseId ? [courseId] : null;
+
+  // 1. Determine which courses are relevant to this teacher
+  if (teacherId) {
+    const { data: creatorCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .eq('created_by', teacherId)
+      .is('deleted_at', null);
+
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('shared_by', teacherId)
+      .is('deleted_at', null);
+
+    const { data: systemCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .is('created_by', null)
+      .is('deleted_at', null);
+
+    const teacherCourseIds = Array.from(
+      new Set([
+        ...(creatorCourses || []).map((c) => c.id),
+        ...(sharedCourses || []).map((s) => s.course_id),
+        ...(systemCourses || []).map((c) => c.id),
+      ])
+    );
+
+    if (relevantCourseIds === null) {
+      relevantCourseIds = teacherCourseIds;
+    } else {
+      // If relevantCourseIds was already set (e.g. by courseId parameter), intersect them
+      relevantCourseIds = relevantCourseIds.filter(id => teacherCourseIds.includes(id));
+    }
+
+    // If teacher has no relevant courses after filtering, return empty
+    if (relevantCourseIds.length === 0) {
+      return { data: [], total: 0 };
+    }
+  }
+
+  // 2. Build the question query
   let query = supabase
     .from('qa_questions')
     .select(
@@ -523,7 +575,8 @@ export async function getPendingModerationQueue(
       body,
       status,
       created_at,
-      user:profiles(id, username, age),
+      course_id,
+      user:profiles(id, username:full_name),
       course:courses(id, title)
     `,
       { count: 'exact' }
@@ -531,8 +584,8 @@ export async function getPendingModerationQueue(
     .eq('status', 'pending_moderation')
     .is('deleted_at', null);
 
-  if (courseId) {
-    query = query.eq('course_id', courseId);
+  if (relevantCourseIds) {
+    query = query.in('course_id', relevantCourseIds);
   }
 
   query = query.order('created_at', { ascending: true });
@@ -546,7 +599,7 @@ export async function getPendingModerationQueue(
     return { error: qError.message };
   }
 
-  // Get pending replies
+  // 3. Build the reply query
   let replyQuery = supabase
     .from('qa_replies')
     .select(
@@ -556,20 +609,24 @@ export async function getPendingModerationQueue(
       status,
       created_at,
       question_id,
-      user:profiles(id, username, age),
-      question:qa_questions(id, title, course_id)
-    `
+      user:profiles(id, username:full_name),
+      question:qa_questions!inner(id, title, course_id)
+    `,
+      { count: 'exact' }
     )
     .eq('status', 'pending_moderation')
     .is('deleted_at', null);
 
-  if (courseId) {
-    replyQuery = replyQuery.eq('question.course_id', courseId);
+  if (relevantCourseIds) {
+    replyQuery = replyQuery.in('question.course_id', relevantCourseIds);
   }
 
-  const { data: replies, error: rError } = await replyQuery.order('created_at', {
-    ascending: true,
-  });
+  const { data: replies, error: rError, count: rCount } = await replyQuery.order(
+    'created_at',
+    {
+      ascending: true,
+    }
+  );
 
   if (rError) {
     return { error: rError.message };
@@ -584,6 +641,7 @@ export async function getPendingModerationQueue(
     ...(replies || []).map((r) => ({
       ...r,
       type: 'reply' as const,
+      course: (r as any).question?.course_id ? { id: (r as any).question.course_id, title: (r as any).question.title } : (r as any).course
     })),
   ].sort(
     (a, b) =>
@@ -592,7 +650,7 @@ export async function getPendingModerationQueue(
 
   return {
     data: combined,
-    total: (count || 0) + (replies?.length || 0),
+    total: (count || 0) + (rCount || 0),
   };
 }
 
@@ -693,14 +751,14 @@ export async function getModerationAnalytics() {
   const approvalRate =
     totalQuestions && totalQuestions > 0
       ? Math.round(
-          ((approvedQuestions || 0) / (totalQuestions || 1)) * 100
-        )
+        ((approvedQuestions || 0) / (totalQuestions || 1)) * 100
+      )
       : 0;
   const rejectionRate =
     totalQuestions && totalQuestions > 0
       ? Math.round(
-          ((rejectedQuestions || 0) / (totalQuestions || 1)) * 100
-        )
+        ((rejectedQuestions || 0) / (totalQuestions || 1)) * 100
+      )
       : 0;
 
   return {
@@ -728,6 +786,7 @@ export async function getModerationLog(
     moderatorId?: string;
     contentType?: 'question' | 'reply';
     action?: string;
+    teacherId?: string;
   } = {}
 ) {
   const supabase = getSupabaseClient();
@@ -737,14 +796,39 @@ export async function getModerationLog(
     moderatorId,
     contentType,
     action,
+    teacherId,
   } = options;
+
+  let relevantCourseIds: string[] | null = null;
+  if (teacherId) {
+    const { data: creatorCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .eq('created_by', teacherId)
+      .is('deleted_at', null);
+
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('shared_by', teacherId)
+      .is('deleted_at', null);
+
+    relevantCourseIds = Array.from(new Set([
+      ...(creatorCourses || []).map(c => c.id),
+      ...(sharedCourses || []).map(s => s.course_id)
+    ]));
+
+    if (relevantCourseIds.length === 0) {
+      return { data: [], total: 0, page, limit };
+    }
+  }
 
   let query = supabase
     .from('moderation_log')
     .select(
       `
       id,
-      moderator:profiles(id, username),
+      moderator:profiles(id, username:full_name),
       action,
       content_type,
       content_id,
@@ -764,6 +848,16 @@ export async function getModerationLog(
 
   if (action) {
     query = query.eq('action', action);
+  }
+
+  // Filter by teacher's courses if relevantCourseIds is set
+  // This is tricky because moderation_log doesn't have course_id.
+  // We'd need to join through the content_id based on content_type.
+  // For simplicity and to avoid complex recursive joins, let's just allow log for items where moderator is teacherId
+  // OR we can do a slower path if we really need to filter by course.
+  // For now, let's just restrict by moderator_id if it's a teacher.
+  if (teacherId) {
+    query = query.eq('moderator_id', teacherId);
   }
 
   const offset = (page - 1) * limit;
@@ -878,17 +972,19 @@ export async function getChildQAActivity(
     .is('deleted_at', null);
 
   const activity = [
-    ...(questions || []).map((q) => ({
+    ...(questions || []).map((q: any) => ({
       type: 'question' as const,
       title: q.title,
-      courseName: q.course?.title,
+      courseName: Array.isArray(q.course) ? q.course[0]?.title : q.course?.title,
       createdAt: q.created_at,
       status: q.status,
     })),
-    ...(replies || []).map((r) => ({
+    ...(replies || []).map((r: any) => ({
       type: 'reply' as const,
-      title: r.question?.title,
-      courseName: r.question?.course?.title,
+      title: Array.isArray(r.question) ? r.question[0]?.title : r.question?.title,
+      courseName: Array.isArray(r.question)
+        ? (Array.isArray(r.question[0]?.course) ? r.question[0]?.course[0]?.title : r.question[0]?.course?.title)
+        : (Array.isArray(r.question?.course) ? r.question.course[0]?.title : r.question?.course?.title),
       createdAt: r.created_at,
       isHelpful: r.is_helpful,
     })),

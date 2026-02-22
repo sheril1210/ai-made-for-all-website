@@ -1,8 +1,8 @@
 'use server'
 
 import { createServerClient } from '@/lib/auth/server'
-import { createQuestion } from '@/lib/db/qa'
-import { notifyQuestionModeration } from '@/lib/services/notificationService'
+import { createQuestion, createReply, markReplyAsHelpful, upvoteContent } from '@/lib/db/qa'
+import { triggerQuestionNotifications } from '@/lib/services/qaNotificationService'
 import { getProfileForSelf } from '@/lib/db/queries'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -38,8 +38,9 @@ export async function postQuestion(prevState: PostQuestionState, formData: FormD
     }
 
     // 2. Validate Profile (for Age/Role)
-    const profile = await getProfileForSelf(user.id)
+    const profile = await getProfileForSelf(user.id, supabase)
     if (!profile) {
+        console.error('Profile not found for user:', user.id)
         return {
             message: 'User profile not found.',
             errors: { form: ['Profile error'] }
@@ -83,47 +84,10 @@ export async function postQuestion(prevState: PostQuestionState, formData: FormD
         }
     }
 
-    // 5. Trigger Notifications (Async - don't block response)
-    // Notify teachers/moderators
-    try {
-        // Fetch course title for notification
-        const { data: course } = await supabase.from('courses').select('title').eq('id', courseId).single()
-        const courseTitle = course?.title || 'Course'
-
-        // Find teachers for this course/module context? 
-        // The `notifyQuestionModeration` function takes a `userId`. 
-        // We need to find WHO to notify. 
-        // For now, we'll notify all admins/teachers.
-        // Optimization: Function `notifyQuestionModeration` should probably handle finding the teachers, 
-        // but the current signature is `(teacherId, courseTitle, linkUrl)`.
-        // So we need to find the teachers here or have a service method that does it.
-
-        // Let's find teachers.
-        const { data: teachers } = await supabase
-            .from('profile_roles')
-            .select('user_id, role:roles(name)')
-            .eq('deleted_at', null)
-            .in('role.name', ['teacher', 'admin'])
-        // Note: This matches ANY teacher/admin in the system. 
-        // Ideally we filter by course instructors if that relationship exists.
-        // Assuming global moderation for now or simple role check.
-
-        const teacherIds = teachers?.map(t => t.user_id) || []
-
-        // Fire and forget notifications
-        // We use Promise.allSettled to not fail the request if notifications fail
-        await Promise.allSettled(teacherIds.map(teacherId =>
-            notifyQuestionModeration(
-                teacherId,
-                courseTitle,
-                `/moderation/qa?courseId=${courseId}` // Link to moderation queue
-            )
-        ))
-
-    } catch (err) {
-        console.error('Failed to trigger notifications', err)
-        // Do not fail the request, just log
-    }
+    // 5. Trigger Notifications
+    // Notify targeted teachers/moderators (Course creator + instructors who shared the course)
+    // This is handled by a shared service
+    await triggerQuestionNotifications(courseId)
 
     // 6. Revalidate UI
     revalidatePath(`/courses/${courseId}/qa`)
@@ -131,5 +95,162 @@ export async function postQuestion(prevState: PostQuestionState, formData: FormD
     return {
         success: true,
         message: 'Your question has been submitted for review. It will appear shortly after moderation.'
+    }
+}
+
+/**
+ * Get questions for a course with pagination and filtering
+ */
+export async function getQuestionsAction(
+    courseId: string,
+    options: {
+        page?: number
+        limit?: number
+        filter?: 'all' | 'answered' | 'unanswered'
+        sort?: 'recent' | 'upvotes' | 'replies'
+        search?: string
+    } = {}
+) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        const { getQuestionsForCourse } = await import('@/lib/db/qa')
+        const result = await getQuestionsForCourse(courseId, {
+            ...options,
+            userId: user?.id
+        })
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        return {
+            questions: result.data,
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            pages: result.pages,
+        }
+    } catch (error) {
+        console.error('Error in getQuestionsAction:', error)
+        return { error: 'Failed to fetch questions' }
+    }
+}
+
+/**
+ * Upvote a question
+ */
+export async function upvoteQuestionAction(questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in to upvote' }
+        }
+
+        const result = await upvoteContent(user.id, 'question', questionId)
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        return { success: true }
+    } catch (error) {
+        console.error('Error in upvoteQuestionAction:', error)
+        return { error: 'Failed to upvote' }
+    }
+}
+
+/**
+ * Upvote a reply
+ */
+export async function upvoteReplyAction(replyId: string, questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in to upvote' }
+        }
+
+        const result = await upvoteContent(user.id, 'reply', replyId)
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        return { success: true }
+    } catch (error) {
+        console.error('Error in upvoteReplyAction:', error)
+        return { error: 'Failed to upvote' }
+    }
+}
+
+/**
+ * Mark a reply as helpful
+ */
+export async function markReplyAsHelpfulAction(replyId: string, questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in' }
+        }
+
+        const result = await markReplyAsHelpful(replyId, questionId)
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        return { success: true }
+    } catch (error) {
+        console.error('Error in markReplyAsHelpfulAction:', error)
+        return { error: 'Failed to mark as helpful' }
+    }
+}
+
+/**
+ * Post a reply to a question
+ */
+export async function postReplyAction(questionId: string, body: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in to reply' }
+        }
+
+        const profile = await getProfileForSelf(user.id, supabase)
+        if (!profile) {
+            return { error: 'Profile not found' }
+        }
+
+        const result = await createReply(
+            questionId,
+            user.id,
+            body,
+            profile.age || 16
+        )
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        return {
+            success: true,
+            message: 'Your reply has been submitted for review.'
+        }
+    } catch (error) {
+        console.error('Error in postReplyAction:', error)
+        return { error: 'Failed to post reply' }
     }
 }

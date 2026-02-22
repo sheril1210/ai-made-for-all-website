@@ -38,9 +38,8 @@ export async function postQuestion(
 ): Promise<{ success: boolean; data?: QAQuestion; error?: string }> {
   try {
     // Get current user
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
     if (!user) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -100,9 +99,8 @@ export async function postReply(
   userAge: number
 ): Promise<{ success: boolean; data?: QAReply; error?: string }> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
     if (!user) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -142,7 +140,7 @@ export async function postReply(
     // Get question details for notification
     const { data: question } = await supabase
       .from('qa_questions')
-      .select('user_id, title')
+      .select('user_id, title, course_id')
       .eq('id', data.question_id)
       .single();
 
@@ -315,9 +313,8 @@ export async function upvoteContent(
   contentId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
     if (!user) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -388,9 +385,8 @@ export async function markReplyHelpful(
   questionId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
     if (!user) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -398,7 +394,7 @@ export async function markReplyHelpful(
     // Verify user is question author or teacher
     const { data: question } = await supabase
       .from('qa_questions')
-      .select('user_id')
+      .select('user_id, title, course_id')
       .eq('id', questionId)
       .single();
 
@@ -409,7 +405,7 @@ export async function markReplyHelpful(
       .is('deleted_at', null);
 
     const isTeacher = userRoles?.some((r: any) =>
-      ['teacher', 'admin'].includes(r.role.name)
+      ['teacher', 'admin'].includes(r.role?.name)
     );
     const isAuthor = question?.user_id === user.id;
 
@@ -455,6 +451,7 @@ export async function markReplyHelpful(
 
     return { success: true };
   } catch (error) {
+    console.error('Error in markReplyHelpful:', error);
     return { success: false, error: 'Failed to mark as helpful' };
   }
 }
@@ -466,9 +463,8 @@ export async function flagContent(
   data: FlagContentRequest
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
     if (!user) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -601,9 +597,8 @@ export async function moderateContent(
   data: ModerateContentRequest
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData?.user;
     if (!user) {
       return { success: false, error: 'Not authenticated' };
     }
@@ -814,3 +809,5 @@ export async function getParentQAActivity(
     return { success: false, error: 'Failed to load Q&A activity' };
   }
 }
+
+

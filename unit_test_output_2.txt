@@ -1,0 +1,89 @@
+  console.error
+    Failed to trigger Q&A notifications: TypeError: supabase.from(...).select(...).is(...).in(...).in is not a function
+        at triggerQuestionNotifications (D:\git\ai-made-for-all\src\lib\services\qaNotificationService.ts:56:20)
+        at Object.<anonymous> (D:\git\ai-made-for-all\src\lib\services\__tests__\qaNotificationService.test.ts:54:9)
+
+    [0m [90m 82 |[39m         )[33m;[39m
+     [90m 83 |[39m     } [36mcatch[39m (error) {
+    [31m[1m>[22m[39m[90m 84 |[39m         console[33m.[39merror([32m'Failed to trigger Q&A notifications:'[39m[33m,[39m error)[33m;[39m
+     [90m    |[39m                 [31m[1m^[22m[39m
+     [90m 85 |[39m         [90m// Suppress error to avoid breaking the question creation flow[39m
+     [90m 86 |[39m     }
+     [90m 87 |[39m }[0m
+
+      at error (src/lib/services/qaNotificationService.ts:84:17)
+      at Object.<anonymous> (src/lib/services/__tests__/qaNotificationService.test.ts:54:9)
+
+  console.error
+    Failed to trigger Q&A notifications: TypeError: supabase.from(...).select(...).eq(...).single is not a function
+        at single (D:\git\ai-made-for-all\src\lib\services\qaNotificationService.ts:25:18)
+        at Object.<anonymous> (D:\git\ai-made-for-all\src\lib\services\__tests__\qaNotificationService.test.ts:88:43)
+        at Promise.then.completed (D:\git\ai-made-for-all\node_modules\jest-circus\build\utils.js:298:28)
+        at new Promise (<anonymous>)
+        at callAsyncCircusFn (D:\git\ai-made-for-all\node_modules\jest-circus\build\utils.js:231:10)
+        at _callCircusTest (D:\git\ai-made-for-all\node_modules\jest-circus\build\run.js:316:40)
+        at _runTest (D:\git\ai-made-for-all\node_modules\jest-circus\build\run.js:252:3)
+        at _runTestsForDescribeBlock (D:\git\ai-made-for-all\node_modules\jest-circus\build\run.js:126:9)
+        at _runTestsForDescribeBlock (D:\git\ai-made-for-all\node_modules\jest-circus\build\run.js:121:9)
+        at run (D:\git\ai-made-for-all\node_modules\jest-circus\build\run.js:71:3)
+        at runAndTransformResultsToJestFormat (D:\git\ai-made-for-all\node_modules\jest-circus\build\legacy-code-todo-rewrite\jestAdapterInit.js:122:21)
+        at jestAdapter (D:\git\ai-made-for-all\node_modules\jest-circus\build\legacy-code-todo-rewrite\jestAdapter.js:79:19)
+        at runTestInternal (D:\git\ai-made-for-all\node_modules\jest-runner\build\runTest.js:367:16)
+        at runTest (D:\git\ai-made-for-all\node_modules\jest-runner\build\runTest.js:444:34)
+
+    [0m [90m 82 |[39m         )[33m;[39m
+     [90m 83 |[39m     } [36mcatch[39m (error) {
+    [31m[1m>[22m[39m[90m 84 |[39m         console[33m.[39merror([32m'Failed to trigger Q&A notifications:'[39m[33m,[39m error)[33m;[39m
+     [90m    |[39m                 [31m[1m^[22m[39m
+     [90m 85 |[39m         [90m// Suppress error to avoid breaking the question creation flow[39m
+     [90m 86 |[39m     }
+     [90m 87 |[39m }[0m
+
+      at error (src/lib/services/qaNotificationService.ts:84:17)
+      at Object.<anonymous> (src/lib/services/__tests__/qaNotificationService.test.ts:88:43)
+
+FAIL src/lib/services/__tests__/qaNotificationService.test.ts
+  triggerQuestionNotifications
+    × should notify course creator and sharers (28 ms)
+    × should fallback to all admins if no teachers found (6 ms)
+
+  ● triggerQuestionNotifications › should notify course creator and sharers
+
+    expect(jest.fn()).toHaveBeenCalledTimes(expected)
+
+    Expected number of calls: 2
+    Received number of calls: 0
+
+    [0m [90m 54 |[39m         [36mawait[39m triggerQuestionNotifications(courseId)[33m;[39m
+     [90m 55 |[39m
+    [31m[1m>[22m[39m[90m 56 |[39m         expect(notificationService[33m.[39mnotifyQuestionModeration)[33m.[39mtoHaveBeenCalledTimes([35m2[39m)[33m;[39m
+     [90m    |[39m                                                              [31m[1m^[22m[39m
+     [90m 57 |[39m         expect(notificationService[33m.[39mnotifyQuestionModeration)[33m.[39mtoHaveBeenCalledWith(
+     [90m 58 |[39m             creatorId[33m,[39m
+     [90m 59 |[39m             courseTitle[33m,[39m[0m
+
+      at Object.toHaveBeenCalledTimes (src/lib/services/__tests__/qaNotificationService.test.ts:56:62)
+
+  ● triggerQuestionNotifications › should fallback to all admins if no teachers found
+
+    expect(jest.fn()).toHaveBeenCalledWith(...expected)
+
+    Expected: "admin-user", "Empty Course", StringContaining "course-empty"
+
+    Number of calls: 0
+
+    [0m [90m 88 |[39m         [36mawait[39m triggerQuestionNotifications(courseId)[33m;[39m
+     [90m 89 |[39m
+    [31m[1m>[22m[39m[90m 90 |[39m         expect(notificationService[33m.[39mnotifyQuestionModeration)[33m.[39mtoHaveBeenCalledWith(
+     [90m    |[39m                                                              [31m[1m^[22m[39m
+     [90m 91 |[39m             adminId[33m,[39m
+     [90m 92 |[39m             [32m'Empty Course'[39m[33m,[39m
+     [90m 93 |[39m             expect[33m.[39mstringContaining(courseId)[0m
+
+      at Object.toHaveBeenCalledWith (src/lib/services/__tests__/qaNotificationService.test.ts:90:62)
+
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 2 total
+Snapshots:   0 total
+Time:        1.587 s
+Ran all test suites matching /src\\lib\\services\\__tests__\\qaNotificationService.test.ts/i.

@@ -1,0 +1,17 @@
+=== Database Check with User IDs ===
+
+Testing for User ID: 0d6644f6-f4aa-4bd3-841d-942566ba8a9f
+Target Question: "Test Question 1771416757008"
+Keyword: "Test"
+
+Search Results (Approved Only):
+[]
+
+Search Results (Approved OR Own Pending):
+[
+  {
+    "id": "d6d2ab36-9226-4699-88ec-ee18d140bf7a",
+    "title": "Test Question 1771416757008",
+    "status": "pending_moderation"
+  }
+]

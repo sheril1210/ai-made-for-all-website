@@ -854,11 +854,72 @@ export async function getTeacherDashboardStats(
       .in('class_id', classIdList)
       .is('deleted_at', null)
 
+    // Get pending Q&A moderation count for teacher's courses
+    // 1. Courses created by teacher
+    // 2. Courses shared by teacher
+    const { data: creatorCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .eq('created_by', teacherId)
+      .is('deleted_at', null)
+
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('shared_by', teacherId)
+      .is('deleted_at', null)
+
+    const { data: systemCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .is('created_by', null)
+      .is('deleted_at', null)
+
+    const relevantCourseIds = Array.from(new Set([
+      ...(creatorCourses || []).map(c => c.id),
+      ...(sharedCourses || []).map(s => s.course_id),
+      ...(systemCourses || []).map(c => c.id)
+    ]))
+
+    let qaPendingCount = 0
+    if (relevantCourseIds.length > 0) {
+      // Count pending questions
+      const { count: pendingQuestions } = await supabase
+        .from('qa_questions')
+        .select('*', { count: 'exact', head: true })
+        .in('course_id', relevantCourseIds)
+        .eq('status', 'pending_moderation')
+        .is('deleted_at', null)
+
+      // Count pending replies for these courses
+      // First get question IDs for these courses to filter replies
+      const { data: courseQuestions } = await supabase
+        .from('qa_questions')
+        .select('id')
+        .in('course_id', relevantCourseIds)
+        .is('deleted_at', null)
+
+      const qIds = (courseQuestions || []).map(q => q.id)
+
+      let pendingRepliesCount = 0
+      if (qIds.length > 0) {
+        const { count } = await supabase
+          .from('qa_replies')
+          .select('*', { count: 'exact', head: true })
+          .in('question_id', qIds)
+          .eq('status', 'pending_moderation')
+          .is('deleted_at', null)
+        pendingRepliesCount = count || 0
+      }
+
+      qaPendingCount = (pendingQuestions || 0) + pendingRepliesCount
+    }
+
     const stats: TeacherDashboardStats = {
       total_classes: totalClasses || 0,
       total_students: totalStudents || 0,
       pending_grading: 0, // Will be implemented with assessments
-      qa_pending_moderation: 0, // Will be implemented with Q&A
+      qa_pending_moderation: qaPendingCount,
     }
 
     return { data: stats, error: null }

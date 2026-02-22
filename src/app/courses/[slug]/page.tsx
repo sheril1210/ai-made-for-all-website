@@ -240,7 +240,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
                                 </div>
                             }
                             qaContent={
-                                <QASection courseId={course.id} />
+                                <QASection courseId={course.id} courseSlug={course.slug} />
                             }
                             canAccessQA={isAdmin || (!!user && course.created_by === user.id) || !!enrollmentData}
                         />

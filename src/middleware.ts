@@ -14,6 +14,11 @@ const PUBLIC_ROUTES = [
   '/consent',
   '/verify',
   '/consent-pending',
+  '/onboarding/age-verification',
+  '/onboarding/parental-consent',
+  '/onboarding/verification',
+  '/parent-child-link/accept',
+  '/parental-consent/verify',
 ]
 
 // Routes that MUST have authentication
@@ -35,7 +40,7 @@ function isPublicRoute(pathname: string): boolean {
 }
 
 function isProtectedRoute(pathname: string): boolean {
-  return PROTECTED_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  return PROTECTED_ROUTE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))
 }
 
 export async function middleware(request: NextRequest) {
