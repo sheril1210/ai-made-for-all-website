@@ -10,7 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Users, Clock, BookOpen, Heart, Play, CheckCircle2, Lock, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { enrollInCourse } from '@/lib/actions/enrollment'
+import { toggleSaveCourse, getIsCourseSaved } from '@/lib/actions/save-course'
 import { AccessibleModal, AccessibleAlert } from '@/components/ui/AccessibleModal'
+import { toast } from 'sonner'
 
 interface CourseHeroProps {
     course: CourseWithDetails | any
@@ -39,7 +41,15 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError, 
     const [showErrorModal, setShowErrorModal] = useState(false)
     const [showReqModal, setShowReqModal] = useState(false)
     const [pendingRedirect, setPendingRedirect] = useState<string | null>(null)
+    const [isSaved, setIsSaved] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
     const router = useRouter()
+
+    useEffect(() => {
+        if (isAuthenticated && course.id) {
+            getIsCourseSaved(course.id).then(setIsSaved)
+        }
+    }, [isAuthenticated, course.id])
 
     useEffect(() => {
         if (initialError === 'no-modules') {
@@ -116,6 +126,28 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError, 
         if (pendingRedirect) {
             router.push(pendingRedirect)
             router.refresh()
+        }
+    }
+
+    const handleSaveForLater = async () => {
+        if (!isAuthenticated) {
+            router.push(`/login?redirect=/courses/${course.slug}`)
+            return
+        }
+
+        setIsSaving(true)
+        try {
+            const result = await toggleSaveCourse(course.id, course.slug)
+            if (result.success) {
+                setIsSaved(result.isSaved || false)
+                toast.success(result.message)
+            } else {
+                toast.error(result.message)
+            }
+        } catch (error) {
+            toast.error('An unexpected error occurred.')
+        } finally {
+            setIsSaving(false)
         }
     }
 
@@ -278,8 +310,12 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError, 
 
                         <Button
                             variant="outline"
-                            className="h-14 px-8 border-slate-200 text-slate-600 font-black uppercase tracking-widest rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all"
-                            onClick={() => isLocked ? setShowReqModal(true) : null}
+                            className={cn(
+                                "h-14 px-8 border-slate-200 font-black uppercase tracking-widest rounded-2xl transition-all",
+                                isSaved ? "bg-indigo-50 border-indigo-200 text-indigo-600" : "text-slate-600 hover:bg-slate-50 hover:border-slate-300"
+                            )}
+                            onClick={() => isLocked ? setShowReqModal(true) : handleSaveForLater()}
+                            disabled={isSaving}
                         >
                             {isLocked ? (
                                 <>
@@ -288,8 +324,8 @@ export function CourseHero({ course, isEnrolled, isAuthenticated, initialError, 
                                 </>
                             ) : (
                                 <>
-                                    <Heart size={18} className="mr-2" />
-                                    Save for Later
+                                    <Heart size={18} className={cn("mr-2", isSaved && "fill-indigo-600")} />
+                                    {isSaving ? 'Updating...' : isSaved ? 'Saved' : 'Save for Later'}
                                 </>
                             )}
                         </Button>

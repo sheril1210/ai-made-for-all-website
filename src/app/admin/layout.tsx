@@ -7,8 +7,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Shield, LayoutDashboard, BookOpen, Users, Settings, Award } from 'lucide-react'
+import { Shield, LayoutDashboard, BookOpen, Users, Settings, Award, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { createClient } from '@/lib/supabase/client'
+import { useRouter } from 'next/navigation'
 
 const NAV_ITEMS = [
     { name: 'Dashboard', href: '/admin/analytics', icon: LayoutDashboard },
@@ -24,6 +26,13 @@ export default function AdminLayout({
     children: React.ReactNode
 }) {
     const pathname = usePathname()
+    const router = useRouter()
+    const supabase = createClient()
+
+    const handleLogout = async () => {
+        await supabase.auth.signOut()
+        router.push('/login')
+    }
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -73,9 +82,13 @@ export default function AdminLayout({
                     </div>
 
                     <div className="flex items-center gap-4">
-                        <Link href="/dashboard" className="text-xs font-bold text-slate-400 hover:text-white transition-colors">
-                            Exit Admin
-                        </Link>
+                        <button
+                            onClick={handleLogout}
+                            className="text-xs font-black uppercase tracking-widest text-slate-400 hover:text-rose-400 transition-colors flex items-center gap-2 group"
+                        >
+                            <LogOut size={14} className="group-hover:-translate-x-0.5 transition-transform" />
+                            Log Out
+                        </button>
                     </div>
                 </div>
             </header>

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Shield, User, LogOut, Settings, ChevronDown, Award } from 'lucide-react';
+import { Shield, User, LogOut, Settings, ChevronDown, Award, Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -21,6 +21,7 @@ export function Navbar() {
     const router = useRouter();
     const [profile, setProfile] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     useEffect(() => {
         async function getProfile() {
@@ -139,8 +140,74 @@ export function Navbar() {
                             <Button className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-bold">Sign In</Button>
                         </Link>
                     )}
+
+                    {/* Mobile Menu Button */}
+                    <button
+                        className="md:hidden p-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
+                        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                    >
+                        {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                    </button>
                 </div>
             </div>
+
+            {/* Mobile Navigation Overlay */}
+            {isMobileMenuOpen && (
+                <div className="md:hidden fixed inset-0 z-40 bg-white/95 backdrop-blur-xl animate-in fade-in slide-in-from-top duration-300">
+                    <div className="flex flex-col gap-6 p-8 pt-24 h-full">
+                        <Link
+                            href="/dashboard"
+                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                            Dashboard
+                        </Link>
+                        <Link
+                            href="/courses"
+                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                            Courses
+                        </Link>
+                        <Link
+                            href="/my-learning"
+                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                            My Learning
+                        </Link>
+                        {profile?.role === 'admin' && (
+                            <Link
+                                href="/admin/courses"
+                                className="text-2xl font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-colors"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                                Admin Panel
+                            </Link>
+                        )}
+                        <div className="mt-auto pt-8 border-t border-slate-100 flex flex-col gap-4">
+                            <Link
+                                href="/profile"
+                                className="flex items-center gap-3 text-lg font-bold text-slate-600"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                                <User className="w-6 h-6" />
+                                Profile
+                            </Link>
+                            <button
+                                onClick={() => {
+                                    handleLogout();
+                                    setIsMobileMenuOpen(false);
+                                }}
+                                className="flex items-center gap-3 text-lg font-bold text-rose-600"
+                            >
+                                <LogOut className="w-6 h-6" />
+                                Log Out
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </header>
     );
 }
