@@ -33,8 +33,9 @@ export default function ResetPasswordPage() {
     try {
       const validated = resetRequestSchema.parse({ email });
 
+      const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(validated.email, {
-        redirectTo: `${window.location.origin}/update-password`,
+        redirectTo: `${baseUrl}/update-password`,
       });
 
       // Security: We always move to confirmation stage regardless of whether 

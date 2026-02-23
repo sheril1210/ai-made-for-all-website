@@ -139,8 +139,12 @@ export default function QAModerationPage() {
                 toast.success('Success', {
                     description: `Content ${status} successfully.`,
                 });
-                // Remove item from current view
+
+                // Immediately update local state to reflect change
                 setItems(prev => prev.filter(item => item.id !== id));
+
+                // Optional: Re-fetch to ensure sync (if needed, but filter is usually enough for UX)
+                // fetchQueue(); 
             }
         } catch (error) {
             console.error('Moderation action failed:', error);

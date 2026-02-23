@@ -1,9 +1,10 @@
 'use client'
 
 import { Module, RegionalContent, ModuleProgress, ModuleFile } from '@/types/course'
+import { Assessment } from '@/types/assessment'
 import { VideoPlayer } from '@/components/module/VideoPlayer'
 import { Button } from '@/components/ui/button'
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -24,12 +25,14 @@ interface ModuleContentProps {
     regionalContent: RegionalContent[]
     initialProgress: ModuleProgress | null
     progressList?: ModuleProgress[]
+    assessments?: Assessment[]
     totalModules?: number
     userId: string
     courseId: string
     files?: ModuleFile[]
     onComplete?: () => void
     ageGroup?: '10-13' | '14-17' | '18-22'
+    courseSlug?: string
 }
 
 export function ModuleContent({
@@ -37,14 +40,17 @@ export function ModuleContent({
     regionalContent,
     initialProgress,
     progressList = [],
+    assessments = [],
     totalModules = 0,
     userId,
     courseId,
     files = [],
     onComplete,
-    ageGroup = '14-17' // Default from prop
+    ageGroup = '14-17',
+    courseSlug
 }: ModuleContentProps) {
     const router = useRouter()
+    // ... rest same ...
     const [supplementaryCompleted, setSupplementaryCompleted] = useState(initialProgress?.supplementary_viewed || false)
     const [complete, setComplete] = useState(initialProgress?.status === 'completed')
     const [videoCompleted, setVideoCompleted] = useState(initialProgress?.status === 'completed')
@@ -282,6 +288,33 @@ export function ModuleContent({
 
                 {module.description && (
                     <div dangerouslySetInnerHTML={{ __html: module.description }} />
+                )}
+
+                {/* Module Assessments (Quizzes) */}
+                {assessments.length > 0 && (
+                    <div className="mt-12 bg-indigo-50/50 rounded-3xl p-8 border-2 border-dashed border-indigo-200 animate-in zoom-in duration-500">
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                            <div className="space-y-2">
+                                <h3 className="text-2xl font-black text-slate-900 flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-200">
+                                        <FileText size={20} />
+                                    </div>
+                                    Module Quiz Required
+                                </h3>
+                                <p className="text-slate-600 font-medium">
+                                    Complete this assessment to unlock the next module.
+                                </p>
+                            </div>
+                            <Button
+                                size="lg"
+                                className="bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest px-8 py-6 rounded-2xl shadow-xl shadow-indigo-100 transition-all hover:-translate-y-1"
+                                onClick={() => router.push(`/courses/${courseSlug}/assessments/${assessments[0].id}/attempt`)}
+                            >
+                                Take Quiz Now
+                                <ArrowRight size={18} className="ml-2" />
+                            </Button>
+                        </div>
+                    </div>
                 )}
                 {/* Supplementary Files */}
                 {supplementaryFiles.length > 0 && (

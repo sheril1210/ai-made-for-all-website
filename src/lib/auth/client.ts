@@ -76,8 +76,13 @@ export async function resetPassword(
   email: string
 ): Promise<{ error: AuthError | null }> {
   const supabase = createClient();
+
+  // Use VERCEL_URL if available (for production/preview), otherwise fallback to window.location.origin
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://ai-made-for-all.com');
+
   const result = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/reset-password/confirm`,
+    redirectTo: `${baseUrl}/reset-password/confirm`,
   });
 
   return {

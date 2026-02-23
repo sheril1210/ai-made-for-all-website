@@ -156,6 +156,8 @@ export default async function ModulePage({ params }: PageProps) {
                     progressList={progress}
                     totalModules={modules.length}
                     ageGroup={ageGroup}
+                    assessments={assessments.filter(a => a.module_id === module.id && a.status === 'published')}
+                    courseSlug={course.slug}
                 />
 
                 <SupplementalFilesList
