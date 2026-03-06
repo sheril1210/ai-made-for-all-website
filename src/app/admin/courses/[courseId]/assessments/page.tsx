@@ -217,7 +217,7 @@ export default function CourseAssessmentsPage() {
             if (!success) throw error;
 
             toast.success("Assessment Restored", {
-                description: "Assessment has been restored as draft.",
+                description: "Assessment has been restored as published.",
                 className: "bg-emerald-50 border-emerald-200 text-emerald-800"
             });
             loadData();

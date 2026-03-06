@@ -11,6 +11,7 @@ import { cn, stripHtml } from '@/lib/utils';
 import { useState } from 'react';
 import { manualTriggerCertificateAction } from '@/lib/actions/certificates';
 import { toast } from 'sonner';
+import { checkCourseAssessmentsPassed } from '@/lib/db/assessments';
 
 interface MyCoursesListProps {
     userId: string;
@@ -85,10 +86,14 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                 return enrollments.map(e => ({ ...e, certificates: [] }));
             }
 
-            // 3. Map certificates to enrollments
-            return enrollments.map(enrollment => ({
-                ...enrollment,
-                certificates: certificates?.filter(c => c.course_id === enrollment.course_id) || []
+            // 3. Check assessments and map certificates to enrollments
+            return Promise.all(enrollments.map(async (enrollment) => {
+                const { passedAll } = await checkCourseAssessmentsPassed(enrollment.course_id, userId, supabase);
+                return {
+                    ...enrollment,
+                    certificates: certificates?.filter(c => c.course_id === enrollment.course_id) || [],
+                    assessments_passed: passedAll
+                };
             }));
         },
         enabled: !!userId,
@@ -215,7 +220,7 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                             >
                                                 Certificate
                                             </Button>
-                                        ) : (
+                                        ) : enrollment.assessments_passed ? (
                                             <Button
                                                 className="flex-1 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black text-[10px] tracking-widest uppercase py-6 rounded-2xl shadow-[0_10px_20px_rgba(79,70,229,0.2)] hover:shadow-[0_15px_30px_rgba(79,70,229,0.3)] transition-all duration-300 transform hover:scale-[1.02]"
                                                 disabled={isGenerating === enrollment.course_id}
@@ -225,10 +230,19 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                                     <Loader2 className="h-4 w-4 animate-spin" />
                                                 ) : (
                                                     <>
-                                                        <Award className="mr-2 h-3 w-3" />
+                                                        <Award className="mr-2 h-5 w-5" strokeWidth={3} fill="currentColor" />
                                                         Get Certificate
                                                     </>
                                                 )}
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                disabled
+                                                className="flex-1 bg-slate-100 text-slate-400 font-black text-[10px] tracking-widest uppercase py-6 rounded-2xl cursor-not-allowed"
+                                                title="Please pass all assessments to earn your certificate"
+                                            >
+                                                <Award className="mr-2 h-5 w-5 opacity-80" strokeWidth={3} fill="currentColor" />
+                                                Complete Assessment
                                             </Button>
                                         )}
                                     </>

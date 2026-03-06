@@ -1,4 +1,16 @@
 import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
+import {
+  RESEND_API_KEY,
+  SMTP_HOST,
+  SMTP_PORT,
+  SMTP_USER,
+  SMTP_PASSWORD,
+  SMTP_FROM,
+  NEXT_PUBLIC_SITE_URL,
+  isSmtpConfigured,
+  getDeploymentUrl
+} from './env';
 
 export interface EmailOptions {
   to: string;
@@ -7,49 +19,100 @@ export interface EmailOptions {
   text?: string;
 }
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const resend = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null;
+
+// Initialize SMTP transporter if configured
+const smtpTransporter = isSmtpConfigured()
+  ? nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: SMTP_PORT as number,
+    secure: SMTP_PORT === 465, // true for 465, false for other ports
+    auth: {
+      user: SMTP_USER,
+      pass: SMTP_PASSWORD,
+    },
+  })
+  : null;
 
 class EmailService {
+  constructor() {
+    if (isSmtpConfigured() && smtpTransporter) {
+      smtpTransporter.verify().then(() => {
+        console.log('[EMAIL_DEBUG] SMTP transporter verified successfully');
+      }).catch((error) => {
+        console.error('[EMAIL_DEBUG] SMTP Transporter Verification Error:', error);
+      });
+    }
+  }
+
   /**
-   * Send a generic email
+   * Send a generic email with fallback logic
    */
   async sendEmail(options: EmailOptions): Promise<boolean> {
-    // If API Key is present, try to send real email
-    if (resend) {
-      try {
-        const { data, error } = await resend.emails.send({
-          from: 'AI Made For All <notifications@ai-made-for-all.com>', // Default domain for testing
-          to: options.to,
-          subject: options.subject,
-          html: options.html,
-          text: options.text,
-        });
+    console.log(`[EMAIL_DEBUG] Attempting to send email to ${options.to} with subject: ${options.subject}`);
 
-        if (error) {
-          console.error('❌ RESEND ERROR:', error);
+    try {
+      // 1. Try SMTP if configured
+      if (smtpTransporter) {
+        console.log('[EMAIL_DEBUG] Sending via SMTP');
+        try {
+          const info = await smtpTransporter.sendMail({
+            from: SMTP_FROM || 'AI Made For All <notifications@ai-made-for-all.com>',
+            to: options.to,
+            subject: options.subject,
+            text: options.text,
+            html: options.html,
+          });
+
+          console.log(`[EMAIL_DEBUG] ✅ REAL EMAIL SENT VIA SMTP: ${info.messageId}`);
+          return true;
+        } catch (err) {
+          console.error('[EMAIL_DEBUG] ❌ SMTP FAILED:', err);
+          // Fall back to Resend if it's also configured, otherwise return false
+          if (!resend) {
+            console.warn('[EMAIL_DEBUG] SMTP failed and Resend is not configured. Email not sent.');
+            return false;
+          }
+          console.log('[EMAIL_DEBUG] SMTP failed, attempting to fall back to Resend.');
+        }
+      }
+
+      // 2. Try Resend if configured
+      if (resend) {
+        console.log('[EMAIL_DEBUG] Sending via Resend');
+        try {
+          const { data, error } = await resend.emails.send({
+            from: SMTP_FROM || 'AI Made For All <notifications@ai-made-for-all.com>',
+            to: options.to,
+            subject: options.subject,
+            html: options.html,
+            text: options.text,
+          });
+
+          if (error) {
+            console.error('[EMAIL_DEBUG] ❌ RESEND ERROR:', error);
+            return false;
+          }
+
+          console.log(`[EMAIL_DEBUG] ✅ REAL EMAIL SENT VIA RESEND: ${data?.id}`);
+          return true;
+        } catch (err) {
+          console.error('[EMAIL_DEBUG] ❌ RESEND FAILED:', err);
           return false;
         }
-
-        console.log(`✅ REAL EMAIL SENT VIA RESEND: ${data?.id}`);
-        return true;
-      } catch (err) {
-        console.error('❌ EMAIL FAILED:', err);
-        return false;
       }
+
+      // If we reach here, no service worked
+      console.warn('--------------------------------------------------');
+      console.warn('🧪 [EMAIL_DEBUG] NO EMAIL SERVICE CONFIGURED');
+      console.warn(`📧 EMAIL WOULD HAVE BEEN SENT TO: ${options.to}`);
+      console.warn(`📝 SUBJECT: ${options.subject}`);
+      console.warn('--------------------------------------------------');
+      return false;
+    } catch (error) {
+      console.error('[EMAIL_DEBUG] Fatal error in sendEmail:', error);
+      return false;
     }
-
-    // In development (fallback), we log the email content
-    console.log('--------------------------------------------------');
-    console.log('🧪 [MOCK MODE] (No RESEND_API_KEY found)');
-    console.log(`📧 EMAIL SENT TO: ${options.to}`);
-    console.log(`📝 SUBJECT: ${options.subject}`);
-    console.log(`📄 CONTENT: ${options.html}`);
-    console.log('--------------------------------------------------');
-
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    return true;
   }
 
   /**
@@ -94,7 +157,7 @@ class EmailService {
         <p>Great news! Your parent has granted consent for your account.</p>
         <p>Your account is now <strong>active</strong> and you can start your AI learning journey right away.</p>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL}/login" style="display: inline-block; background-color: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Login Now</a>
+          <a href="${getDeploymentUrl()}/login" style="display: inline-block; background-color: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Login Now</a>
         </div>
         <p>See you in the classroom!</p>
         <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
@@ -126,6 +189,102 @@ class EmailService {
     `;
 
     return this.sendEmail({ to: childEmail, subject, html });
+  }
+
+  /**
+   * Send a welcome email to a new user
+   */
+  async sendWelcomeEmail(email: string, name: string, role: string) {
+    const subject = `Welcome to AI Made For All, ${name}!`;
+    const dashboardUrl = `${getDeploymentUrl()}/login`;
+
+    console.log(`[EMAIL_DEBUG] Preparing welcome email for ${email} (${role})`);
+
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+        <h1 style="color: #3B82F6;">Welcome to AI Made For All!</h1>
+        <p>Hi ${name},</p>
+        <p>Thank you for joining our community! We're excited to have you on board as a <strong>${role}</strong>.</p>
+        <p>AI Made For All is dedicated to democratizing AI education through structured learning paths, interactive assessments, and peer support.</p>
+        
+        <div style="background-color: #F8FAFC; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h2 style="font-size: 18px; margin-top: 0; color: #1E293B;">What's next?</h2>
+          <ul style="color: #475569;">
+            <li>Explore our course catalog</li>
+            <li>Start your first module</li>
+            <li>Track your progress on the dashboard</li>
+          </ul>
+        </div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${dashboardUrl}" style="display: inline-block; background-color: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Go to Dashboard</a>
+        </div>
+        
+        <p>If you have any questions, feel free to reach out to our support team.</p>
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
+        <p style="font-size: 12px; color: #94A3B8; text-align: center;">AI Made For All &bull; Empowering the Next Generation of AI Learners</p>
+      </div>
+    `;
+
+    return this.sendEmail({ to: email, subject, html });
+  }
+
+  /**
+   * Send a login notification email
+   */
+  async sendLoginNotificationEmail(email: string, name: string) {
+    const subject = 'New Login to AI Made For All';
+    const loginTime = new Date().toLocaleString();
+    const dashboardUrl = `${getDeploymentUrl()}/login`;
+
+    console.log(`[EMAIL_DEBUG] Preparing login notification for ${email}`);
+
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+        <h1 style="color: #3B82F6;">New Login Detected</h1>
+        <p>Hi ${name},</p>
+        <p>Your account was just logged into from a new session.</p>
+        
+        <div style="background-color: #F8FAFC; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <p style="margin: 0; color: #475569;"><strong>Time:</strong> ${loginTime}</p>
+          <p style="margin: 5px 0 0 0; color: #475569;"><strong>Device/Browser:</strong> Web Application</p>
+        </div>
+        
+        <p>If this was you, you can safely ignore this email. If you did not authorize this login, please reset your password immediately.</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${dashboardUrl}" style="display: inline-block; background-color: #3B82F6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Secure My Account</a>
+        </div>
+        
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
+        <p style="font-size: 12px; color: #94A3B8; text-align: center;">AI Made For All &bull; Security & Privacy First</p>
+      </div>
+    `;
+
+    return this.sendEmail({ to: email, subject, html });
+  }
+
+  /**
+   * Diagnostic method to return full info
+   */
+  async sendEmailWithInfo(options: EmailOptions): Promise<any> {
+    if (smtpTransporter) {
+      const info = await smtpTransporter.sendMail({
+        from: SMTP_FROM || SMTP_USER,
+        to: options.to,
+        subject: options.subject,
+        html: options.html,
+      });
+      return {
+        success: true,
+        messageId: info.messageId,
+        accepted: info.accepted,
+        rejected: info.rejected,
+        response: info.response,
+        service: 'SMTP'
+      };
+    }
+    return { success: false, error: 'No SMTP configured' };
   }
 }
 

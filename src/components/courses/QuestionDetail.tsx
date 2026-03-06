@@ -31,6 +31,7 @@ interface QuestionDetailProps {
     courseSlug: string
     question: any // Question with profile and module
     replies: any[] // Replies with profile and roles
+    myPendingReplies?: any[]
     currentUserId?: string
     isTeacher?: boolean
 }
@@ -40,14 +41,16 @@ export function QuestionDetail({
     courseSlug,
     question,
     replies: initialReplies,
+    myPendingReplies: initialMyPendingReplies,
     currentUserId,
     isTeacher
 }: QuestionDetailProps) {
     const [replies, setReplies] = useState(initialReplies)
+    const [myReplies, setMyReplies] = useState(initialMyPendingReplies || [])
     const [replyBody, setReplyBody] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [questionUpvotes, setQuestionUpvotes] = useState(question.upvotes)
-    const [hasUpvotedQuestion, setHasUpvotedQuestion] = useState(false)
+    const [hasUpvotedQuestion, setHasUpvotedQuestion] = useState(question.hasUpvoted || false)
     const [isAnswered, setIsAnswered] = useState(question.is_answered)
 
     const handleUpvoteQuestion = async () => {
@@ -70,6 +73,9 @@ export function QuestionDetail({
         const result = await upvoteReplyAction(replyId, question.id)
         if (result.success) {
             setReplies((prev: any[]) => prev.map(r =>
+                r.id === replyId ? { ...r, upvotes: (r.upvotes || 0) + 1, hasUpvoted: true } : r
+            ))
+            setMyReplies((prev: any[]) => prev.map(r =>
                 r.id === replyId ? { ...r, upvotes: (r.upvotes || 0) + 1, hasUpvoted: true } : r
             ))
             toast.success('Reply upvoted')
@@ -104,172 +110,196 @@ export function QuestionDetail({
         if (result.success) {
             toast.success(result.message || 'Reply submitted for moderation')
             setReplyBody('')
+            // Optimistically add to myReplies
+            const newPendingReply = {
+                id: Math.random().toString(), // Temp ID
+                body: replyBody.trim(),
+                status: 'pending_moderation',
+                upvotes: 0,
+                is_helpful: false,
+                created_at: new Date().toISOString(),
+                user: {
+                    username: 'Me', // Placeholder since it's pending
+                    avatar_url: null
+                }
+            }
+            setMyReplies(prev => [newPendingReply, ...prev])
         } else {
             toast.error(result.error || 'Failed to submit reply')
         }
         setSubmitting(false)
     }
 
-    const isQuestionAuthor = currentUserId === question.user?.id
+    const isQuestionAuthor = currentUserId === question.user_id
     const canMarkHelpful = isTeacher || isQuestionAuthor
 
     return (
-        <div className="space-y-12 max-w-5xl mx-auto py-8">
+        <div className="space-y-12 max-w-5xl mx-auto py-12 px-4 sm:px-6">
             {/* Back Navigation */}
             <Link
                 href={`/courses/${courseSlug}?tab=qa`}
-                className="inline-flex items-center gap-3 text-sm font-black uppercase tracking-widest text-slate-500 hover:text-indigo-600 transition-all group"
+                className="inline-flex items-center gap-4 text-sm font-black uppercase tracking-[0.2em] text-slate-400 hover:text-indigo-600 transition-all group"
                 aria-label="Back to Q&A list"
             >
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-100 group-hover:border-indigo-200 group-hover:bg-indigo-50 transition-all">
-                    <ChevronLeft size={18} />
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 group-hover:border-indigo-200 group-hover:bg-indigo-50/50 group-hover:scale-110 transition-all duration-500">
+                    <ChevronLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
                 </div>
-                Back to Q&A
+                <span className="hidden sm:inline">Back to Q&A</span>
+                <span className="sm:hidden text-xs">Returns</span>
             </Link>
 
             {/* Question Section */}
-            <div className="overflow-hidden rounded-3xl sm:rounded-[3rem] border-2 border-slate-50 bg-white p-6 sm:p-10 shadow-sm transition-all hover:shadow-2xl">
-                <div className="space-y-8">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                            {isAnswered ? (
-                                <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 flex gap-2 py-1.5 px-3 sm:px-4 rounded-2xl font-black uppercase tracking-widest text-[10px] sm:text-[11px] ring-4 ring-emerald-50/50 whitespace-nowrap">
-                                    <CheckCircle2 size={14} />
-                                    Answered
-                                </Badge>
-                            ) : (
-                                <Badge variant="secondary" className="bg-yellow-50 text-yellow-600 border-yellow-100 flex gap-2 py-1.5 px-3 sm:px-4 rounded-2xl font-black uppercase tracking-widest text-[10px] sm:text-[11px] ring-4 ring-yellow-50/50 whitespace-nowrap">
-                                    <Clock size={14} />
-                                    Unanswered
-                                </Badge>
-                            )}
+            <div className="relative group">
+                <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-[3rem] blur opacity-5 group-hover:opacity-10 transition duration-1000 group-hover:duration-200"></div>
+                <div className="relative overflow-hidden rounded-[2.5rem] sm:rounded-[3.5rem] border border-slate-100 bg-white/80 backdrop-blur-xl p-8 sm:p-14 shadow-[0_20px_50px_rgba(0,0,0,0.03)] transition-all hover:shadow-[0_20px_50px_rgba(0,0,0,0.08)]">
+                    <div className="space-y-10">
+                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-10">
+                            <div className="space-y-6 flex-1">
+                                <h1 className="text-3xl sm:text-5xl font-black text-slate-900 leading-[1.1] tracking-tight break-words">
+                                    {question.title}
+                                </h1>
 
-                            {question.module?.title && (
-                                <Badge variant="outline" className="text-indigo-600 border-indigo-100 bg-indigo-50/30 py-1.5 px-3 sm:px-4 rounded-2xl font-black uppercase tracking-widest text-[10px] sm:text-[11px] truncate max-w-[200px]">
-                                    {question.module.title}
-                                </Badge>
-                            )}
-                        </div>
-
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={handleUpvoteQuestion}
-                            disabled={hasUpvotedQuestion}
-                            className={`h-12 px-6 rounded-2xl font-black gap-3 transition-all shadow-sm ${hasUpvotedQuestion ? 'bg-indigo-600 text-white' : 'bg-indigo-50/50 text-indigo-600 hover:bg-indigo-600 hover:text-white'}`}
-                            aria-label="Upvote this question"
-                        >
-                            <ThumbsUp size={18} fill={hasUpvotedQuestion ? "currentColor" : "none"} />
-                            <span className="text-lg">{questionUpvotes}</span>
-                        </Button>
-                    </div>
-
-                    <div className="space-y-4">
-                        <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight break-words">
-                            {question.title}
-                        </h1>
-
-                        <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-slate-400 tracking-tight">
-                            <div className="flex items-center gap-2">
-                                <Avatar className="h-10 w-10 ring-2 ring-white shadow-sm">
-                                    <AvatarImage src={question.user?.avatar_url} />
-                                    <AvatarFallback className="bg-indigo-50 text-indigo-600 font-black">
-                                        {question.user?.username?.charAt(0) || 'U'}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <span className="text-slate-600">Posted by <span className="font-black text-slate-900">{question.user?.username || 'Anonymous'}</span></span>
+                                <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-slate-400 tracking-tight">
+                                    <div className="flex items-center gap-3 bg-slate-50/50 py-2 pl-2 pr-4 rounded-2xl border border-slate-100">
+                                        <Avatar className="h-10 w-10 ring-4 ring-white shadow-md">
+                                            <AvatarImage src={question.user?.avatar_url} />
+                                            <AvatarFallback className="bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-black">
+                                                {question.user?.username?.charAt(0) || 'U'}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <span className="text-slate-600">Posted by <span className="font-black text-slate-900">{question.user?.username || 'Anonymous'}</span></span>
+                                    </div>
+                                    <div className="flex items-center gap-2 bg-slate-50/50 py-2 px-4 rounded-2xl border border-slate-100">
+                                        <Clock size={16} className="text-indigo-400" />
+                                        {formatDistanceToNow(new Date(question.created_at))} ago
+                                    </div>
+                                    {question.module?.title && (
+                                        <Badge variant="outline" className="text-indigo-600 border-indigo-100 bg-indigo-50/50 py-2.5 px-5 rounded-2xl font-black uppercase tracking-widest text-[10px] sm:text-[11px] truncate max-w-[250px] shadow-sm">
+                                            {question.module.title}
+                                        </Badge>
+                                    )}
+                                </div>
                             </div>
-                            <span>•</span>
-                            <span className="flex items-center gap-1.5">
-                                <Clock size={14} />
-                                {formatDistanceToNow(new Date(question.created_at))} ago
-                            </span>
-                        </div>
-                    </div>
 
-                    <div className="prose prose-slate max-w-none">
-                        <p className="text-lg sm:text-xl leading-relaxed text-slate-600 font-medium whitespace-pre-wrap break-words">
-                            {question.body}
-                        </p>
+                            <div className="flex sm:flex-row lg:flex-col items-center lg:items-end gap-4 shrink-0">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={handleUpvoteQuestion}
+                                    disabled={hasUpvotedQuestion}
+                                    className={`h-16 px-8 rounded-3xl font-black gap-4 transition-all shadow-lg ${hasUpvotedQuestion ? 'bg-indigo-600 text-white shadow-indigo-200' : 'bg-slate-900 text-white hover:bg-slate-800'}`}
+                                    aria-label="Upvote this question"
+                                >
+                                    <ThumbsUp className={hasUpvotedQuestion ? 'fill-current' : ''} size={22} />
+                                    <span className="text-xl">{questionUpvotes}</span>
+                                </Button>
+
+                                {isAnswered ? (
+                                    <Badge className="bg-emerald-500 text-white border-none flex gap-2 py-3 px-6 rounded-2xl font-black uppercase tracking-[0.15em] text-[10px] shadow-lg shadow-emerald-100 animate-in fade-in zoom-in duration-500">
+                                        <CheckCircle2 size={16} />
+                                        Answered
+                                    </Badge>
+                                ) : (
+                                    <Badge variant="secondary" className="bg-amber-500 text-white border-none flex gap-2 py-3 px-6 rounded-2xl font-black uppercase tracking-[0.15em] text-[10px] shadow-lg shadow-amber-100 animate-pulse">
+                                        <Clock size={16} />
+                                        Unanswered
+                                    </Badge>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="pt-10 border-t border-slate-100">
+                            <p className="text-xl sm:text-2xl leading-relaxed text-slate-600 font-medium whitespace-pre-wrap break-words selection:bg-indigo-100 selection:text-indigo-900">
+                                {question.body}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Replies Section */}
-            <div className="space-y-8">
-                <div className="flex items-center gap-3 px-2">
-                    <MessageSquare className="text-indigo-600" size={24} />
-                    <h2 className="text-2xl font-black text-slate-900">
-                        {replies.length} REPLIES
-                    </h2>
+            <div className="space-y-10">
+                <div className="flex items-center justify-between px-4">
+                    <div className="flex items-center gap-4">
+                        <div className="h-10 w-3 bg-gradient-to-b from-indigo-600 to-purple-600 rounded-full shadow-lg" />
+                        <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
+                            {replies.length} REPLIES
+                        </h2>
+                    </div>
                 </div>
 
-                <div className="grid gap-8">
+                <div className="grid gap-10">
                     {replies.length > 0 ? (
-                        replies.map((reply) => {
-                            const isReplyTeacher = reply.role?.some((pr: any) =>
+                        replies.map((reply, idx) => {
+                            const isReplyTeacher = reply.user?.role?.some((pr: any) =>
                                 ['teacher', 'admin'].includes(pr.role?.name)
                             )
 
                             return (
                                 <div
                                     key={reply.id}
-                                    className={`relative overflow-hidden rounded-3xl sm:rounded-[2.5rem] border-2 p-6 sm:p-8 shadow-sm transition-all hover:shadow-xl ${reply.is_helpful ? 'border-emerald-100 bg-emerald-50/30' : 'border-slate-50 bg-white'}`}
+                                    className={`relative overflow-hidden rounded-[2.5rem] sm:rounded-[3.5rem] border-2 p-8 sm:p-12 shadow-sm transition-all hover:shadow-[0_30px_60px_rgba(0,0,0,0.06)] group ${reply.is_helpful ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-50 bg-white/60 backdrop-blur-sm'}`}
+                                    style={{ animationDelay: `${idx * 100}ms` }}
                                 >
                                     {reply.is_helpful && (
-                                        <div className="absolute top-0 right-0 z-20">
-                                            <Badge className="bg-emerald-500 text-white border-none rounded-bl-2xl sm:rounded-bl-3xl px-4 sm:px-6 py-1.5 sm:py-2 font-black uppercase tracking-widest text-[9px] sm:text-[10px]" aria-label="Marked as helpful answer">
+                                        <div className="absolute top-0 left-0 z-20">
+                                            <Badge className="bg-emerald-500 text-white border-none rounded-br-3xl px-8 py-3 font-black uppercase tracking-[0.2em] text-[10px] shadow-lg shadow-emerald-200/50" aria-label="Marked as helpful answer">
                                                 ✓ Helpful Answer
                                             </Badge>
                                         </div>
                                     )}
 
-                                    <div className="flex flex-col sm:flex-row sm:items-start gap-6">
-                                        <Avatar className="h-12 w-12 border-2 border-white shadow-md">
-                                            <AvatarImage src={reply.user?.avatar_url} />
-                                            <AvatarFallback className="bg-slate-100 text-slate-400 font-black">
-                                                {reply.user?.username?.charAt(0) || 'U'}
-                                            </AvatarFallback>
-                                        </Avatar>
+                                    <div className="flex flex-col sm:flex-row sm:items-start gap-10">
+                                        <div className="flex flex-col items-center gap-6 shrink-0">
+                                            <Avatar className="h-16 w-16 border-4 border-white shadow-xl ring-2 ring-slate-100 group-hover:scale-110 transition-transform duration-500">
+                                                <AvatarImage src={reply.user?.avatar_url} />
+                                                <AvatarFallback className="bg-slate-100 text-slate-400 font-black text-xl">
+                                                    {reply.user?.username?.charAt(0) || 'U'}
+                                                </AvatarFallback>
+                                            </Avatar>
 
-                                        <div className="flex-1 space-y-4">
-                                            <div className="flex flex-wrap items-center justify-between gap-4">
-                                                <div className="flex items-center gap-3">
-                                                    <span className="font-black text-slate-900">{reply.user?.username}</span>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => handleUpvoteReply(reply.id)}
+                                                className={`h-14 px-5 rounded-2xl font-black gap-3 transition-all shadow-sm ${reply.hasUpvoted ? 'bg-indigo-600 text-white shadow-indigo-200' : 'text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 bg-slate-50'}`}
+                                                aria-label="Upvote this reply"
+                                            >
+                                                <ThumbsUp className={reply.hasUpvoted ? 'fill-current' : ''} size={18} />
+                                                <span className="text-lg">{reply.upvotes || 0}</span>
+                                            </Button>
+                                        </div>
+
+                                        <div className="flex-1 space-y-8">
+                                            <div className="flex flex-wrap items-center justify-between gap-6">
+                                                <div className="flex items-center gap-4">
+                                                    <span className="font-black text-xl text-slate-900 tracking-tight">{reply.user?.username}</span>
                                                     {isReplyTeacher && (
-                                                        <Badge variant="secondary" className="bg-indigo-600 text-white border-none flex gap-1.5 py-1 px-3 rounded-full font-black text-[10px]" aria-label="Teacher response">
-                                                            <GraduationCap size={12} />
-                                                            TEACHER
+                                                        <Badge variant="secondary" className="bg-slate-900 text-white border-none flex gap-2 py-2 px-5 rounded-full font-black text-[10px] uppercase tracking-[0.15em] shadow-lg" aria-label="Teacher response">
+                                                            <GraduationCap size={16} />
+                                                            Teacher
                                                         </Badge>
                                                     )}
-                                                    <span className="text-xs font-bold text-slate-400">
+                                                    <div className="flex items-center gap-2 text-sm font-bold text-slate-400">
+                                                        <Clock size={14} className="text-slate-300" />
                                                         {formatDistanceToNow(new Date(reply.created_at))} ago
-                                                    </span>
+                                                    </div>
                                                 </div>
-
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => handleUpvoteReply(reply.id)}
-                                                    className={`h-10 px-4 rounded-xl font-black gap-2 transition-all ${reply.hasUpvoted ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-indigo-600 hover:bg-indigo-50'}`}
-                                                    aria-label="Upvote this reply"
-                                                >
-                                                    <ThumbsUp size={16} fill={reply.hasUpvoted ? "currentColor" : "none"} />
-                                                    <span>{reply.upvotes || 0}</span>
-                                                </Button>
                                             </div>
 
-                                            <p className="text-base sm:text-lg text-slate-600 font-medium leading-relaxed whitespace-pre-wrap break-words">
-                                                {reply.body}
-                                            </p>
+                                            <div className="prose prose-slate max-w-none">
+                                                <p className="text-xl text-slate-600 font-medium leading-relaxed whitespace-pre-wrap break-words">
+                                                    {reply.body}
+                                                </p>
+                                            </div>
 
-                                            <div className="flex items-center gap-4 pt-2">
+                                            <div className="flex items-center gap-4 pt-8 border-t border-slate-100/50">
                                                 {canMarkHelpful && !reply.is_helpful && (
                                                     <Button
                                                         variant="outline"
                                                         size="sm"
                                                         onClick={() => handleMarkHelpful(reply.id)}
-                                                        className="rounded-xl border-emerald-100 text-emerald-600 font-black hover:bg-emerald-50 hover:text-emerald-700 transition-all border-2"
+                                                        className="rounded-2xl border-emerald-100 text-emerald-600 font-black hover:bg-emerald-600 hover:text-white transition-all border-2 h-14 px-8 shadow-sm hover:shadow-emerald-100"
                                                     >
                                                         Mark as Helpful
                                                     </Button>
@@ -281,52 +311,112 @@ export function QuestionDetail({
                             )
                         })
                     ) : (
-                        <div className="flex flex-col items-center justify-center py-20 px-6 rounded-[3rem] border-4 border-dashed border-slate-50 bg-white/50 backdrop-blur-sm text-center">
-                            <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-indigo-50 text-indigo-500 shadow-lg shadow-indigo-100/50">
-                                <MessageSquare size={32} />
+                        <div className="flex flex-col items-center justify-center py-32 px-10 rounded-[4rem] border-4 border-dashed border-slate-100 bg-white/40 backdrop-blur-sm text-center">
+                            <div className="mb-10 flex h-28 w-28 items-center justify-center rounded-[2.5rem] bg-indigo-50 text-indigo-500 shadow-xl shadow-indigo-100/50 group-hover:scale-110 transition-transform duration-700">
+                                <MessageSquare size={48} className="animate-float" />
                             </div>
-                            <h3 className="mb-2 text-2xl font-black text-slate-900">No replies yet</h3>
-                            <p className="text-slate-500 font-medium">Be the first to help answer this question!</p>
+                            <h3 className="mb-4 text-3xl font-black text-slate-900 tracking-tight">No replies yet</h3>
+                            <p className="text-xl text-slate-500 font-medium max-w-sm">Be the first to help answer this question and earn a "Teacher's Choice" badge!</p>
                         </div>
                     )}
                 </div>
             </div>
 
+            {/* My Pending Replies Section */}
+            {myReplies.length > 0 && (
+                <div className="space-y-10 pt-10 border-t border-slate-100">
+                    <div className="flex items-center gap-4 px-4">
+                        <div className="h-10 w-3 bg-amber-400 rounded-full shadow-lg" />
+                        <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
+                            MY REPLIES
+                        </h2>
+                    </div>
+
+                    <div className="grid gap-10">
+                        {myReplies.map((reply) => (
+                            <div
+                                key={reply.id}
+                                className="relative overflow-hidden rounded-[2.5rem] sm:rounded-[3.5rem] border-2 border-amber-100 bg-amber-50/10 p-10 shadow-sm opacity-90 transition-all hover:opacity-100"
+                            >
+                                <div className="absolute top-0 right-0 z-20">
+                                    <Badge className="bg-amber-500 text-white border-none rounded-bl-3xl px-8 py-3 font-black uppercase tracking-[0.2em] text-[10px] shadow-lg shadow-amber-200/50">
+                                        ⏳ Pending Review
+                                    </Badge>
+                                </div>
+
+                                <div className="flex flex-col sm:flex-row sm:items-start gap-10">
+                                    <Avatar className="h-16 w-16 border-4 border-white shadow-xl opacity-80">
+                                        <AvatarImage src={reply.user?.avatar_url} />
+                                        <AvatarFallback className="bg-slate-100 text-slate-400 font-black text-xl">
+                                            {reply.user?.username?.charAt(0) || 'U'}
+                                        </AvatarFallback>
+                                    </Avatar>
+
+                                    <div className="flex-1 space-y-6">
+                                        <div className="flex flex-wrap items-center justify-between gap-4">
+                                            <div className="flex items-center gap-4">
+                                                <span className="font-black text-xl text-slate-900 tracking-tight">{reply.user?.username || 'You'}</span>
+                                                <div className="flex items-center gap-2 text-sm font-bold text-slate-400">
+                                                    <Clock size={14} className="text-slate-300" />
+                                                    {formatDistanceToNow(new Date(reply.created_at))} ago
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <p className="text-xl text-slate-600 font-medium leading-relaxed whitespace-pre-wrap break-words italic selection:bg-amber-100">
+                                            {reply.body}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
             {/* Post Reply Section */}
-            <div className="space-y-6 pt-12 border-t-4 border-slate-50">
-                <div className="px-2">
+            <div className="space-y-10 pt-10 border-t border-slate-100">
+                <div className="flex items-center gap-4 px-4">
+                    <div className="h-10 w-3 bg-slate-900 rounded-full shadow-lg" />
                     <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">POST YOUR REPLY</h2>
                 </div>
 
-                <div className="rounded-[2.5rem] border-2 border-slate-50 bg-white p-8 shadow-sm">
-                    <div className="space-y-4">
-                        <div className="relative group">
-                            <Textarea
-                                placeholder="Write your reply..."
-                                className="min-h-[160px] rounded-3xl resize-none border-2 border-slate-100 bg-slate-50/50 focus:bg-white focus:border-indigo-200 focus:ring-8 focus:ring-indigo-50 transition-all font-medium p-6 text-lg"
-                                value={replyBody}
-                                onChange={(e) => setReplyBody(e.target.value)}
-                                maxLength={2000}
-                            />
-                        </div>
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                            <span className={`text-sm font-black uppercase tracking-widest ${replyBody.length > 1900 ? 'text-rose-500' : 'text-slate-400'}`}>
-                                {replyBody.length} / 2000 characters
-                            </span>
-                            <Button
-                                onClick={handleSubmitReply}
-                                disabled={submitting || !replyBody.trim()}
-                                className="h-14 px-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-lg shadow-indigo-200 hover:shadow-indigo-300 transition-all gap-3 text-lg min-w-[180px]"
-                            >
-                                {submitting ? (
-                                    <div className="h-6 w-6 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                                ) : (
-                                    <>
-                                        <Send size={20} />
-                                        Post Reply
-                                    </>
-                                )}
-                            </Button>
+                <div className="relative group">
+                    <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-[3.5rem] blur opacity-10 group-hover:opacity-20 transition duration-1000"></div>
+                    <div className="relative rounded-[3rem] border border-slate-100 bg-white p-10 sm:p-16 shadow-[0_30px_70px_rgba(0,0,0,0.05)] transition-all">
+                        <div className="space-y-10">
+                            <div className="relative">
+                                <Textarea
+                                    placeholder="Write your reply..."
+                                    className="min-h-[250px] rounded-[2.5rem] resize-none border-4 border-slate-50 bg-slate-50/30 focus:bg-white focus:border-indigo-100 focus:ring-[1.5rem] focus:ring-indigo-50/50 transition-all duration-500 font-medium p-10 text-xl sm:text-2xl placeholder:text-slate-300 shadow-inner"
+                                    value={replyBody}
+                                    onChange={(e) => setReplyBody(e.target.value)}
+                                    maxLength={2000}
+                                />
+                                <div className="absolute bottom-8 right-10 flex items-center gap-4">
+                                    <div className={`h-4 w-4 rounded-full shadow-sm transition-colors duration-500 ${replyBody.length > 1900 ? 'bg-rose-500 animate-pulse' : replyBody.length > 0 ? 'bg-indigo-400' : 'bg-slate-200'}`} />
+                                    <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${replyBody.length > 1900 ? 'text-rose-500' : 'text-slate-400'}`}>
+                                        {replyBody.length} / 2000
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="flex justify-end">
+                                <Button
+                                    onClick={handleSubmitReply}
+                                    disabled={submitting || !replyBody.trim()}
+                                    className="h-20 px-16 rounded-[2rem] bg-indigo-600 hover:bg-slate-900 text-white font-black shadow-[0_20px_50px_rgba(79,70,229,0.3)] hover:shadow-[0_20px_50px_rgba(15,23,42,0.3)] transition-all duration-500 gap-6 text-2xl min-w-[280px] group"
+                                >
+                                    {submitting ? (
+                                        <div className="h-8 w-8 animate-spin rounded-full border-4 border-white border-t-transparent" />
+                                    ) : (
+                                        <>
+                                            <Send size={28} className="group-hover:translate-x-2 group-hover:-translate-y-2 transition-transform duration-500" />
+                                            Post Reply
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>

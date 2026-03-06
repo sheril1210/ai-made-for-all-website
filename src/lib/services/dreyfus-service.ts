@@ -277,7 +277,7 @@ export async function getCertificateByNumber(
  */
 function generateCertificateNumber(): string {
   const year = new Date().getFullYear()
-  const randomChars = Math.random().toString(16).substr(2, 8).toUpperCase()
+  const randomChars = Math.random().toString(16).substring(2, 10).toUpperCase().padStart(8, '0')
   return `AIFA-${year}-${randomChars}`
 }
 

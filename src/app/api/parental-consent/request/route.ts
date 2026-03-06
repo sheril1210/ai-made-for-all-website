@@ -1,4 +1,5 @@
 import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/server';
+import { getDeploymentUrl } from '@/lib/env';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Send consent email
-    const consentUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/parental-consent/verify?token=${consentToken}`;
+    const consentUrl = `${getDeploymentUrl()}/parental-consent/verify?token=${consentToken}`;
 
     try {
       const { emailService } = await import('@/lib/email-service');

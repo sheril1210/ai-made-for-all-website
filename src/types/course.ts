@@ -76,6 +76,7 @@ export interface Enrollment {
   updated_at: string
   deleted_at: string | null
   certificates?: { id: string }[]
+  assessments_passed?: boolean
 }
 
 export interface RegionalContent {

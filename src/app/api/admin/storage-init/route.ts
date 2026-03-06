@@ -3,7 +3,7 @@ import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 
 export async function POST() {
-    const supabase = createRouteHandlerClient({ cookies })
+    const supabase = createRouteHandlerClient(cookies())
 
     try {
         const { data: { session } } = await supabase.auth.getSession()

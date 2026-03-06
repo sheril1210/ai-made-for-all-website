@@ -1,6 +1,6 @@
 'use server'
 
-import { createSessionClient } from '@/lib/supabase/server'
+import { createSessionClient, createAdminClient } from '@/lib/supabase/server'
 import { triggerCertificateGeneration } from '@/lib/services/certificate-generation-service'
 import { revalidatePath } from 'next/cache'
 
@@ -57,21 +57,25 @@ export async function manualTriggerCertificateAction(
  */
 export async function markCertificateCelebratedAction(certificateId: string): Promise<{ success: boolean; error?: string }> {
     try {
-        const supabase = createSessionClient()
-        const { data: { user } } = await supabase.auth.getUser()
+        // Use session client to get current user securely
+        const sessionClient = createSessionClient()
+        const { data: { user } } = await sessionClient.auth.getUser()
 
         if (!user) {
             return { success: false, error: 'Unauthorized' }
         }
 
-        const { error } = await supabase
+        // Use admin client to perform the update (bypasses RLS)
+        // We still restrict by user_id to ensure a user only marks their own certificate
+        const adminClient = createAdminClient()
+        const { error } = await adminClient
             .from('certificates')
             .update({ celebration_shown_at: new Date().toISOString() })
             .eq('id', certificateId)
             .eq('user_id', user.id)
 
         if (error) {
-            console.error('Error marking certificate as celebrated:', error)
+            console.error('Error marking certificate as celebrated (admin):', error)
             return { success: false, error: error.message }
         }
 

@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { NextRequest, NextResponse } from 'next/server'
 import { triggerCertificateGeneration } from '@/lib/services/certificate-generation-service'
 import * as Sentry from '@sentry/nextjs'

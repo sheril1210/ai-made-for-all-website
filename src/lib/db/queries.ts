@@ -12,6 +12,10 @@
 import { supabase as clientSupabase } from '@/lib/supabase/client';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+// Alias for compatibility with old consumers
+export const getProfile = getProfileForSelf;
+
+
 // ========================================
 // Profile Queries (with masked views)
 // ========================================

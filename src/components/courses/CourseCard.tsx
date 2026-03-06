@@ -16,6 +16,11 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog"
+import { useState } from 'react'
+import { manualTriggerCertificateAction } from '@/lib/actions/certificates'
+import { toast } from 'sonner'
+import { useRouter } from 'next/navigation'
+import { Loader2, Award } from 'lucide-react'
 
 interface CourseCardProps {
     course: CourseWithDetails
@@ -28,9 +33,34 @@ interface CourseCardProps {
         required_assessments: number
     }
     hasCertificate?: boolean
+    assessmentsPassed?: boolean
 }
 
-export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCompleted, requirements, hasCertificate }: CourseCardProps) {
+export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCompleted, requirements, hasCertificate, assessmentsPassed }: CourseCardProps) {
+    const router = useRouter()
+    const [isGenerating, setIsGenerating] = useState(false)
+
+    const handleGenerateCertificate = async (e: React.MouseEvent) => {
+        e.preventDefault()
+        e.stopPropagation()
+        setIsGenerating(true)
+
+        try {
+            const result = await manualTriggerCertificateAction(course.id)
+            if (result.success) {
+                toast.success(`Success! Certificate for ${course.title} generated.`)
+                router.push('/my-learning/certificates')
+            } else if (result.assessmentsPending) {
+                toast.error(result.error || 'Please pass all assessments first.')
+            } else {
+                toast.error(result.error || 'Failed to generate certificate.')
+            }
+        } catch (error) {
+            toast.error('An error occurred while generating your certificate.')
+        } finally {
+            setIsGenerating(false)
+        }
+    }
     const dreyfusColors = {
         beginner: 'bg-blue-100 text-blue-800',
         intermediate: 'bg-indigo-100 text-indigo-800',
@@ -188,15 +218,41 @@ export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCo
                         )}
                     </Button>
 
-                    {isCompleted && hasCertificate && (
-                        <Button
-                            asChild
-                            className="flex-1 h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-lg shadow-emerald-100 hover:shadow-emerald-200"
-                        >
-                            <Link href="/my-learning/certificates">
-                                Certificate
-                            </Link>
-                        </Button>
+                    {isCompleted && (
+                        hasCertificate ? (
+                            <Button
+                                asChild
+                                className="flex-1 h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-lg shadow-emerald-100 hover:shadow-emerald-200"
+                            >
+                                <Link href="/my-learning/certificates">
+                                    Certificate
+                                </Link>
+                            </Button>
+                        ) : (isCompleted && assessmentsPassed) ? (
+                            <Button
+                                className="flex-1 h-12 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-lg shadow-indigo-100 hover:shadow-indigo-200"
+                                onClick={handleGenerateCertificate}
+                                disabled={isGenerating}
+                            >
+                                {isGenerating ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <>
+                                        <Award className="mr-2 h-5 w-5" strokeWidth={3} fill="currentColor" />
+                                        Get Certificate
+                                    </>
+                                )}
+                            </Button>
+                        ) : isCompleted ? (
+                            <Button
+                                disabled
+                                className="flex-1 h-12 bg-slate-100 text-slate-400 font-black uppercase tracking-widest rounded-xl cursor-not-allowed border border-slate-200"
+                                title="Please pass all assessments to earn your certificate"
+                            >
+                                <Award className="mr-2 h-5 w-5 opacity-80" strokeWidth={3} fill="currentColor" />
+                                Assessment Pending
+                            </Button>
+                        ) : null
                     )}
                 </div>
             </CardFooter>

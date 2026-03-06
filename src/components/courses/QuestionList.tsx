@@ -19,8 +19,8 @@ interface QuestionListProps {
 }
 
 interface QuestionWithProfile extends QAQuestion {
-    profiles: {
-        full_name: string
+    user: {
+        username: string
         avatar_url: string
     }
 }

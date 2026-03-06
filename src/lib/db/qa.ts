@@ -182,7 +182,7 @@ export async function getQuestionsForCourse(
 /**
  * Story 7.4: Get a single question with all replies
  */
-export async function getQuestionWithReplies(questionId: string) {
+export async function getQuestionWithReplies(questionId: string, userId?: string) {
   const supabase = getSupabaseClient();
 
   // Get question
@@ -201,6 +201,7 @@ export async function getQuestionWithReplies(questionId: string) {
       updated_at,
       course_id,
       module_id,
+      user_id,
       user:profiles(id, username:full_name, avatar_url),
       module:modules(id, title)
     `
@@ -224,8 +225,13 @@ export async function getQuestionWithReplies(questionId: string) {
       upvotes,
       is_helpful,
       created_at,
-      user:profiles(id, username:full_name, avatar_url),
-      role:profile_roles(role:roles(name))
+      user_id,
+      user:profiles(
+        id, 
+        username:full_name, 
+        avatar_url,
+        role:profile_roles(role:roles(name))
+      )
     `
     )
     .eq('question_id', questionId)
@@ -239,9 +245,71 @@ export async function getQuestionWithReplies(questionId: string) {
     return { error: rError.message };
   }
 
+  // Story 7.4: Fetch pending replies for the current user
+  let myPendingReplies: any[] = [];
+  if (userId) {
+    const { data: pending, error: pError } = await supabase
+      .from('qa_replies')
+      .select(
+        `
+        id,
+        body,
+        status,
+        upvotes,
+        is_helpful,
+        created_at,
+        user_id,
+        user:profiles(
+          id, 
+          username:full_name, 
+          avatar_url,
+          role:profile_roles(role:roles(name))
+        )
+      `
+      )
+      .eq('question_id', questionId)
+      .eq('user_id', userId)
+      .eq('status', 'pending_moderation')
+      .is('deleted_at', null);
+
+    if (!pError) {
+      myPendingReplies = pending || [];
+    }
+  }
+
+  // Story 7.4: Check upvote state if userId is provided
+  let userVotes: Set<string> = new Set();
+  if (userId) {
+    const { data: votes } = await supabase
+      .from('qa_votes')
+      .select('votable_id')
+      .eq('user_id', userId);
+
+    if (votes) {
+      userVotes = new Set(votes.map(v => v.votable_id));
+    }
+  }
+
+  // Map upvote state to question and replies
+  const questionWithVote = {
+    ...question,
+    hasUpvoted: userVotes.has(question.id)
+  };
+
+  const repliesWithVote = (replies || []).map(r => ({
+    ...r,
+    hasUpvoted: userVotes.has(r.id)
+  }));
+
+  const pendingWithVote = myPendingReplies.map(r => ({
+    ...r,
+    hasUpvoted: userVotes.has(r.id)
+  }));
+
   return {
-    question,
-    replies: replies || [],
+    question: questionWithVote,
+    replies: repliesWithVote,
+    myPendingReplies: pendingWithVote,
   };
 }
 

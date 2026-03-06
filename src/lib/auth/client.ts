@@ -4,6 +4,7 @@
  */
 
 import { createClient } from '@/lib/supabase/client';
+import { getDeploymentUrl } from '@/lib/env';
 import type { AuthError, AuthResponse, SignInWithPasswordCredentials, SignUpWithPasswordCredentials } from '@supabase/supabase-js';
 
 export interface AuthResult {
@@ -77,9 +78,8 @@ export async function resetPassword(
 ): Promise<{ error: AuthError | null }> {
   const supabase = createClient();
 
-  // Use VERCEL_URL if available (for production/preview), otherwise fallback to window.location.origin
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://ai-made-for-all.com');
+  // Use standardized deployment URL
+  const baseUrl = getDeploymentUrl();
 
   const result = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${baseUrl}/reset-password/confirm`,

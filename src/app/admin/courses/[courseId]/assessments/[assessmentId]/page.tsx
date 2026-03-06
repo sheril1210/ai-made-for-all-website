@@ -352,7 +352,7 @@ export default function AssessmentQuestionsPage() {
                     setEditQuestion(null);
                 }}
                 assessmentId={assessmentId}
-                initialData={editQuestion}
+                questionToEdit={editQuestion}
                 onSuccess={(action) => {
                     loadData();
                     if (action !== 'add_another') {

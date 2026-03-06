@@ -9,6 +9,7 @@ import type { Certificate } from '@/types/dreyfus'
 import { useState } from 'react'
 import { X, Copy, Download, Share2, Linkedin, Twitter, Check, ExternalLink } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
+import { getDeploymentUrl } from '@/lib/env'
 
 interface CertificateDetailModalProps {
   certificate: Certificate
@@ -48,25 +49,28 @@ export function CertificateDetailModal({
   const getFullVerificationUrl = (url: string) => {
     if (!url) return ''
 
-    // Local client-safe deployment URL logic
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
-    const baseUrl = siteUrl || (typeof window !== 'undefined' ? window.location.origin : '')
-    const cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl
+    const cleanBaseUrl = getDeploymentUrl()
 
-    if (url.startsWith('http://') || url.startsWith('https://')) {
+    // Clean URL: trim whitespace and possible trailing dash from legacy generation
+    let cleanUrl = url.trim();
+    if (cleanUrl.endsWith('-')) {
+      cleanUrl = cleanUrl.slice(0, -1);
+    }
+
+    if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
       try {
-        const urlObj = new URL(url)
-        // If it's the hardcoded domain that fails, convert to relative
+        const urlObj = new URL(cleanUrl)
+        // If it's the hardcoded domain that fails, convert to current deployment URL
         if (urlObj.hostname === 'ai-made-for-all.com' || urlObj.hostname === 'www.ai-made-for-all.com') {
           return `${cleanBaseUrl}${urlObj.pathname}`
         }
-        return url // Keep other absolute URLs (e.g. if they are already correct)
+        return cleanUrl
       } catch (e) {
-        return url // Fallback
+        return cleanUrl
       }
     }
     // If it's a relative path
-    return `${cleanBaseUrl}${url.startsWith('/') ? '' : '/'}${url}`
+    return `${cleanBaseUrl}${cleanUrl.startsWith('/') ? '' : '/'}${cleanUrl}`
   }
 
   const handleCopyVerificationUrl = async () => {
@@ -186,11 +190,11 @@ export function CertificateDetailModal({
                       </div>
 
                       <div className="flex flex-col items-center transform hover:scale-105 transition-transform">
-                        <div className="p-1 px-1.5 bg-white border border-slate-900/10 rounded-lg shadow-sm">
+                        <div className="p-1 px-1.5 bg-white border border-slate-900/10 rounded overflow-hidden shadow-sm">
                           <QRCodeSVG
                             value={getFullVerificationUrl(certificate.verification_url)}
-                            size={56}
-                            level="H"
+                            size={48}
+                            level="M"
                             includeMargin={false}
                           />
                         </div>
@@ -242,6 +246,24 @@ export function CertificateDetailModal({
                         )}
                         {copied ? 'Copied' : 'Copy'}
                       </button>
+                    </div>
+                  </div>
+
+                  {/* Added Larger Scanable QR Code */}
+                  <div className="mt-4 pt-4 border-t border-slate-100 flex items-center gap-4">
+                    <div className="p-2 bg-white rounded-2xl border border-slate-200 shadow-sm shrink-0">
+                      <QRCodeSVG
+                        value={getFullVerificationUrl(certificate.verification_url)}
+                        size={80}
+                        level="Q"
+                        includeMargin={true}
+                      />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-slate-900 uppercase tracking-widest mb-1">Scan to Verify</p>
+                      <p className="text-[9px] font-medium text-slate-500 leading-tight">
+                        Point your camera at the QR code to verify this certificate instantly on our official platform.
+                      </p>
                     </div>
                   </div>
                 </div>

@@ -26,7 +26,8 @@ const nextConfig = {
 
   // Story 11.9: Browser Compatibility & Polyfills
   // Transpilation configuration for browser support (NFR49, NFR50)
-  swcMinify: true, // Use SWC for fast transpilation
+  swcMinify: false, // Use SWC for fast transpilation
+  transpilePackages: ['bad-words', 'isomorphic-dompurify'],
 
   // Story 11.1: Performance Optimization & Core Web Vitals
   // Optimize fonts automatically
@@ -40,7 +41,7 @@ const nextConfig = {
         ...config.resolve.fallback,
         fs: false,
       };
-      
+
       // Ignore CSS file imports from isomorphic-dompurify
       config.module = config.module || {};
       config.module.rules = config.module.rules || [];

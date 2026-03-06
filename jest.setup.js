@@ -17,3 +17,10 @@ global.fetch = jest.fn(() =>
         statusText: 'OK',
     })
 );
+
+// Mock ResizeObserver for Radix UI
+global.ResizeObserver = class ResizeObserver {
+    observe() { }
+    unobserve() { }
+    disconnect() { }
+};

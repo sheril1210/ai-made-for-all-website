@@ -332,34 +332,13 @@ export async function submitAssessmentAction(
 
         if (passed) {
             // Story 6.4: Check if this was the final requirement for a certificate
-            // We use the service which robustly checks all requirements (assessments + modules)
-            console.log(`Assessment passed by user ${user.id}. Checking for certificate eligibility...`)
-
+            // Use the shared sync logic to update progress, enrollment and trigger certificates
+            console.log(`Assessment passed by user ${user.id}. Synchronizing completion state...`)
             try {
-                // Fetch enrollment for completion date if available
-                const { data: enrollment } = await supabase
-                    .from('enrollments')
-                    .select('completed_at')
-                    .eq('user_id', user.id)
-                    .eq('course_id', courseId)
-                    .single()
-
-                const { triggerCertificateGeneration } = await import('@/lib/services/certificate-generation-service')
-                const certResult = await triggerCertificateGeneration(
-                    user.id,
-                    courseId,
-                    enrollment?.completed_at || new Date().toISOString()
-                )
-
-                if (certResult.success) {
-                    console.log(`Certificate logic processed for user ${user.id}. Result: success.`)
-                } else if (certResult.assessmentsPending) {
-                    console.log(`Certificate not yet eligible: ${certResult.error}`)
-                } else {
-                    console.warn(`Certificate generation attempt for user ${user.id}: ${certResult.error}`)
-                }
-            } catch (certError) {
-                console.error('Failed to trigger certificate logic in assessment action:', certError)
+                const { syncCompletionState } = await import('@/lib/actions/completion-logic')
+                await syncCompletionState(user.id, courseId)
+            } catch (syncError) {
+                console.error('Failed to sync completion state in assessment action:', syncError)
             }
         }
 

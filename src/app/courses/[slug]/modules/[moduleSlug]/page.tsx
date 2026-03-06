@@ -3,7 +3,7 @@ import { ModuleContent } from '@/components/module-viewer/ModuleContent'
 import { ModuleLayout } from '@/components/module-viewer/ModuleLayout'
 import { ModuleNavigation } from '@/components/module-viewer/ModuleNavigation'
 import { ModuleSidebar } from '@/components/module-viewer/ModuleSidebar'
-import { SupplementalFilesList } from '@/components/module-viewer/SupplementalFilesList'
+
 import { Button } from '@/components/ui/button'
 import { ModuleRightSidebar } from '@/components/module-viewer/ModuleRightSidebar'
 import Link from 'next/link'
@@ -160,11 +160,6 @@ export default async function ModulePage({ params }: PageProps) {
                     courseSlug={course.slug}
                 />
 
-                <SupplementalFilesList
-                    files={files}
-                    moduleId={module.id}
-                    courseId={course.id}
-                />
 
                 <ModuleNavigation
                     courseSlug={course.slug}

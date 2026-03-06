@@ -6,6 +6,7 @@
 import { supabase as defaultSupabase } from '@/lib/supabase/client'
 import type { Enrollment } from '@/types/course'
 import { SupabaseClient } from '@supabase/supabase-js'
+import { checkCourseAssessmentsPassed } from './assessments'
 
 /**
  * Get user enrollments
@@ -40,13 +41,17 @@ export async function getUserEnrollments(
       .in('course_id', courseIds)
       .is('deleted_at', null)
 
-    // 3. Map certificates to enrollments
-    const enrollmentsWithCerts = enrollments.map(enrollment => ({
-      ...enrollment,
-      certificates: certificates?.filter(c => c.course_id === enrollment.course_id) || []
+    // 3. Check assessment passing status for all enrollments
+    const enrollmentsWithDetails = await Promise.all(enrollments.map(async (enrollment) => {
+      const { passedAll } = await checkCourseAssessmentsPassed(enrollment.course_id, userId, client)
+      return {
+        ...enrollment,
+        certificates: certificates?.filter(c => c.course_id === enrollment.course_id) || [],
+        assessments_passed: passedAll
+      }
     }))
 
-    return { data: enrollmentsWithCerts as Enrollment[], error: null }
+    return { data: enrollmentsWithDetails as Enrollment[], error: null }
   } catch (err) {
     return {
       data: [],
@@ -109,17 +114,18 @@ export async function createEnrollment(
     }
 
     if (existing) {
-      if (existing.deleted_at === null) {
+      if (existing.deleted_at === null && existing.status === 'active') {
         return { data: existing as Enrollment, error: null }
       }
 
-      // Reactivate soft-deleted enrollment
+      // Reactivate soft-deleted or completed enrollment
       const { data, error } = await client
         .from('enrollments')
         .update({
           deleted_at: null,
           status: 'active',
-          progress_percentage: 0, // Reset progress on re-enrollment as per typical pattern, or keep if required
+          // Reset progress if it was completed, otherwise keep it
+          progress_percentage: existing.status === 'completed' ? 0 : existing.progress_percentage,
           enrolled_at: new Date().toISOString(),
         })
         .eq('id', existing.id)
@@ -133,8 +139,9 @@ export async function createEnrollment(
       return { data: data as Enrollment, error: null }
     }
 
+
     // Create new enrollment
-    const { data, error } = await client
+    const { data: inserted, error: insertError } = await client
       .from('enrollments')
       .insert({
         user_id: input.user_id,
@@ -144,13 +151,24 @@ export async function createEnrollment(
         progress_percentage: 0,
       })
       .select()
-      .single()
+      .maybeSingle() // Use maybeSingle to handle potential race condition elegantly
 
-    if (error) {
-      return { data: null, error: new Error(error.message) }
+    if (insertError) {
+      // Handle Unique Constraint Violation (Race condition)
+      if (insertError.code === '23505') {
+        const { data: retryData } = await client
+          .from('enrollments')
+          .select('*')
+          .eq('user_id', input.user_id)
+          .eq('course_id', input.course_id)
+          .single()
+
+        return { data: retryData as Enrollment, error: null }
+      }
+      return { data: null, error: new Error(insertError.message) }
     }
 
-    return { data: data as Enrollment, error: null }
+    return { data: inserted as Enrollment | null, error: null }
   } catch (err) {
     return {
       data: null,

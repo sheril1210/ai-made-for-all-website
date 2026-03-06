@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { createServerComponentClient } from '@/lib/supabase/server'
 import { getCourseBySlug } from '@/lib/db/courses'
 import { getModulesByCourseId } from '@/lib/db/modules'
-import { getAssessmentsByCourseId, getAssessmentsByIds } from '@/lib/db/assessments'
+import { getAssessmentsByCourseId, getAssessmentsByIds, checkCourseAssessmentsPassed } from '@/lib/db/assessments'
 import { isUserEnrolledInCourse } from '@/lib/db/enrollments'
 import { getCourseProgress } from '@/lib/db/progress'
 import { getCoursePrerequisites } from '@/lib/db/course-prerequisites'
@@ -63,8 +63,9 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     // Fetch roles for admin check
     let isAdmin = false
     if (user) {
-        const { data: roles } = await supabase.rpc('get_user_roles', { user_id: user.id })
-        isAdmin = (Array.isArray(roles) && roles.includes('admin')) || user.email === 'sherilaimadeforall@gmail.com'
+        const { data: roles } = await supabase.rpc('get_user_roles', { p_user_id: user.id })
+        const userRoleNames = Array.isArray(roles) ? roles.map((r: { role_name: string }) => r.role_name) : []
+        isAdmin = userRoleNames.includes('admin') || user.email === 'sherilaimadeforall@gmail.com'
     }
 
     if (course.status !== 'published' && !isAdmin) {
@@ -146,6 +147,26 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
     const isLocked = !isAdmin && !isEnrolled && !isCompleted && (!completedPrereqs || isStageLocked)
 
     // 5. Fetch Assessment Status for User
+    let assessmentsPassed = false
+    let hasCertificate = false
+
+    if (user) {
+        // Check if all assessments are passed
+        const { passedAll } = await checkCourseAssessmentsPassed(course.id, user.id, supabase)
+        assessmentsPassed = passedAll
+
+        // Check if a certificate already exists
+        const { data: certificate } = await supabase
+            .from('certificates')
+            .select('id')
+            .eq('user_id', user.id)
+            .eq('course_id', course.id)
+            .is('deleted_at', null)
+            .maybeSingle()
+
+        hasCertificate = !!certificate
+    }
+
     const assessmentStatusMap: Record<string, { status: string; score: number | null }> = {}
 
     if (user) {
@@ -191,6 +212,17 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
         }
     }
 
+    // 6. Fetch Student Data for Enrollment Checks
+    let userAgeGroup = null
+    if (user) {
+        const { data: student } = await supabase
+            .from('students')
+            .select('age_group')
+            .eq('id', user.id)
+            .maybeSingle()
+        userAgeGroup = student?.age_group || null
+    }
+
     return (
         <div className="course-detail-container min-h-screen">
             <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 relative z-10">
@@ -218,6 +250,12 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
                             initialError={searchParams?.error}
                             isLocked={isLocked}
                             requirements={stageRequirements.find(r => r.stage === course.dreyfus_stage)}
+                            assessmentsPassed={assessmentsPassed}
+                            hasCertificate={hasCertificate}
+                            isCompleted={isCompleted}
+                            userAgeGroup={userAgeGroup}
+                            userStage={progression?.current_stage || 'beginner'}
+                            modules={modules}
                         />
 
                         <CourseTabs

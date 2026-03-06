@@ -22,6 +22,7 @@ interface CertificateCelebrationModalProps {
   certificateNumber: string;
   onClose: () => void;
   onContinueLearning: () => void;
+  onViewCertificate: (certificateId: string) => void;
 }
 
 /**
@@ -156,6 +157,7 @@ export function CertificateCelebrationModal({
   certificateNumber,
   onClose,
   onContinueLearning,
+  onViewCertificate,
 }: CertificateCelebrationModalProps) {
   const [isVisible, setIsVisible] = useState(true);
   const prefersReducedMotion = typeof window !== 'undefined'
@@ -324,16 +326,15 @@ export function CertificateCelebrationModal({
 
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href={`/my-learning/certificates/${certificateId}`} className="flex-1">
-                  <Button
-                    className="w-full gap-2"
-                    size="lg"
-                    aria-label="View Certificate"
-                  >
-                    <Eye className="w-4 h-4" />
-                    View Certificate
-                  </Button>
-                </Link>
+                <Button
+                  onClick={() => onViewCertificate(certificateId)}
+                  className="w-full gap-2 flex-1"
+                  size="lg"
+                  aria-label="View Certificate"
+                >
+                  <Eye className="w-4 h-4" />
+                  View Certificate
+                </Button>
                 <Button
                   onClick={handleContinueLearning}
                   variant="secondary"

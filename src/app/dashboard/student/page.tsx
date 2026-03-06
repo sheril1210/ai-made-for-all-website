@@ -48,7 +48,11 @@ export default function StudentDashboard() {
 
     const handleCloseCelebration = async () => {
         if (celebrationCert) {
-            await markCertificateCelebratedAction(celebrationCert.id);
+            try {
+                await markCertificateCelebratedAction(celebrationCert.id);
+            } catch (error) {
+                console.error('Failed to mark certificate as celebrated:', error);
+            }
             setCelebrationCert(null);
         }
     };
@@ -78,9 +82,13 @@ export default function StudentDashboard() {
                     completionDate={celebrationCert.completion_date}
                     certificateNumber={celebrationCert.certificate_number}
                     onClose={handleCloseCelebration}
-                    onContinueLearning={() => {
-                        handleCloseCelebration();
+                    onContinueLearning={async () => {
+                        await handleCloseCelebration();
                         router.push('/courses');
+                    }}
+                    onViewCertificate={async (certId: string) => {
+                        await handleCloseCelebration();
+                        router.push(`/my-learning/certificates/${certId}`);
                     }}
                 />
             )}

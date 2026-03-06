@@ -357,8 +357,8 @@ export default function AdminCertificatesPage() {
                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">
                                 Status
                             </Label>
-                            <Select value={statusFilter} onValueChange={(v: string) => {
-                                setStatusFilter(v);
+                            <Select value={statusFilter} onValueChange={(v) => {
+                                setStatusFilter(v as 'all' | 'active' | 'revoked');
                                 setCurrentPage(1);
                             }}>
                                 <SelectTrigger className="h-11 bg-slate-50 border-slate-200 rounded-xl font-bold text-slate-700">

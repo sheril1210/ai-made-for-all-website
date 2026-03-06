@@ -41,15 +41,23 @@ export default function CertificatePage() {
 
     const getFullVerificationUrl = (url: string) => {
         if (!url) return ''
+
+        const { getDeploymentUrl } = require('@/lib/env')
+        const cleanBaseUrl = getDeploymentUrl()
+
         if (url.startsWith('http://') || url.startsWith('https://')) {
             try {
                 const urlObj = new URL(url)
-                return `${window.location.origin}${urlObj.pathname}`
+                // If it's the hardcoded domain that fails, convert to current deployment URL
+                if (urlObj.hostname === 'ai-made-for-all.com' || urlObj.hostname === 'www.ai-made-for-all.com') {
+                    return `${cleanBaseUrl}${urlObj.pathname}`
+                }
+                return url
             } catch (e) {
                 return url
             }
         }
-        return `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`
+        return `${cleanBaseUrl}${url.startsWith('/') ? '' : '/'}${url}`
     }
 
     const handleCopyVerificationUrl = async () => {

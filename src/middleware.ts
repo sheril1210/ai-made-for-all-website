@@ -149,7 +149,10 @@ export async function middleware(request: NextRequest) {
 
     // Redirect to login if not authenticated and trying to access protected route
     if (!user && isProtectedRoute(pathname)) {
-      console.log(`[DEBUG] Redirecting to login (No Valid User) for path: ${pathname}`);
+      console.log(`[DEBUG] Middleware: REDIRECTING to /login. Reason: No valid session/user found. Target path: ${pathname}`);
+      if (authError) {
+        console.log(`[DEBUG] Middleware: Redirect trigger auth error: ${authError.message}`);
+      }
       const redirectUrl = new URL('/login', request.url)
       redirectUrl.searchParams.set('redirect', pathname)
       return redirect(redirectUrl) // Use the helper to ensure cookies are passed if any were set

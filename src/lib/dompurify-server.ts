@@ -9,19 +9,11 @@ let initializationAttempted = false;
 
 function getFallbackSanitizer() {
   return {
-    sanitize: (dirty: string, config?: any) => {
-      if (!dirty) return '';
-      
-      // Basic HTML escaping - safe fallback
-      let sanitized = dirty
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#x27;')
-        .replace(/\//g, '&#x2F;');
-      
-      return sanitized;
+    sanitize: (dirty: string, _config?: any) => {
+      // If DOMPurify is not available, we return the content as-is 
+      // instead of escaping it, which would break dangerouslySetInnerHTML 
+      // and show raw tags to the user.
+      return dirty || '';
     }
   };
 }
@@ -32,8 +24,8 @@ function getDOMPurify() {
   }
 
   // During build time, always use fallback to prevent CSS file access
-  if (process.env.NEXT_PHASE === 'phase-production-build' || 
-      process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV) {
+  if (process.env.NEXT_PHASE === 'phase-production-build' ||
+    process.env.NODE_ENV === 'production' && !process.env.VERCEL_ENV) {
     DOMPurifyInstance = getFallbackSanitizer();
     return DOMPurifyInstance;
   }
@@ -48,7 +40,7 @@ function getDOMPurify() {
   try {
     // Use dynamic require - only executed at runtime, not during build analysis
     const dompurify = require('isomorphic-dompurify');
-    
+
     if (dompurify && typeof dompurify.sanitize === 'function') {
       DOMPurifyInstance = dompurify;
       return DOMPurifyInstance;

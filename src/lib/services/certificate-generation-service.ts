@@ -214,9 +214,9 @@ export async function generateCertificateInternal(
       color: subtitleColor,
     })
 
-    // QR Code
-    const qrCodeDataUrl = await QRCode.toDataURL(fullVerificationUrl, { margin: 1, scale: 4 })
-    const qrCodeImage = await pdfDoc.embedPng(qrCodeDataUrl)
+    // QR Code - use toBuffer() to get raw PNG bytes (toDataURL() returns a base64 string incompatible with embedPng)
+    const qrCodeBuffer = await QRCode.toBuffer(fullVerificationUrl, { type: 'png', margin: 1, scale: 4 })
+    const qrCodeImage = await pdfDoc.embedPng(qrCodeBuffer)
     const qrSize = 80
     page.drawImage(qrCodeImage, {
       x: width - 140,
@@ -329,7 +329,7 @@ export async function createCertificateRecord(
   const supabase = createAdminClient()
 
   const year = new Date().getFullYear()
-  const randomChars = Math.random().toString(16).substr(2, 8).toUpperCase()
+  const randomChars = Math.random().toString(16).substring(2, 10).toUpperCase().padStart(8, '0')
   const certificateNumber = `AIFA-${year}-${randomChars}`
   const verificationUrl = `/verify/${certificateNumber}`
 

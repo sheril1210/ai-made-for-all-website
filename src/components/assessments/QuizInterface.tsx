@@ -264,6 +264,23 @@ export function QuizInterface({
         )
     }
 
+    if (questions.length === 0) {
+        return (
+            <div className="max-w-2xl mx-auto px-4 py-16 text-center">
+                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-12">
+                    <h2 className="text-xl font-bold text-slate-900 mb-4">No Questions Found</h2>
+                    <p className="text-slate-600 mb-8">This assessment doesn't have any questions yet. Please contact your instructor.</p>
+                    <button
+                        onClick={() => router.push(`/courses/${courseSlug}`)}
+                        className="px-6 py-3 bg-slate-900 text-white rounded-xl font-bold"
+                    >
+                        Return to Course
+                    </button>
+                </div>
+            </div>
+        )
+    }
+
     return (
         <div className="max-w-4xl mx-auto px-4 py-8">
             {/* Header */}

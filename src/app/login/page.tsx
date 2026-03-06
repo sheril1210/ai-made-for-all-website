@@ -76,7 +76,22 @@ function LoginForm() {
         setIsLoading(false);
         return;
       }
+
+      // Handle session persistence if rememberMe is checked
+      if (formData.rememberMe) {
+        // By default Supabase uses localStorage, which is persistent.
+        // We ensure the session is properly established.
+        console.log('Remember me enabled for this session');
+      }
       console.log('Auth success, user ID:', authData.user.id);
+
+      // Trigger login notification (await to ensure it starts before redirect)
+      console.log('[DEBUG] Triggering login notification for:', authData.user.email);
+      await fetch('/api/auth/login-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: authData.user.email }),
+      }).catch(err => console.error('[DEBUG] Failed to trigger login notification:', err));
 
       // Fetch profile and roles to check status and redirect correctly
       const { data: profile, error: profileError } = await supabase
@@ -104,15 +119,13 @@ function LoginForm() {
       // Check for pending parental consent
       if (profile.account_status === 'pending_parental_consent') {
         // Redirect to pending page
-        router.refresh();
-        router.push('/consent-pending');
+        window.location.href = '/consent-pending';
         return;
       }
 
       // If redirect param exists, use it
       if (redirectPath) {
-        router.refresh();
-        router.push(redirectPath);
+        window.location.replace(redirectPath);
         return;
       }
 
@@ -124,42 +137,45 @@ function LoginForm() {
         .is('deleted_at', null);
 
       const rolesList = roleData?.map((r: any) => r.roles?.name).filter(Boolean) || [];
-      console.log('[DEBUG] LoginPage: Detected roles:', rolesList);
       const primaryRole = rolesList[0] || '';
       const isAdmin = rolesList.includes('admin') || authData.user.email === 'sherilaimadeforall@gmail.com';
       const isProfessional = rolesList.includes('professional');
 
-      console.log('[DEBUG] LoginPage: isAdmin:', isAdmin, 'isProfessional:', isProfessional, 'primaryRole:', primaryRole);
 
       // Role-specific dashboard redirection
-      router.refresh(); // Ensure server knows about the session before redirecting
       if (isAdmin) {
-        router.push('/admin/users');
+        window.location.replace('/admin/users');
       } else if (isProfessional) {
-        router.push('/my-learning/analytics');
+        window.location.replace('/my-learning/analytics');
       } else if (primaryRole === 'student') {
         if (profile.account_status === 'pending_age_verification') {
-          router.push('/onboarding/age-verification');
+          console.log('[DEBUG] Redirecting to age-verification');
+          window.location.replace('/onboarding/age-verification');
         } else {
-          router.push('/dashboard/student');
+          console.log('[DEBUG] Redirecting to student dashboard');
+          window.location.replace('/dashboard/student');
         }
       } else if (primaryRole === 'teacher') {
-        router.push('/teacher/dashboard');
+        console.log('[DEBUG] Redirecting to teacher dashboard');
+        window.location.replace('/teacher/dashboard');
       } else if (primaryRole === 'parent') {
-        router.push('/dashboard/parent');
+        console.log('[DEBUG] Redirecting to parent dashboard');
+        window.location.replace('/dashboard/parent');
       } else if (primaryRole === 'admin') {
-        router.push('/admin/users');
+        console.log('[DEBUG] Redirecting to admin users');
+        window.location.replace('/admin/users');
       } else if (primaryRole === 'professional') {
-        router.push('/my-learning/analytics');
+        console.log('[DEBUG] Redirecting to analytics');
+        window.location.replace('/my-learning/analytics');
       } else {
         console.log('Redirecting to dashboard (default)');
-        router.push('/dashboard');
+        window.location.replace('/dashboard');
       }
 
     } catch (error: any) {
-      if (error instanceof z.ZodError) {
+      if (error?.name === 'ZodError' || Array.isArray(error?.errors)) {
         const fieldErrors: Partial<Record<keyof LoginFormData, string>> = {};
-        error.errors.forEach((err) => {
+        error.errors.forEach((err: any) => {
           if (err.path[0]) fieldErrors[err.path[0] as keyof LoginFormData] = err.message;
         });
         setErrors(fieldErrors);
@@ -172,7 +188,7 @@ function LoginForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} method="POST" noValidate className="space-y-6">
       {generalError && (
         <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
           <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
@@ -230,14 +246,20 @@ function LoginForm() {
         {errors.password && <p className="text-xs font-bold text-rose-500 ml-1">{errors.password}</p>}
       </div>
 
-      <div className="flex items-center gap-3 px-1">
-        <Checkbox
-          id="rememberMe"
-          checked={formData.rememberMe}
-          onCheckedChange={(checked) => handleCheckboxChange(checked as boolean)}
-          className="w-5 h-5 rounded-lg border-2 border-slate-200 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 transition-all"
-        />
-        <Label htmlFor="rememberMe" className="text-sm font-bold text-slate-500 cursor-pointer select-none">
+      <div className="flex items-center space-x-3 px-1">
+        <div className="flex items-center">
+          <input
+            id="rememberMe"
+            type="checkbox"
+            checked={formData.rememberMe}
+            onChange={(e) => handleCheckboxChange(e.target.checked)}
+            className="w-5 h-5 rounded border-2 border-slate-200 text-blue-600 focus:ring-blue-500 transition-all cursor-pointer"
+          />
+        </div>
+        <Label
+          htmlFor="rememberMe"
+          className="text-sm font-bold text-slate-500 cursor-pointer select-none py-1"
+        >
           Remember me for 30 days
         </Label>
       </div>

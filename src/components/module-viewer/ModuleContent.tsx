@@ -327,16 +327,35 @@ export function ModuleContent({
                         </h3>
                         <div className="grid gap-3">
                             {supplementaryFiles.map((file) => (
-                                <a
+                                <div
                                     key={file.id}
-                                    href={file.file_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
                                     onClick={async () => {
+                                        // Mark as viewed immediately
                                         await markSupplementaryViewed({ moduleId: module.id, courseId });
                                         setSupplementaryCompleted(true);
+
+                                        // Handle signed URL download
+                                        try {
+                                            const { supabase } = await import('@/lib/supabase/client');
+                                            const { data, error } = await supabase.storage
+                                                .from('course-documents')
+                                                .createSignedUrl(file.file_url, 3600);
+
+                                            if (error) throw error;
+                                            if (!data?.signedUrl) throw new Error('Failed to generate download URL');
+
+                                            const link = document.createElement('a');
+                                            link.href = data.signedUrl;
+                                            link.download = file.file_name;
+                                            document.body.appendChild(link);
+                                            link.click();
+                                            document.body.removeChild(link);
+                                        } catch (error) {
+                                            console.error('Download error:', error);
+                                            toast.error('Failed to download file');
+                                        }
                                     }}
-                                    className="flex items-center gap-4 p-4 bg-white rounded-xl border border-slate-200 hover:border-indigo-300 hover:shadow-md transition-all group"
+                                    className="flex items-center gap-4 p-4 bg-white rounded-xl border border-slate-200 hover:border-indigo-300 hover:shadow-md transition-all group cursor-pointer"
                                 >
                                     <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 group-hover:bg-indigo-50 group-hover:text-indigo-600 transition-colors">
                                         <FileText size={20} />
@@ -352,7 +371,7 @@ export function ModuleContent({
                                     <div className="text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <Download size={18} />
                                     </div>
-                                </a>
+                                </div>
                             ))}
                         </div>
                     </div>

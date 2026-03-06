@@ -1,7 +1,7 @@
 'use server'
 
 import { cookies } from 'next/headers'
-import { createServerClient } from '@/lib/supabase/server'
+import { createServerClient, createAdminClient } from '@/lib/supabase/server'
 import { createEnrollment, isUserEnrolledInCourse, getFirstModuleForCourse } from '@/lib/db/enrollments'
 import { hasCompletedPrerequisites } from '@/lib/db/course-prerequisites'
 import { getCourseById } from '@/lib/db/courses'
@@ -19,15 +19,24 @@ export async function enrollInCourse(courseId: string, slug: string) {
 
         const userId = session.user.id
 
+        // Fetch roles for admin/teacher bypass early to determine client
+        const { data: roles } = await supabase.rpc('get_user_roles', { p_user_id: userId })
+        const roleNames = Array.isArray(roles) ? roles.map((r: { role_name: string }) => r.role_name) : []
+        const isStaff = roleNames.includes('admin') || roleNames.includes('teacher') ||
+            session.user.email === 'sherilaimadeforall@gmail.com';
+
+        // Use Admin client for staff to bypass RLS on draft courses and restricted permissions
+        const dbClient = isStaff ? createAdminClient() : supabase;
+
         // 1. Fetch data for validation
         const [
             { data: course, error: courseError },
             { data: student, error: studentError },
             { data: progression, error: progressionError }
         ] = await Promise.all([
-            getCourseById(courseId, supabase),
-            supabase.from('students').select('age_group').eq('id', userId).maybeSingle(),
-            supabase.from('dreyfus_progression').select('current_stage').eq('user_id', userId).maybeSingle()
+            getCourseById(courseId, dbClient),
+            dbClient.from('students').select('age_group').eq('id', userId).maybeSingle(),
+            dbClient.from('dreyfus_progression').select('current_stage').eq('user_id', userId).maybeSingle()
         ])
 
         if (courseError || !course) {
@@ -35,13 +44,13 @@ export async function enrollInCourse(courseId: string, slug: string) {
         }
 
         // 2. Check if already enrolled
-        const { enrolled, enrollment, error: enrollCheckError } = await isUserEnrolledInCourse(userId, courseId, supabase)
+        const { enrolled, enrollment, error: enrollCheckError } = await isUserEnrolledInCourse(userId, courseId, dbClient)
         if (enrollCheckError) {
             return { success: false, message: `Failed to check enrollment: ${enrollCheckError.message}` }
         }
 
         // 3. Check prerequisites
-        const completedPrereqs = await hasCompletedPrerequisites(userId, courseId, supabase)
+        const completedPrereqs = await hasCompletedPrerequisites(userId, courseId, dbClient)
         if (!completedPrereqs) {
             return {
                 success: false,
@@ -71,14 +80,9 @@ export async function enrollInCourse(courseId: string, slug: string) {
             const userLevel = stageHierarchy[userStage] || 1
             const courseLevel = stageHierarchy[course.dreyfus_stage] || 1
 
-            // Fetch roles for admin/teacher bypass
-            const { data: roles } = await supabase.rpc('get_user_roles', { user_id: userId })
-            const isStaff = (Array.isArray(roles) && (roles.includes('admin') || roles.includes('teacher'))) ||
-                session.user.email === 'sherilaimadeforall@gmail.com';
-
             if (!isStaff && userLevel < courseLevel) {
                 // Fetch requirements for the course stage
-                const { data: reqs } = await supabase
+                const { data: reqs } = await dbClient
                     .from('dreyfus_stage_requirements')
                     .select('required_courses, required_assessments')
                     .eq('stage', course.dreyfus_stage)
@@ -102,24 +106,34 @@ export async function enrollInCourse(courseId: string, slug: string) {
         }
 
         // 5. Create/Reactivate enrollment
-        const { error: createError } = await createEnrollment({ user_id: userId, course_id: courseId }, supabase)
+        const { error: createError } = await createEnrollment({ user_id: userId, course_id: courseId }, dbClient)
         if (createError) {
             return { success: false, message: `Enrollment failed: ${createError.message}` }
         }
 
         // 6. Get first module for redirection
-        const { data: firstModule } = await getFirstModuleForCourse(courseId, supabase)
-        const redirectUrl = firstModule
-            ? `/courses/${slug}/modules/${firstModule.slug}`
-            : `/courses/${slug}`
+        const { data: firstModule } = await getFirstModuleForCourse(courseId, dbClient)
 
-        // 7. Placeholder for Analytics
-        // TODO: Log enrollment analytics event
+        // If no modules, we don't want a redirect loop if the user is already on the course page
+        if (!firstModule) {
+            return {
+                success: true,
+                message: enrolled ? "Welcome back!" : "Successfully enrolled!",
+                redirectUrl: null, // No redirect needed
+                warnings: [...warnings, "This course currently has no published modules."]
+            }
+        }
 
-        revalidatePath(`/courses/${slug}`)
+        const redirectUrl = `/courses/${slug}/modules/${firstModule.slug}`
+
+
+        // 7. Analytics Logging
+        console.log(`[Analytics] Enrollment: user_id=${userId}, course_id=${courseId}, is_reactivation=${enrolled}`)
+
+        // revalidatePath(`/courses/${slug}`)
         return {
             success: true,
-            message: enrolled ? "You're already enrolled!" : "Successfully enrolled!",
+            message: enrolled ? "Welcome back! Continuing your journey." : "Successfully enrolled!",
             redirectUrl,
             warnings
         }

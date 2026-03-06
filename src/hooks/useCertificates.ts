@@ -82,7 +82,12 @@ export function useCertificateVerification(certificateNumber: string) {
         setLoading(true)
         setError(null)
 
-        const cert = await getCertificateByNumber(certificateNumber)
+        // Trim trailing dash if present (legacy generation issue)
+        const cleanNumber = certificateNumber.endsWith('-')
+          ? certificateNumber.slice(0, -1)
+          : certificateNumber
+
+        const cert = await getCertificateByNumber(cleanNumber)
         if (cert) {
           setCertificate(cert)
           setRevoked(cert.is_revoked)

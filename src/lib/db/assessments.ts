@@ -502,13 +502,19 @@ export async function restoreAssessment(
             .from('assessments')
             .update({
                 deleted_at: null,
-                status: 'draft' // Reset to draft for safety
+                status: 'published' // Restore as published for immediate visibility
             })
             .eq('id', assessmentId)
 
         if (error) {
             return { success: false, error: new Error(error.message) }
         }
+
+        // Also restore associated questions
+        await client
+            .from('questions')
+            .update({ deleted_at: null })
+            .eq('assessment_id', assessmentId)
 
         return { success: true, error: null }
     } catch (err) {
@@ -813,6 +819,10 @@ export async function checkCourseAssessmentsPassed(
         const assessments = allAssessments?.filter(a => a.status === 'published') || []
 
         if (assessments.length === 0) {
+            const totalInCourse = allAssessments?.length || 0
+            if (totalInCourse > 0) {
+                console.warn(`checkCourseAssessmentsPassed: Course ${courseId} has ${totalInCourse} assessments but 0 are published.`)
+            }
             return { passedAll: true, totalAssessments: 0, passedCount: 0 }
         }
 

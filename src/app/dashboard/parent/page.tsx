@@ -114,6 +114,39 @@ export default function ParentDashboard() {
         }
     }
 
+    async function handleResendRequest(child: LinkedChild) {
+        setError(null);
+        try {
+            const response = await fetch('/api/parent-child-link/request', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    childEmail: child.childEmail,
+                    relationship: child.relationship || 'parent',
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to resend link request');
+            }
+
+            // Show success modal
+            setModalType('link-request');
+            setModalData({
+                childName: child.childName,
+                childEmail: child.childEmail,
+                linkId: data.linkId,
+            });
+            setModalOpen(true);
+
+            await loadLinkedChildren();
+        } catch (err: any) {
+            setError(err.message || 'Failed to resend link request');
+        }
+    }
+
     async function handleCreateNew(e: React.FormEvent) {
         e.preventDefault();
         setError(null);

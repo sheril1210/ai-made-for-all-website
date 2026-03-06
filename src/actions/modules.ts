@@ -8,7 +8,8 @@ import { getModuleBySlug, getModulesByCourseId, getRegionalContent, getModuleFil
 import { isUserEnrolledInCourse, createEnrollment } from '@/lib/db/enrollments'
 import { getModuleProgress, getCourseProgress, upsertModuleProgress, startLearningSession } from '@/lib/db/progress'
 import { getAssessmentsByCourseId } from '@/lib/db/assessments'
-import { triggerCertificateGeneration } from '@/lib/services/certificate-generation-service'
+import { syncCompletionState } from '@/lib/actions/completion-logic'
+import { isUserStaff } from '@/lib/auth-utils'
 import type { Module, Course, RegionalContent, ModuleFile, ModuleProgress } from '@/types/course'
 import type { Assessment } from '@/types/assessment'
 
@@ -61,30 +62,28 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
         // 2. Check Enrollment
         let { enrolled } = await isUserEnrolledInCourse(user.id, course.id, adminSupabase)
 
-        if (!enrolled) {
-            // Check if Admin to bypass enrollment requirement
-            const { data: roles } = await supabase.rpc('get_user_roles', { user_id: user.id })
-            const isAdmin = (Array.isArray(roles) && roles.includes('admin')) || user.email === 'sherilaimadeforall@gmail.com'
+        // Standardized Staff/Admin check
+        const isStaff = await isUserStaff(user.id, user.email, supabase)
 
-            if (isAdmin) {
-                console.log('[Debug ModuleView] User is Admin, bypassing enrollment check')
-                enrolled = true
-            }
+        if (!enrolled && isStaff) {
+            console.log('[Debug ModuleView] User is Staff, bypassing enrollment check')
+            enrolled = true
         }
 
         if (!enrolled) {
-            console.log('[Debug ModuleView] User not enrolled. Attempting Auto-Enrollment...')
-            // Attempt to auto-enroll (JIT Enrollment) to fix synchronization issues
+            console.log('[Debug ModuleView] User not enrolled. Attempting JIT Auto-Enrollment...')
+            // Use Admin Client for JIT Enrollment to ensure RLS bypass and success
             const { data: newEnrollment, error: enrollError } = await createEnrollment({
                 user_id: user.id,
                 course_id: course.id
-            }, supabase)
+            }, adminSupabase)
 
             if (newEnrollment && !enrollError) {
-                console.log('[Debug ModuleView] Auto-enrollment successful.')
+                console.log('[Debug ModuleView] JIT Enrollment successful.')
                 enrolled = true
+                revalidatePath(`/courses/${courseSlug}/modules`)
             } else {
-                console.error('[Debug ModuleView] Auto-enrollment failed:', enrollError)
+                console.error('[Debug ModuleView] JIT Enrollment failed:', enrollError)
                 return { data: null, error: 'Not enrolled', redirect: `/courses/${courseSlug}` }
             }
         }
@@ -282,48 +281,8 @@ export async function markModuleCompleteAction(userId: string, moduleId: string,
 
         if (error) throw error
 
-        // 5. Recalculate and update course progress using robust RPC
-        const { data: verifiedProgress, error: rpcError } = await supabase.rpc('get_course_progress', {
-            p_user_id: user.id,
-            p_course_id: courseId
-        });
-
-        if (rpcError) {
-            console.error('[Progress Sync] RPC Error:', rpcError);
-        }
-
-        const progressPercent = verifiedProgress ?? 0;
-        const isActuallyComplete = progressPercent === 100;
-
-        console.log(`[Progress Sync] Course ${courseId}:`)
-        console.log(`- Verified Progress (RPC): ${progressPercent}%`)
-        console.log(`- Is Actually Complete: ${isActuallyComplete}`)
-
-        await supabase
-            .from('enrollments')
-            .update({
-                progress_percentage: progressPercent,
-                last_accessed_at: new Date().toISOString(),
-                ...(isActuallyComplete
-                    ? { completed_at: new Date().toISOString(), status: 'completed' }
-                    : { status: 'active', completed_at: null }) // Revert to active if not truly complete
-            })
-            .eq('user_id', user.id)
-            .eq('course_id', courseId);
-
-        // Story 6.7: Trigger certificate generation upon course completion
-        if (isActuallyComplete) {
-            console.log(`[Progress Sync] Course ${courseId} completed by user ${user.id}. Triggering certificate...`);
-            // Fire and forget or await? Awaiting for better reliability in server actions
-            await triggerCertificateGeneration(
-                user.id,
-                courseId,
-                new Date().toISOString()
-            );
-        }
-
-        // Force refresh all layouts related to courses to unlock next modules globally
-        revalidatePath('/courses', 'layout')
+        // 5. Shared logic to recalculate progress, check assessments, update enrollment and trigger certificates
+        await syncCompletionState(user.id, courseId);
 
         return { success: true, error: null, status: 'completed' }
     } catch (error) {

@@ -17,7 +17,13 @@ import { supabase } from '@/lib/supabase/client'
 
 // Mock Next.js router
 jest.mock('next/navigation', () => ({
-  useRouter: jest.fn(),
+  useRouter: jest.fn(() => ({
+    push: jest.fn(),
+    refresh: jest.fn(),
+  })),
+  useSearchParams: jest.fn(() => ({
+    get: jest.fn(),
+  })),
 }))
 
 // Mock Supabase client
@@ -36,7 +42,14 @@ describe('LoginPage', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    ;(useRouter as jest.Mock).mockReturnValue({ push: mockPush })
+      ; (useRouter as jest.Mock).mockReturnValue({
+        push: mockPush,
+        refresh: jest.fn(),
+      })
+
+    // Mock window.location
+    delete (window as any).location
+    window.location = { ...window.location, href: '', assign: jest.fn(), replace: jest.fn((url) => { (window.location as any).href = url }) } as any
   })
 
   describe('Rendering', () => {
@@ -71,14 +84,12 @@ describe('LoginPage', () => {
       const user = userEvent.setup()
       render(<LoginPage />)
 
-      const emailInput = screen.getByLabelText(/email address/i)
-      await user.type(emailInput, 'invalid-email')
-
-      const submitButton = screen.getByRole('button', { name: /log in/i })
-      await user.click(submitButton)
+      await user.type(screen.getByLabelText(/email address/i), 'not-an-email')
+      await user.type(screen.getByLabelText(/^password$/i), 'Password123')
+      await user.click(screen.getByRole('button', { name: /log in/i }))
 
       await waitFor(() => {
-        expect(screen.getByText(/invalid email format/i)).toBeInTheDocument()
+        expect(screen.getByLabelText(/email address/i)).toHaveAttribute('aria-invalid', 'true')
       })
     })
 
@@ -103,54 +114,54 @@ describe('LoginPage', () => {
       const user = userEvent.setup()
       const mockUserId = '123e4567-e89b-12d3-a456-426614174000'
 
-      ;(supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
-        data: {
-          user: { id: mockUserId },
-        },
-        error: null,
-      })
+        ; (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+          data: {
+            user: { id: mockUserId },
+          },
+          error: null,
+        })
 
-      ;(supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'profiles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: { id: mockUserId, full_name: 'John Doe', deleted_at: null },
-                  error: null,
-                }),
-              }),
-            }),
-          }
-        }
-        if (table === 'profile_roles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                is: jest.fn().mockResolvedValue({
-                  data: [{ role_name: 'student' }],
-                  error: null,
-                }),
-              }),
-            }),
-          }
-        }
-        if (table === 'students') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                is: jest.fn().mockReturnValue({
+        ; (supabase.from as jest.Mock).mockImplementation((table: string) => {
+          if (table === 'profiles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
                   single: jest.fn().mockResolvedValue({
-                    data: { id: mockUserId, age_group: '14-17' },
+                    data: { id: mockUserId, full_name: 'John Doe', deleted_at: null },
                     error: null,
                   }),
                 }),
               }),
-            }),
+            }
           }
-        }
-        return {}
-      })
+          if (table === 'profile_roles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  is: jest.fn().mockResolvedValue({
+                    data: [{ roles: { name: 'student' } }],
+                    error: null,
+                  }),
+                }),
+              }),
+            }
+          }
+          if (table === 'students') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  is: jest.fn().mockReturnValue({
+                    single: jest.fn().mockResolvedValue({
+                      data: { id: mockUserId, age_group: '14-17' },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            }
+          }
+          return {}
+        })
 
       render(<LoginPage />)
 
@@ -159,7 +170,7 @@ describe('LoginPage', () => {
       await user.click(screen.getByRole('button', { name: /log in/i }))
 
       await waitFor(() => {
-        expect(mockPush).toHaveBeenCalledWith('/dashboard/student')
+        expect(window.location.href).toBe('/dashboard/student')
       })
     })
 
@@ -167,40 +178,40 @@ describe('LoginPage', () => {
       const user = userEvent.setup()
       const mockUserId = '123e4567-e89b-12d3-a456-426614174000'
 
-      ;(supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
-        data: {
-          user: { id: mockUserId },
-        },
-        error: null,
-      })
+        ; (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+          data: {
+            user: { id: mockUserId },
+          },
+          error: null,
+        })
 
-      ;(supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'profiles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: { id: mockUserId, full_name: 'Jane Teacher', deleted_at: null },
-                  error: null,
+        ; (supabase.from as jest.Mock).mockImplementation((table: string) => {
+          if (table === 'profiles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  single: jest.fn().mockResolvedValue({
+                    data: { id: mockUserId, full_name: 'Jane Teacher', deleted_at: null },
+                    error: null,
+                  }),
                 }),
               }),
-            }),
+            }
           }
-        }
-        if (table === 'profile_roles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                is: jest.fn().mockResolvedValue({
-                  data: [{ role_name: 'teacher' }],
-                  error: null,
+          if (table === 'profile_roles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  is: jest.fn().mockResolvedValue({
+                    data: [{ roles: { name: 'teacher' } }],
+                    error: null,
+                  }),
                 }),
               }),
-            }),
+            }
           }
-        }
-        return {}
-      })
+          return {}
+        })
 
       render(<LoginPage />)
 
@@ -209,7 +220,7 @@ describe('LoginPage', () => {
       await user.click(screen.getByRole('button', { name: /log in/i }))
 
       await waitFor(() => {
-        expect(mockPush).toHaveBeenCalledWith('/dashboard/teacher')
+        expect(window.location.href).toBe('/teacher/dashboard')
       })
     })
   })
@@ -218,10 +229,10 @@ describe('LoginPage', () => {
     it('displays error for invalid credentials', async () => {
       const user = userEvent.setup()
 
-      ;(supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
-        data: { user: null },
-        error: { message: 'Invalid login credentials' },
-      })
+        ; (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+          data: { user: null },
+          error: { message: 'Invalid login credentials' },
+        })
 
       render(<LoginPage />)
 
@@ -238,32 +249,32 @@ describe('LoginPage', () => {
       const user = userEvent.setup()
       const mockUserId = '123e4567-e89b-12d3-a456-426614174000'
 
-      ;(supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
-        data: {
-          user: { id: mockUserId },
-        },
-        error: null,
-      })
+        ; (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+          data: {
+            user: { id: mockUserId },
+          },
+          error: null,
+        })
 
-      ;(supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'profiles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: {
-                    id: mockUserId,
-                    full_name: 'Deactivated User',
-                    deleted_at: '2025-01-01T00:00:00Z',
-                  },
-                  error: null,
+        ; (supabase.from as jest.Mock).mockImplementation((table: string) => {
+          if (table === 'profiles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  single: jest.fn().mockResolvedValue({
+                    data: {
+                      id: mockUserId,
+                      full_name: 'Deactivated User',
+                      deleted_at: '2025-01-01T00:00:00Z',
+                    },
+                    error: null,
+                  }),
                 }),
               }),
-            }),
+            }
           }
-        }
-        return {}
-      })
+          return {}
+        })
 
       render(<LoginPage />)
 
@@ -281,66 +292,71 @@ describe('LoginPage', () => {
       const user = userEvent.setup()
       const mockUserId = '123e4567-e89b-12d3-a456-426614174000'
 
-      ;(supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
-        data: {
-          user: { id: mockUserId },
-        },
-        error: null,
-      })
+        ; (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+          data: {
+            user: { id: mockUserId },
+          },
+          error: null,
+        })
 
-      ;(supabase.from as jest.Mock).mockImplementation((table: string) => {
-        if (table === 'profiles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: { id: mockUserId, full_name: 'Young Student', deleted_at: null },
-                  error: null,
-                }),
-              }),
-            }),
-          }
-        }
-        if (table === 'profile_roles') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                is: jest.fn().mockResolvedValue({
-                  data: [{ role_name: 'student' }],
-                  error: null,
-                }),
-              }),
-            }),
-          }
-        }
-        if (table === 'students') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                is: jest.fn().mockReturnValue({
+        ; (supabase.from as jest.Mock).mockImplementation((table: string) => {
+          if (table === 'profiles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
                   single: jest.fn().mockResolvedValue({
-                    data: { id: mockUserId, age_group: '10-13' },
+                    data: {
+                      id: mockUserId,
+                      full_name: 'Young Student',
+                      deleted_at: null,
+                      account_status: 'pending_parental_consent'
+                    },
                     error: null,
                   }),
                 }),
               }),
-            }),
+            }
           }
-        }
-        if (table === 'parental_consents') {
-          return {
-            select: jest.fn().mockReturnValue({
-              eq: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: { consent_given_at: null },
-                  error: null,
+          if (table === 'profile_roles') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  is: jest.fn().mockResolvedValue({
+                    data: [{ roles: { name: 'student' } }],
+                    error: null,
+                  }),
                 }),
               }),
-            }),
+            }
           }
-        }
-        return {}
-      })
+          if (table === 'students') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  is: jest.fn().mockReturnValue({
+                    single: jest.fn().mockResolvedValue({
+                      data: { id: mockUserId, age_group: '10-13' },
+                      error: null,
+                    }),
+                  }),
+                }),
+              }),
+            }
+          }
+          if (table === 'parental_consents') {
+            return {
+              select: jest.fn().mockReturnValue({
+                eq: jest.fn().mockReturnValue({
+                  single: jest.fn().mockResolvedValue({
+                    data: { consent_given_at: null },
+                    error: null,
+                  }),
+                }),
+              }),
+            }
+          }
+          return {}
+        })
 
       render(<LoginPage />)
 
@@ -349,8 +365,7 @@ describe('LoginPage', () => {
       await user.click(screen.getByRole('button', { name: /log in/i }))
 
       await waitFor(() => {
-        expect(screen.getByText(/your account is pending parental consent/i)).toBeInTheDocument()
-        expect(supabase.auth.signOut).toHaveBeenCalled()
+        expect(window.location.href).toBe('/consent-pending')
       })
     })
   })

@@ -1,11 +1,14 @@
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
+export const dynamic = 'force-dynamic'
+
+import { createRouteHandlerClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import { getLearningStats } from '@/lib/db/history'
 
 export async function GET(request: Request) {
     try {
-        const supabase = createRouteHandlerClient({ cookies })
+        const cookieStore = cookies()
+        const supabase = createRouteHandlerClient(cookieStore)
         const { data: { session } } = await supabase.auth.getSession()
 
         if (!session) {

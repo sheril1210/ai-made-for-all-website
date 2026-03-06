@@ -69,6 +69,13 @@ const envSchema = z.object({
     .string()
     .optional(),
 
+  // SMTP Configuration (Optional)
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.string().optional().transform((val) => (val ? parseInt(val, 10) : undefined)),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
+
   // Logging Configuration
   LOG_LEVEL: z
     .enum(['debug', 'info', 'warn', 'error'])
@@ -180,6 +187,11 @@ export const {
   LOG_LEVEL,
   ENABLE_DEBUG_LOGGING,
   RESEND_API_KEY,
+  SMTP_HOST,
+  SMTP_PORT,
+  SMTP_USER,
+  SMTP_PASSWORD,
+  SMTP_FROM,
 } = env;
 
 /**
@@ -212,8 +224,14 @@ export function isDevelopment(): boolean {
  * Returns Vercel URL if available, otherwise falls back to localhost
  */
 export function getDeploymentUrl(): string {
+  // 1. Use NEXT_PUBLIC_SITE_URL if available (Production domain or local tunnel)
   if (NEXT_PUBLIC_SITE_URL) {
     return NEXT_PUBLIC_SITE_URL.endsWith('/') ? NEXT_PUBLIC_SITE_URL.slice(0, -1) : NEXT_PUBLIC_SITE_URL;
+  }
+
+  // 2. Fall back to Vercel auto-injected URLs (Preview/Branch deployments)
+  if (VERCEL_URL) {
+    return `https://${VERCEL_URL}`;
   }
 
   // Safe client-side fallback
@@ -221,15 +239,14 @@ export function getDeploymentUrl(): string {
     return window.location.origin;
   }
 
-  if (VERCEL_URL) {
-    return `https://${VERCEL_URL}`;
-  }
+  // Env-specific defaults
   if (NODE_ENV === 'production') {
     return 'https://ai-made-for-all.com';
   }
   if (NODE_ENV === 'staging') {
     return 'https://staging.ai-made-for-all.com';
   }
+
   return 'http://localhost:3000';
 }
 
@@ -256,10 +273,17 @@ export function isRateLimitingConfigured(): boolean {
 }
 
 /**
- * Check if email service is configured
+ * Check if email service is configured (either Resend or SMTP)
  */
 export function isEmailConfigured(): boolean {
-  return Boolean(RESEND_API_KEY);
+  return Boolean(RESEND_API_KEY) || isSmtpConfigured();
+}
+
+/**
+ * Check if SMTP is configured
+ */
+export function isSmtpConfigured(): boolean {
+  return Boolean(SMTP_HOST && SMTP_PORT && SMTP_USER && SMTP_PASSWORD);
 }
 
 /**

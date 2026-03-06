@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
+import { getDeploymentUrl } from '@/lib/env';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,7 +34,7 @@ export default function ResetPasswordPage() {
     try {
       const validated = resetRequestSchema.parse({ email });
 
-      const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      const baseUrl = getDeploymentUrl();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(validated.email, {
         redirectTo: `${baseUrl}/update-password`,
       });

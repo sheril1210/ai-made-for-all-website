@@ -1,0 +1,93 @@
+﻿
+> ai-made-for-all@0.1.0 build
+> next build
+
+  Γû▓ Next.js 14.2.35
+  - Environments: .env.local, .env
+
+   Creating an optimized production build ...
+node.exe :  ΓÜá Compiled with warnings
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Users\SHERIL 
+I\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( ΓÜá Compi 
+   led with warnings:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+./src/app/api/parent/activity/qa/route.ts
+Attempted import error: 'getProfile' is not exported 
+from '@/lib/db/queries' (imported as 'getProfile').
+
+Import trace for requested module:
+./src/app/api/parent/activity/qa/route.ts
+
+./src/app/api/qa/moderation/route.ts
+Attempted import error: 'getUserRole' is not exported 
+from '@/lib/db/queries' (imported as 'getUserRole').
+
+Import trace for requested module:
+./src/app/api/qa/moderation/route.ts
+
+./src/app/api/qa/moderation/route.ts
+Attempted import error: 'getUserRole' is not exported 
+from '@/lib/db/queries' (imported as 'getUserRole').
+
+Import trace for requested module:
+./src/app/api/qa/moderation/route.ts
+
+./src/app/api/qa/questions/route.ts
+Attempted import error: 'getProfile' is not exported 
+from '@/lib/db/queries' (imported as 'getProfile').
+
+Import trace for requested module:
+./src/app/api/qa/questions/route.ts
+
+./src/app/api/qa/replies/route.ts
+Attempted import error: 'getProfile' is not exported 
+from '@/lib/db/queries' (imported as 'getProfile').
+
+Import trace for requested module:
+./src/app/api/qa/replies/route.ts
+
+./src/app/courses/page.tsx
+Attempted import error: 'supabase' is not exported from 
+'@/lib/supabase/server' (imported as 'supabase').
+
+Import trace for requested module:
+./src/app/courses/page.tsx
+
+./src/lib/sanitization.ts
+Attempted import error: 'bad-words' does not contain a 
+default export (imported as 'BadWords').
+
+Import trace for requested module:
+./src/lib/sanitization.ts
+./src/lib/db/qa.ts
+./src/app/api/qa/moderation/route.ts
+
+ Γ£ô Compiled successfully
+   Linting and checking validity of types ...
+ Γ¿» ESLint: Invalid Options: - Unknown options: 
+useEslintrc, extensions - 'extensions' has been removed.
+Failed to compile.
+
+./src/app/admin/analytics/page.tsx:30:20
+Type error: Expected 2-3 arguments, but got 0.
+
+[0m [90m 28 |[39m[0m
+[0m [90m 29 |[39m [36mexport[39m [36mdefault[39m 
+[36masync[39m [36mfunction[39m 
+[33mAdminAnalyticsDashboardPage[39m() {[0m
+[0m[31m[1m>[22m[39m[90m 30 |[39m   
+[36mconst[39m supabase [33m=[39m 
+createClient()[33m;[39m[0m
+[0m [90m    |[39m                    
+[31m[1m^[22m[39m[0m
+[0m [90m 31 |[39m[0m
+[0m [90m 32 |[39m   [90m// Get current user[39m[0m
+[0m [90m 33 |[39m   [36mconst[39m {[0m
+Next.js build worker exited with code: 1 and signal: 
+null

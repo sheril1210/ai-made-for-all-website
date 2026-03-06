@@ -128,6 +128,22 @@ export default function SignupPage() {
           })
       }
 
+      // Step 4: Send welcome email (via internal API to keep SMTP safe)
+      try {
+        await fetch('/api/auth/welcome', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: validatedData.email,
+            name: validatedData.fullName,
+            role: validatedData.role,
+          }),
+        });
+      } catch (emailErr) {
+        // We don't block the signup if the welcome email fails, but we log it
+        console.error('Failed to send welcome email:', emailErr);
+      }
+
       // Redirect based on role
       if (validatedData.role === 'student') {
         router.push('/onboarding/age-verification')

@@ -66,14 +66,14 @@ export default async function Home() {
                   </form>
                 </>
               ) : (
-                <>
-                  <Link href="/login" data-testid="signin-link" className="text-sm font-medium text-neutral-600 hover:text-blue-600 transition-colors">
-                    Sign In
+                <div className="flex items-center gap-4">
+                  <Link href="/login" data-testid="signin-link">
+                    <Button variant="ghost" size="sm" className="text-neutral-600 hover:text-blue-600">Login</Button>
                   </Link>
                   <Link href="/signup">
                     <Button variant="default" size="sm">Get Started Free</Button>
                   </Link>
-                </>
+                </div>
               )}
             </nav>
             <div className="md:hidden flex items-center gap-2">
@@ -100,7 +100,7 @@ export default async function Home() {
                 </Link>
               ) : (
                 <Link href="/login">
-                  <Button variant="outline" size="sm">Sign In</Button>
+                  <Button variant="outline" size="sm">Login</Button>
                 </Link>
               )}
             </div>
@@ -125,12 +125,19 @@ export default async function Home() {
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
                 <Link href={session ? "/dashboard" : "/signup"}>
-                  <Button size="lg" className="bg-white text-blue-600 hover:bg-neutral-100">
+                  <Button size="lg" className="bg-white text-blue-600 hover:bg-neutral-100 font-bold">
                     {session ? "View Dashboard" : "Start Learning Free"}
                   </Button>
                 </Link>
+                {!session && (
+                  <Link href="/login">
+                    <Button size="lg" variant="outline" className="border-white text-white hover:bg-white hover:text-blue-600 font-bold transition-colors">
+                      Login
+                    </Button>
+                  </Link>
+                )}
                 <Link href="/courses">
-                  <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10">
+                  <Button size="lg" variant="outline" className={`border-white text-white hover:bg-white hover:text-blue-600 font-bold transition-colors ${session ? '' : 'sm:hidden md:flex'}`}>
                     Explore Courses
                   </Button>
                 </Link>
