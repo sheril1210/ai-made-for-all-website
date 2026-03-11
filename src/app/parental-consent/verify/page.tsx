@@ -11,8 +11,16 @@ import { Card, CardContent } from '@/components/ui/card';
 
 function ParentalConsentVerifyContent() {
   const searchParams = useSearchParams();
+  const token = searchParams.get('token');
   const successParam = searchParams.get('success') === 'true';
   const errorParam = searchParams.get('error');
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [consentData, setConsentData] = useState<any>(null);
+  const [success, setSuccess] = useState(false);
+  const [parentName, setParentName] = useState('');
+  const [consentChecked, setConsentChecked] = useState(false);
 
   useEffect(() => {
     if (token) {
