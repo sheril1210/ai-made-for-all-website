@@ -5,8 +5,8 @@
  * High-end redesign for setting a new password.
  */
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,20 @@ const passwordSchema = z.string()
   .regex(/[^a-zA-Z0-9]/, 'Password must contain at least one special character');
 
 export default function UpdatePasswordPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#F8FAFF] flex flex-col items-center justify-center p-6">
+        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+      </div>
+    }>
+      <UpdatePasswordContent />
+    </Suspense>
+  );
+}
+
+function UpdatePasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -51,25 +64,47 @@ export default function UpdatePasswordPage() {
     // Essential for Supabase password reset - check if there's an active session
     // or a hash in the URL (handled by Supabase client automatically)
     const checkSession = async () => {
+      const code = searchParams.get('code');
+      const hash = typeof window !== 'undefined' ? window.location.hash : '';
+
       // Development Bypass: If we see the test token, don't show the error
-      if (typeof window !== 'undefined' && window.location.hash.includes('dev_test_token')) {
+      if (hash.includes('dev_test_token') || code === 'dev_test_token') {
         return;
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        // If no session, they might have landed here without a link
-        // We'll give it a moment as hash parsing might be async
-        setTimeout(async () => {
-          const { data: { session: retrySession } } = await supabase.auth.getSession();
-          if (!retrySession && !window.location.hash.includes('dev_test_token')) {
-            setError('Invalid or expired reset link. Please request a new one.');
-          }
-        }, 1000);
+      console.log('[AUTH_DEBUG] Checking session logic...', { hasCode: !!code, hasHash: !!hash });
+
+      // 1. Handle PKCE code exchange if present
+      if (code) {
+        console.log('[AUTH_DEBUG] Exchanging code for session...');
+        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (exchangeError) {
+          console.error('[AUTH_DEBUG] Code exchange error:', exchangeError.message);
+          setError('Invalid or expired reset link. Please try again.');
+          return;
+        }
       }
+
+      // 2. Check for existing session (Supabase might have already picked up the hash)
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session) {
+        console.log('[AUTH_DEBUG] Active session found.');
+        return;
+      }
+
+      // 3. Fallback: give it a moment as hash parsing might be async in some environments
+      setTimeout(async () => {
+        const { data: { session: retrySession } } = await supabase.auth.getSession();
+        if (!retrySession && !window.location.hash.includes('dev_test_token')) {
+          console.error('[AUTH_DEBUG] No session found after retry.');
+          setError('Invalid or expired reset link. Please request a new one.');
+        }
+      }, 1500);
     };
+
     checkSession();
-  }, []);
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
           
           // Fallback redirect
           const fallbackTimeout = setTimeout(() => {
-            window.location.href = "${target}";
+            window.location.href = "${target}" + window.location.hash;
           }, 5000);
 
           // Attempt to establish bypass state via headers
@@ -112,7 +112,7 @@ export async function GET(request: NextRequest) {
           ]).finally(() => {
             // Short delay to ensure cookies are processed
             setTimeout(() => {
-              window.location.href = "${target}";
+              window.location.href = "${target}" + window.location.hash;
             }, 500);
           });
         </script>
