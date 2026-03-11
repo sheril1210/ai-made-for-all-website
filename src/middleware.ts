@@ -225,7 +225,7 @@ export async function middleware(request: NextRequest) {
       }
 
       // 3. COPPA Compliance: Explicit check for students strictly UNDER 13
-      if (roles.includes('student') && status !== 'active') {
+      if (roles.includes('student')) {
         const { data: studentData } = await supabase
           .from('students')
           .select('age_group')
