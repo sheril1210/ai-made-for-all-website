@@ -61,9 +61,22 @@ function UpdatePasswordContent() {
   }, [password, confirmPassword]);
 
   useEffect(() => {
-    // Essential for Supabase password reset - check if there's an active session
-    // or a hash in the URL (handled by Supabase client automatically)
-    const checkSession = async () => {
+    let isMounted = true;
+    let timeoutId: NodeJS.Timeout;
+
+    // Listen for auth state changes (Supabase emits PASSWORD_RECOVERY or SIGNED_IN)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log(`[AUTH_DEBUG] Auth event: ${event}`, { hasSession: !!session });
+      if (session && (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY')) {
+        if (isMounted) {
+          setError('');
+          console.log('[AUTH_DEBUG] Valid recovery session detected via listener.');
+          if (timeoutId) clearTimeout(timeoutId);
+        }
+      }
+    });
+
+    const verifySession = async () => {
       const code = searchParams.get('code');
       const hash = typeof window !== 'undefined' ? window.location.hash : '';
 
@@ -72,38 +85,45 @@ function UpdatePasswordContent() {
         return;
       }
 
-      console.log('[AUTH_DEBUG] Checking session logic...', { hasCode: !!code, hasHash: !!hash });
+      console.log('[AUTH_DEBUG] Starting verification...', { hasCode: !!code, hasHash: !!window.location.hash });
 
-      // 1. Handle PKCE code exchange if present
+      // 1. Check if we already have a session (might be from cookies or previously parsed hash)
+      const { data: { session: initialSession } } = await supabase.auth.getSession();
+      if (initialSession) {
+        console.log('[AUTH_DEBUG] Initial session found.');
+        return;
+      }
+
+      // 2. Handle PKCE code exchange if present
       if (code) {
-        console.log('[AUTH_DEBUG] Exchanging code for session...');
+        console.log('[AUTH_DEBUG] Exchanging PKCE code...');
         const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
         if (exchangeError) {
-          console.error('[AUTH_DEBUG] Code exchange error:', exchangeError.message);
-          setError('Invalid or expired reset link. Please try again.');
+          console.error('[AUTH_DEBUG] PKCE Error:', exchangeError.message);
+          if (isMounted) setError('This reset link is invalid or has already been used.');
           return;
         }
       }
 
-      // 2. Check for existing session (Supabase might have already picked up the hash)
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (session) {
-        console.log('[AUTH_DEBUG] Active session found.');
-        return;
-      }
-
-      // 3. Fallback: give it a moment as hash parsing might be async in some environments
-      setTimeout(async () => {
-        const { data: { session: retrySession } } = await supabase.auth.getSession();
-        if (!retrySession && !window.location.hash.includes('dev_test_token')) {
-          console.error('[AUTH_DEBUG] No session found after retry.');
-          setError('Invalid or expired reset link. Please request a new one.');
+      // 3. Fallback: Wait for Supabase to finish parsing the hash or for the listener to fire
+      timeoutId = setTimeout(async () => {
+        const { data: { session: finalSession } } = await supabase.auth.getSession();
+        if (!finalSession && !window.location.hash.includes('dev_test_token')) {
+          console.error('[AUTH_DEBUG] Final session check failed.');
+          if (isMounted) {
+            setError('Invalid or expired reset link. Please request a new one.');
+          }
         }
-      }, 1500);
+      }, 3000); // Increased to 3s for mobile/slow connections
     };
 
-    checkSession();
+    verifySession();
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+      if (timeoutId) clearTimeout(timeoutId);
+    };
   }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {

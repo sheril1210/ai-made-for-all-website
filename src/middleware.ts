@@ -20,6 +20,7 @@ const PUBLIC_ROUTES = [
   '/parent-child-link/accept',
   '/parental-consent/verify',
   '/api/localtunnel-bypass',
+  '/update-password',
 ]
 
 // Routes that MUST have authentication
