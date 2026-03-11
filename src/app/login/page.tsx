@@ -63,16 +63,33 @@ function LoginForm() {
 
     try {
       const validatedData = loginSchema.parse(formData);
+      const normalizedEmail = validatedData.email.toLowerCase().trim();
+
+      console.log('[DEBUG] Attempting login for:', normalizedEmail);
 
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: validatedData.email,
+        email: normalizedEmail,
         password: validatedData.password,
       });
 
       if (authError || !authData.user) {
-        console.error('Auth error:', authError);
-        // Security: Generic error message to prevent account enumeration
-        setGeneralError('Invalid email or password');
+        console.error('[DEBUG] Supabase Auth Error:', {
+          message: authError?.message,
+          status: (authError as any)?.status,
+          code: (authError as any)?.code,
+          name: authError?.name
+        });
+        // Provide more specific feedback for common issues while keeping generic error for security when appropriate
+        if (authError?.message?.includes('Email not confirmed')) {
+          setGeneralError('Please confirm your email address to continue learning.');
+        } else if (authError?.message?.includes('Invalid login credentials')) {
+          setGeneralError('Invalid email or password');
+        } else {
+          // Show the actual error message and code for other issues
+          const diagnosticInfo = authError?.code ? ` [Code: ${authError.code}]` : '';
+          setGeneralError(`${authError?.message || 'Invalid email or password'}${diagnosticInfo}`);
+          console.error('[CRITICAL] Unexpected Auth Error:', authError);
+        }
         setIsLoading(false);
         return;
       }
@@ -152,6 +169,27 @@ function LoginForm() {
           console.log('[DEBUG] Redirecting to age-verification');
           window.location.replace('/onboarding/age-verification');
         } else {
+          // Additional check for students under 13: verify consent
+          const { data: studentData } = await supabase
+            .from('students')
+            .select('age_group')
+            .eq('id', authData.user.id)
+            .single();
+
+          if (studentData?.age_group === '10-13') {
+            const { data: consentData } = await supabase
+              .from('parental_consents')
+              .select('consent_given_at')
+              .eq('student_id', authData.user.id)
+              .maybeSingle();
+
+            if (!consentData?.consent_given_at) {
+              console.log('[DEBUG] Student < 13 without verified consent. Redirecting to pending.');
+              window.location.replace('/consent-pending');
+              return;
+            }
+          }
+
           console.log('[DEBUG] Redirecting to student dashboard');
           window.location.replace('/dashboard/student');
         }

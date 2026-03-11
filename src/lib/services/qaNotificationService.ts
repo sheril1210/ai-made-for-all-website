@@ -77,7 +77,7 @@ export async function triggerQuestionNotifications(
 
         // 5. Unique IDs and trigger notifications
         const uniqueTeacherIds = Array.from(new Set(finalTeacherIds));
-        const notificationLink = `/teacher/qa-moderation?courseId=${courseId}`;
+        const notificationLink = `/teacher/moderation?courseId=${courseId}`;
 
         console.log(`[QA Notification] Sending to ${uniqueTeacherIds.length} users`);
 

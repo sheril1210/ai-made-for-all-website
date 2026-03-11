@@ -14,7 +14,7 @@
 
 import { createAdminClient } from '@/lib/supabase/server';
 
-export type NotificationType = 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system' | 'question_reply' | 'reply_helpful' | 'question_upvote';
+export type NotificationType = 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system' | 'question_reply' | 'reply_helpful' | 'question_upvote' | 'content_moderated';
 
 export interface NotificationPayload {
   userId: string;
@@ -646,6 +646,74 @@ export async function notifyQuestionUpvote(
     body: `Congratulations! Your question "${truncateText(questionTitle, 50)}" is popular.`,
     linkUrl,
     sendEmail: false,
+  });
+}
+
+/**
+ * Create notification for content approved (Student FR107)
+ *
+ * @param userId - Content author ID
+ * @param contentType - Type of content (question/reply)
+ * @param linkUrl - Link to the content
+ */
+export async function notifyContentApproved(
+  userId: string,
+  contentType: string,
+  linkUrl: string
+): Promise<string | null> {
+  return createNotification({
+    userId,
+    type: 'content_moderated',
+    title: 'Content Approved',
+    body: `Your ${contentType} has been approved and is now visible.`,
+    linkUrl,
+    sendEmail: true,
+  });
+}
+
+/**
+ * Create notification for content rejected (Student FR107)
+ *
+ * @param userId - Content author ID
+ * @param contentType - Type of content (question/reply)
+ * @param reason - Rejection reason
+ * @param linkUrl - Link to Q&A section
+ */
+export async function notifyContentRejected(
+  userId: string,
+  contentType: string,
+  reason: string,
+  linkUrl: string
+): Promise<string | null> {
+  return createNotification({
+    userId,
+    type: 'content_moderated',
+    title: 'Content Not Approved',
+    body: `Your ${contentType} was not approved. Reason: ${reason}`,
+    linkUrl,
+    sendEmail: true,
+  });
+}
+
+/**
+ * Create notification for content removed (Student FR107)
+ *
+ * @param userId - Content author ID
+ * @param contentType - Type of content (question/reply)
+ * @param linkUrl - Link to Q&A section
+ */
+export async function notifyContentRemoved(
+  userId: string,
+  contentType: string,
+  linkUrl: string
+): Promise<string | null> {
+  return createNotification({
+    userId,
+    type: 'content_moderated',
+    title: 'Content Removed',
+    body: `Your ${contentType} was removed due to community flags.`,
+    linkUrl,
+    sendEmail: true,
   });
 }
 

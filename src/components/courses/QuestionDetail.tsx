@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { QAQuestion, QAReply } from '@/types/qa'
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -19,6 +19,11 @@ import {
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
 import Link from 'next/link'
+import { FlagModal } from './FlagModal'
+import {
+    AlertTriangle,
+    Flag,
+} from 'lucide-react'
 import {
     upvoteQuestionAction,
     upvoteReplyAction,
@@ -34,6 +39,7 @@ interface QuestionDetailProps {
     myPendingReplies?: any[]
     currentUserId?: string
     isTeacher?: boolean
+    initialReportedIds?: string[]
 }
 
 export function QuestionDetail({
@@ -43,7 +49,8 @@ export function QuestionDetail({
     replies: initialReplies,
     myPendingReplies: initialMyPendingReplies,
     currentUserId,
-    isTeacher
+    isTeacher,
+    initialReportedIds
 }: QuestionDetailProps) {
     const [replies, setReplies] = useState(initialReplies)
     const [myReplies, setMyReplies] = useState(initialMyPendingReplies || [])
@@ -52,6 +59,21 @@ export function QuestionDetail({
     const [questionUpvotes, setQuestionUpvotes] = useState(question.upvotes)
     const [hasUpvotedQuestion, setHasUpvotedQuestion] = useState(question.hasUpvoted || false)
     const [isAnswered, setIsAnswered] = useState(question.is_answered)
+
+    // Flagging state
+    const [isFlagModalOpen, setIsFlagModalOpen] = useState(false)
+    const [flagTarget, setFlagTarget] = useState<{ type: 'question' | 'reply', id: string } | null>(null)
+    const [reportedIds, setReportedIds] = useState<Set<string>>(new Set(initialReportedIds || []))
+
+    // Handle state sync if props change without unmount (fallback)
+    useEffect(() => {
+        setReportedIds(new Set(initialReportedIds || []))
+        setQuestionUpvotes(question.upvotes)
+        setHasUpvotedQuestion(question.hasUpvoted || false)
+        setIsAnswered(question.is_answered)
+        setReplies(initialReplies)
+        setMyReplies(initialMyPendingReplies || [])
+    }, [initialReportedIds, question.id, initialReplies, initialMyPendingReplies])
 
     const handleUpvoteQuestion = async () => {
         if (hasUpvotedQuestion) {
@@ -70,6 +92,12 @@ export function QuestionDetail({
     }
 
     const handleUpvoteReply = async (replyId: string) => {
+        const reply = replies.find(r => r.id === replyId) || myReplies.find(r => r.id === replyId)
+        if (reply?.hasUpvoted) {
+            toast.error('You already upvoted this reply')
+            return
+        }
+
         const result = await upvoteReplyAction(replyId, question.id)
         if (result.success) {
             setReplies((prev: any[]) => prev.map(r =>
@@ -131,7 +159,22 @@ export function QuestionDetail({
     }
 
     const isQuestionAuthor = currentUserId === question.user_id
-    const canMarkHelpful = isTeacher || isQuestionAuthor
+    const canMarkHelpful = isQuestionAuthor
+
+    const handleOpenFlagModal = (type: 'question' | 'reply', id: string) => {
+        if (reportedIds.has(id)) {
+            toast.error('You already reported this content')
+            return
+        }
+        setFlagTarget({ type, id })
+        setIsFlagModalOpen(true)
+    }
+
+    const handleFlagSuccess = () => {
+        if (flagTarget) {
+            setReportedIds(prev => new Set([...prev, flagTarget.id]))
+        }
+    }
 
     return (
         <div className="space-y-12 max-w-5xl mx-auto py-12 px-4 sm:px-6">
@@ -205,6 +248,21 @@ export function QuestionDetail({
                                         Unanswered
                                     </Badge>
                                 )}
+
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        handleOpenFlagModal('question', question.id)
+                                    }}
+                                    disabled={reportedIds.has(question.id)}
+                                    className={`h-12 px-6 rounded-2xl font-black gap-2 transition-all group ${reportedIds.has(question.id) ? 'bg-slate-100 text-slate-400' : 'text-slate-400 hover:text-amber-500 hover:bg-amber-50'}`}
+                                >
+                                    <Flag size={18} className={reportedIds.has(question.id) ? 'fill-current' : 'group-hover:scale-110 transition-transform'} />
+                                    <span className="text-xs uppercase tracking-widest">{reportedIds.has(question.id) ? 'Reported' : 'Report'}</span>
+                                </Button>
                             </div>
                         </div>
 
@@ -238,7 +296,7 @@ export function QuestionDetail({
                             return (
                                 <div
                                     key={reply.id}
-                                    className={`relative overflow-hidden rounded-[2.5rem] sm:rounded-[3.5rem] border-2 p-8 sm:p-12 shadow-sm transition-all hover:shadow-[0_30px_60px_rgba(0,0,0,0.06)] group ${reply.is_helpful ? 'border-emerald-200 bg-emerald-50/20' : 'border-slate-50 bg-white/60 backdrop-blur-sm'}`}
+                                    className={`relative overflow-hidden rounded-[2.5rem] sm:rounded-[3.5rem] border-2 p-8 sm:p-12 shadow-sm transition-all hover:shadow-[0_30px_60px_rgba(0,0,0,0.06)] group ${reply.is_helpful ? 'border-emerald-400 bg-emerald-50/50 ring-4 ring-emerald-500/10' : 'border-slate-50 bg-white/60 backdrop-blur-sm'}`}
                                     style={{ animationDelay: `${idx * 100}ms` }}
                                 >
                                     {reply.is_helpful && (
@@ -262,6 +320,7 @@ export function QuestionDetail({
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => handleUpvoteReply(reply.id)}
+                                                disabled={reply.hasUpvoted}
                                                 className={`h-14 px-5 rounded-2xl font-black gap-3 transition-all shadow-sm ${reply.hasUpvoted ? 'bg-indigo-600 text-white shadow-indigo-200' : 'text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 bg-slate-50'}`}
                                                 aria-label="Upvote this reply"
                                             >
@@ -304,6 +363,21 @@ export function QuestionDetail({
                                                         Mark as Helpful
                                                     </Button>
                                                 )}
+
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={(e) => {
+                                                        e.preventDefault()
+                                                        e.stopPropagation()
+                                                        handleOpenFlagModal('reply', reply.id)
+                                                    }}
+                                                    disabled={reportedIds.has(reply.id)}
+                                                    className={`h-14 px-6 rounded-2xl font-black gap-2 transition-all group ml-auto ${reportedIds.has(reply.id) ? 'bg-slate-50 text-slate-300' : 'text-slate-300 hover:text-amber-500 hover:bg-amber-50'}`}
+                                                >
+                                                    <Flag size={16} className={reportedIds.has(reply.id) ? 'fill-current' : 'group-hover:translate-y-[-2px] transition-transform'} />
+                                                    <span className="text-[10px] uppercase tracking-[0.2em]">{reportedIds.has(reply.id) ? 'Reported' : 'Report'}</span>
+                                                </Button>
                                             </div>
                                         </div>
                                     </div>
@@ -356,6 +430,12 @@ export function QuestionDetail({
                                         <div className="flex flex-wrap items-center justify-between gap-4">
                                             <div className="flex items-center gap-4">
                                                 <span className="font-black text-xl text-slate-900 tracking-tight">{reply.user?.username || 'You'}</span>
+                                                {isTeacher && (
+                                                    <Badge variant="secondary" className="bg-slate-900 text-white border-none flex gap-2 py-2 px-5 rounded-full font-black text-[10px] uppercase tracking-[0.15em] shadow-lg" aria-label="Teacher response">
+                                                        <GraduationCap size={16} />
+                                                        Teacher
+                                                    </Badge>
+                                                )}
                                                 <div className="flex items-center gap-2 text-sm font-bold text-slate-400">
                                                     <Clock size={14} className="text-slate-300" />
                                                     {formatDistanceToNow(new Date(reply.created_at))} ago
@@ -421,6 +501,18 @@ export function QuestionDetail({
                     </div>
                 </div>
             </div>
+
+            {/* Flag Modal */}
+            {flagTarget && (
+                <FlagModal
+                    isOpen={isFlagModalOpen}
+                    onClose={() => setIsFlagModalOpen(false)}
+                    flaggableType={flagTarget.type}
+                    flaggableId={flagTarget.id}
+                    courseId={courseId}
+                    onSuccess={handleFlagSuccess}
+                />
+            )}
         </div>
     )
 }

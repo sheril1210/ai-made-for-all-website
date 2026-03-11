@@ -9,6 +9,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import { getDeploymentUrl } from '@/lib/env';
+import { requestPasswordReset } from '@/actions/auth-actions';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,15 +35,10 @@ export default function ResetPasswordPage() {
     try {
       const validated = resetRequestSchema.parse({ email });
 
-      const baseUrl = getDeploymentUrl();
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(validated.email, {
-        redirectTo: `${baseUrl}/update-password`,
-      });
+      const { success } = await requestPasswordReset(validated.email);
 
-      // Security: We always move to confirmation stage regardless of whether 
-      // the email exists, to prevent account enumeration.
-      if (resetError) {
-        console.error('Reset error:', resetError);
+      if (!success) {
+        console.error('Reset failed');
       }
 
       setStage('confirmation');

@@ -86,12 +86,19 @@ export default function ParentalConsentPage() {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'bypass-tunnel-reminder': 'true'
                 },
                 body: JSON.stringify({
                     studentId: session.user.id,
                     parentEmail: parentEmail,
                 }),
             });
+
+            // Check for localtunnel intercept
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('text/html')) {
+                throw new Error('Connection restricted by secure tunnel. Please try again.');
+            }
 
             const data = await response.json();
 

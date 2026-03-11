@@ -251,7 +251,7 @@ export default function TeacherDashboardPage() {
               className="h-auto py-4 flex flex-col items-center gap-2"
               asChild
             >
-              <Link href="/teacher/qa-moderation">
+              <Link href="/teacher/moderation">
                 <MessageSquare className="h-5 w-5" />
                 Moderate Q&A
               </Link>

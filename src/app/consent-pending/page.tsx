@@ -1,5 +1,7 @@
 'use client';
 
+import { useState, useEffect } from 'react';
+
 import { Shield, Clock, Mail, LogOut } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,9 +11,88 @@ import { useRouter } from 'next/navigation';
 export default function ConsentPendingPage() {
     const router = useRouter();
 
+    const [status, setStatus] = useState<string>('pending_parental_consent');
+    const [checking, setChecking] = useState(true);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        async function getInitialStatus() {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                router.push('/login');
+                return;
+            }
+
+            const { data: profile } = await supabase
+                .from('profiles')
+                .select('account_status')
+                .eq('id', session.user.id)
+                .single();
+
+            if (profile && isMounted) {
+                setStatus(profile.account_status);
+                if (profile.account_status === 'active') {
+                    router.push('/dashboard/student');
+                }
+                setChecking(false);
+            }
+        }
+
+        getInitialStatus();
+
+        // Subscribe to profile changes
+        const setupSubscription = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) return;
+
+            const channel = supabase
+                .channel(`profile-updates-${session.user.id}`)
+                .on(
+                    'postgres_changes',
+                    {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'profiles',
+                        filter: `id=eq.${session.user.id}`,
+                    },
+                    (payload) => {
+                        console.log('[REALTIME] Profile updated:', payload.new);
+                        const newStatus = payload.new.account_status;
+                        if (isMounted) {
+                            setStatus(newStatus);
+                            if (newStatus === 'active') {
+                                router.push('/dashboard/student');
+                            }
+                        }
+                    }
+                )
+                .subscribe();
+
+            return () => {
+                supabase.removeChannel(channel);
+            };
+        };
+
+        const unsubscribePromise = setupSubscription();
+
+        return () => {
+            isMounted = false;
+            unsubscribePromise.then(unsubscribe => unsubscribe && unsubscribe());
+        };
+    }, [router]);
+
     async function handleLogout() {
         await supabase.auth.signOut();
         router.push('/login');
+    }
+
+    if (checking) {
+        return (
+            <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber-500"></div>
+            </div>
+        );
     }
 
     return (

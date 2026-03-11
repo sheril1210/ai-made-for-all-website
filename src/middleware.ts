@@ -19,6 +19,7 @@ const PUBLIC_ROUTES = [
   '/onboarding/verification',
   '/parent-child-link/accept',
   '/parental-consent/verify',
+  '/api/localtunnel-bypass',
 ]
 
 // Routes that MUST have authentication
@@ -52,25 +53,33 @@ export async function middleware(request: NextRequest) {
       console.log(`[DEBUG] Notifications route accessed. Cookies present: ${request.cookies.getAll().length}`);
     }
 
-    // 1. Allow public routes immediately
+    const host = request.headers.get('host') || '';
+    const isLocaltunnel = host.includes('loca.lt');
+
+    // 1. Universally set bypass cookie for localtunnel
+    let response = NextResponse.next();
+    if (isLocaltunnel) {
+      response.cookies.set('bypass-tunnel-reminder', 'true', {
+        path: '/',
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: 'lax', // Use 'lax' for same-site consistency
+        secure: true,
+      });
+    }
+
+    // 2. Handle public routes immediately
     if (isPublicRoute(pathname)) {
       console.log(`[DEBUG] Public route allowed: ${pathname}`);
-      return NextResponse.next();
+      return response;
     }
 
-    // 2. Validate Environment Variables
+    // 3. Validate Environment Variables
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       console.error('Middleware: Missing Supabase environment variables');
-      return NextResponse.next();
+      return response; // Return the response we already created
     }
 
-    let response = NextResponse.next({
-      request: {
-        headers: request.headers,
-      },
-    })
-
-    // Initialize Supabase client for middleware
+    // Initialize Supabase client for middleware - using the existing 'response' variable
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -213,7 +222,33 @@ export async function middleware(request: NextRequest) {
         return response
       }
 
-      // 3. RBAC checks for protected routes
+      // 3. COPPA Compliance: Explicit check for students under 13
+      if (roles.includes('student')) {
+        const { data: studentData } = await supabase
+          .from('students')
+          .select('age_group')
+          .eq('id', user.id)
+          .single();
+
+        if (studentData?.age_group === '10-13') {
+          // Check if consent is actually granted
+          const { data: consentData } = await supabase
+            .from('parental_consents')
+            .select('consent_given_at')
+            .eq('student_id', user.id)
+            .maybeSingle();
+
+          if (!consentData?.consent_given_at) {
+            console.log('[DEBUG] Student < 13 without verified consent. Redirecting.');
+            const target = status === 'pending_parental_consent' ? '/consent-pending' : '/onboarding/parental-consent';
+            if (pathname !== target && !pathname.startsWith('/api/')) {
+              return redirect(new URL(target, request.url));
+            }
+          }
+        }
+      }
+
+      // 4. RBAC checks for protected routes
       if (pathname.startsWith('/admin')) {
         const isAdminEmail = user.email === 'sherilaimadeforall@gmail.com'
         if (!roles.includes('admin') && !isAdminEmail) {
@@ -249,6 +284,16 @@ export async function middleware(request: NextRequest) {
           return redirect(new URL('/dashboard', request.url))
         }
       }
+    }
+
+    // Final bypass cookie check for all responses
+    if (isLocaltunnel) {
+      response.cookies.set('bypass-tunnel-reminder', 'true', {
+        path: '/',
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: 'none',
+        secure: true,
+      });
     }
 
     return response

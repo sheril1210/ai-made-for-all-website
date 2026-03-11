@@ -11,15 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 
 function ParentalConsentVerifyContent() {
   const searchParams = useSearchParams();
-  const token = searchParams.get('token');
-
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [consentData, setConsentData] = useState<any>(null);
-  const [parentName, setParentName] = useState('');
-  const [consentChecked, setConsentChecked] = useState(false);
+  const successParam = searchParams.get('success') === 'true';
+  const errorParam = searchParams.get('error');
 
   useEffect(() => {
     if (token) {
@@ -30,9 +23,20 @@ function ParentalConsentVerifyContent() {
     }
   }, [token]);
 
+  // Set local state from query params if present
+  useEffect(() => {
+    if (successParam) setSuccess(true);
+    if (errorParam) setError(errorParam);
+  }, [successParam, errorParam]);
+
   async function loadConsentDetails() {
     try {
-      const response = await fetch(`/api/parental-consent/verify?token=${token}`);
+      const response = await fetch(`/api/parental-consent/verify?token=${token}`, {
+        headers: {
+          'bypass-tunnel-reminder': 'true'
+        },
+        credentials: 'include'
+      });
       const data = await response.json();
 
       if (!response.ok) {
@@ -45,39 +49,6 @@ function ParentalConsentVerifyContent() {
       console.error('Error loading consent details:', err);
       setError(err.message || 'Failed to load consent details');
       setLoading(false);
-    }
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-
-    try {
-      const response = await fetch('/api/parental-consent/verify', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          token,
-          parentName,
-          consent: consentChecked,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to grant consent');
-      }
-
-      setSuccess(true);
-    } catch (err: any) {
-      console.error('Error granting consent:', err);
-      setError(err.message || 'Failed to grant consent');
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -113,62 +84,58 @@ function ParentalConsentVerifyContent() {
     );
   }
 
-  if (consentData?.alreadyGranted) {
+  if (consentData?.alreadyGranted || success) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFF] px-4">
-        <Card className="max-w-md w-full border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden text-center">
-          <CardContent className="p-12">
-            <div className="w-20 h-20 bg-emerald-100 rounded-[2rem] flex items-center justify-center mx-auto mb-8">
-              <CheckCircle className="w-10 h-10 text-emerald-500" />
-            </div>
-            <h1 className="text-2xl font-black text-slate-900 mb-4">Already Active!</h1>
-            <p className="text-slate-500 font-medium mb-4">
-              Consent has already been provided for {consentData.studentName || 'this student'}.
-            </p>
-            <p className="text-sm text-slate-400 font-bold uppercase tracking-widest bg-slate-50 py-3 rounded-xl border border-slate-100 italic">
-              Record stored securely
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFF] px-4">
-        <Card className="max-w-md w-full border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden text-center">
-          <CardContent className="p-12">
-            <div className="w-24 h-24 bg-gradient-to-tr from-emerald-400 to-green-500 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 shadow-xl shadow-emerald-200 rotate-3">
-              <CheckCircle className="w-12 h-12 text-white" />
-            </div>
-            <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">Access Granted!</h1>
-            <p className="text-slate-600 font-medium mb-8">
-              Thank you for trusting us with <strong>{consentData?.studentName}</strong>'s AI education. Their account is now active.
-            </p>
-            <div className="bg-emerald-50/50 border border-emerald-100 rounded-3xl p-6 mb-6">
-              <p className="text-emerald-800 text-sm font-bold flex items-center justify-center gap-2">
-                <Sparkles className="w-4 h-4" />
-                Notification sent to student!
+        {success ? (
+          <Card className="max-w-md w-full border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden text-center">
+            <CardContent className="p-12">
+              <div className="w-24 h-24 bg-gradient-to-tr from-emerald-400 to-green-500 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 shadow-xl shadow-emerald-200 rotate-3">
+                <CheckCircle className="w-12 h-12 text-white" />
+              </div>
+              <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">Access Granted!</h1>
+              <p className="text-slate-600 font-medium mb-8">
+                Thank you for trusting us with <strong>{consentData?.studentName || 'your child'}</strong>'s AI education. Their account is now active.
               </p>
-            </div>
+              <div className="bg-emerald-50/50 border border-emerald-100 rounded-3xl p-6 mb-6">
+                <p className="text-emerald-800 text-sm font-bold flex items-center justify-center gap-2">
+                  <Sparkles className="w-4 h-4" />
+                  Account activated successfully!
+                </p>
+              </div>
 
-            <div className="flex flex-col sm:flex-row gap-4">
-              <a
-                href="/"
-                className="flex-1 py-4 px-6 bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold rounded-2xl transition-all text-center"
-              >
-                Go to Home
-              </a>
-              <a
-                href="/login"
-                className="flex-1 py-4 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all text-center shadow-lg shadow-blue-200"
-              >
-                Student Login
-              </a>
-            </div>
-          </CardContent>
-        </Card>
+              <div className="flex flex-col sm:flex-row gap-4">
+                <a
+                  href="/"
+                  className="flex-1 py-4 px-6 bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold rounded-2xl transition-all text-center"
+                >
+                  Go to Home
+                </a>
+                <a
+                  href="/login"
+                  className="flex-1 py-4 px-6 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all text-center shadow-lg shadow-blue-200"
+                >
+                  Student Login
+                </a>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="max-w-md w-full border-none shadow-2xl rounded-[2.5rem] bg-white overflow-hidden text-center">
+            <CardContent className="p-12">
+              <div className="w-20 h-20 bg-emerald-100 rounded-[2rem] flex items-center justify-center mx-auto mb-8">
+                <CheckCircle className="w-10 h-10 text-emerald-500" />
+              </div>
+              <h1 className="text-2xl font-black text-slate-900 mb-4">Already Active!</h1>
+              <p className="text-slate-500 font-medium mb-4">
+                Consent has already been provided for {consentData?.studentName || 'this student'}.
+              </p>
+              <p className="text-sm text-slate-400 font-bold uppercase tracking-widest bg-slate-50 py-3 rounded-xl border border-slate-100 italic">
+                Record stored securely
+              </p>
+            </CardContent>
+          </Card>
+        )}
       </div>
     );
   }
@@ -233,19 +200,21 @@ function ParentalConsentVerifyContent() {
 
         <Card className="border-none shadow-[0_30px_60px_rgba(0,0,0,0.06)] bg-white rounded-[2.5rem] overflow-hidden">
           <CardContent className="p-10 lg:p-14">
-            <form onSubmit={handleSubmit} className="space-y-10">
+            <form action="/api/parental-consent/verify" method="POST" className="space-y-10">
+              <input type="hidden" name="token" value={token || ''} />
+
               <div className="space-y-4">
                 <Label htmlFor="parentName" className="text-slate-800 font-bold text-base ml-1">
                   Parent's Full Name *
                 </Label>
                 <Input
                   id="parentName"
+                  name="parentName"
                   type="text"
                   value={parentName}
                   onChange={(e) => setParentName(e.target.value)}
                   placeholder="Enter your full name"
                   required
-                  disabled={submitting}
                   className="py-8 px-6 bg-slate-50/50 border-slate-200 rounded-2xl text-lg font-semibold focus:bg-white focus:ring-4 focus:ring-blue-100 transition-all"
                 />
               </div>
@@ -253,9 +222,10 @@ function ParentalConsentVerifyContent() {
               <div className="flex items-start gap-4 p-6 bg-slate-50/50 rounded-3xl border border-slate-100">
                 <Checkbox
                   id="consent"
+                  name="consent"
+                  value="true"
                   checked={consentChecked}
                   onCheckedChange={(checked) => setConsentChecked(checked === true)}
-                  disabled={submitting}
                   className="w-6 h-6 rounded-lg mt-1 border-2 border-slate-300 data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
                 />
                 <Label
@@ -268,18 +238,20 @@ function ParentalConsentVerifyContent() {
               </div>
 
               {error && (
-                <div className="bg-rose-50 border border-rose-100 rounded-2xl p-5 flex items-center gap-4">
-                  <AlertTriangle className="w-6 h-6 text-rose-500 shrink-0" />
-                  <p className="text-rose-700 text-sm font-bold">{error}</p>
+                <div className="bg-rose-50 border border-rose-100 rounded-2xl p-5 space-y-3">
+                  <div className="flex items-center gap-4">
+                    <AlertTriangle className="w-6 h-6 text-rose-500 shrink-0" />
+                    <p className="text-rose-700 text-sm font-bold">{error}</p>
+                  </div>
                 </div>
               )}
 
               <Button
                 type="submit"
                 className="w-full py-8 text-xl font-bold rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-200 transition-all hover:-translate-y-1 active:scale-95 flex items-center justify-center gap-3"
-                disabled={submitting || !parentName || !consentChecked}
+                disabled={!parentName || !consentChecked}
               >
-                {submitting ? 'Processing...' : 'Grant Consent'}
+                Grant Consent
                 <ChevronRight className="w-6 h-6" />
               </Button>
             </form>

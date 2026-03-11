@@ -101,14 +101,41 @@ async function getQuestionData(questionId: string, userId?: string) {
         }
     }
 
-    const questionWithVote = { ...question, hasUpvoted: userVotes.has(question.id) }
-    const repliesWithVote = (replies || []).map((r: any) => ({ ...r, hasUpvoted: userVotes.has(r.id) }))
-    const pendingWithVote = myPendingReplies.map((r: any) => ({ ...r, hasUpvoted: userVotes.has(r.id) }))
+    // Fetch reported state for current user
+    let reportedIds: Set<string> = new Set()
+    if (userId) {
+        const { data: flags } = await supabase
+            .from('qa_flags')
+            .select('flaggable_id')
+            .eq('user_id', userId)
+            .is('deleted_at', null)
+
+        if (flags) {
+            reportedIds = new Set(flags.map((f: any) => f.flaggable_id))
+        }
+    }
+
+    const questionWithData = {
+        ...question,
+        hasUpvoted: userVotes.has(question.id),
+        hasReported: reportedIds.has(question.id)
+    }
+    const repliesWithData = (replies || []).map((r: any) => ({
+        ...r,
+        hasUpvoted: userVotes.has(r.id),
+        hasReported: reportedIds.has(r.id)
+    }))
+    const pendingWithData = myPendingReplies.map((r: any) => ({
+        ...r,
+        hasUpvoted: userVotes.has(r.id),
+        hasReported: reportedIds.has(r.id)
+    }))
 
     return {
-        question: questionWithVote,
-        replies: repliesWithVote,
-        myPendingReplies: pendingWithVote,
+        question: questionWithData,
+        replies: repliesWithData,
+        myPendingReplies: pendingWithData,
+        reportedIds: Array.from(reportedIds)
     }
 }
 
@@ -158,7 +185,7 @@ export default async function QuestionPage({ params }: PageProps) {
         )
     }
 
-    const { question, replies, myPendingReplies } = result
+    const { question, replies, myPendingReplies, reportedIds } = result
 
     // 3. Fetch Course Data by ID from question
     const { data: course, error: courseError } = await supabase
@@ -318,6 +345,7 @@ export default async function QuestionPage({ params }: PageProps) {
         <div className="min-h-screen bg-slate-50/30">
             <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
                 <QuestionDetail
+                    key={question.id}
                     courseId={course.id}
                     courseSlug={course.slug}
                     question={question}
@@ -325,6 +353,7 @@ export default async function QuestionPage({ params }: PageProps) {
                     myPendingReplies={myPendingReplies}
                     currentUserId={user?.id}
                     isTeacher={isTeacher}
+                    initialReportedIds={reportedIds}
                 />
             </main>
         </div>

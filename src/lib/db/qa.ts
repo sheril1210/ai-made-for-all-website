@@ -182,7 +182,7 @@ export async function getQuestionsForCourse(
 /**
  * Story 7.4: Get a single question with all replies
  */
-export async function getQuestionWithReplies(questionId: string, userId?: string) {
+export async function getQuestionWithReplies(questionId: string, userId?: string, adminView: boolean = false) {
   const supabase = getSupabaseClient();
 
   // Get question
@@ -215,7 +215,7 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
   }
 
   // Get approved replies, sorted by helpful first, then upvotes
-  const { data: replies, error: rError } = await supabase
+  let rQuery = supabase
     .from('qa_replies')
     .select(
       `
@@ -235,8 +235,13 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
     `
     )
     .eq('question_id', questionId)
-    .eq('status', 'approved')
-    .is('deleted_at', null)
+    .is('deleted_at', null);
+
+  if (!adminView) {
+    rQuery = rQuery.eq('status', 'approved');
+  }
+
+  const { data: replies, error: rError } = await rQuery
     .order('is_helpful', { ascending: false })
     .order('upvotes', { ascending: false })
     .order('created_at', { ascending: true });
@@ -277,39 +282,59 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
     }
   }
 
-  // Story 7.4: Check upvote state if userId is provided
+  // Story 7.6: Fetch reported state if userId is provided
+  let reportedIds: Set<string> = new Set();
   let userVotes: Set<string> = new Set();
   if (userId) {
+    // Fetch flags
+    const { data: flags } = await supabase
+      .from('qa_flags')
+      .select('flaggable_id')
+      .eq('user_id', userId)
+      .is('deleted_at', null);
+
+    if (flags) {
+      reportedIds = new Set(flags.map((f) => f.flaggable_id));
+    }
+
+    // Fetch votes
     const { data: votes } = await supabase
       .from('qa_votes')
       .select('votable_id')
       .eq('user_id', userId);
 
     if (votes) {
-      userVotes = new Set(votes.map(v => v.votable_id));
+      userVotes = new Set(votes.map((v) => v.votable_id));
     }
   }
 
-  // Map upvote state to question and replies
-  const questionWithVote = {
+  // Map upvote it reported state to question and replies
+  const questionWithData = {
     ...question,
-    hasUpvoted: userVotes.has(question.id)
+    hasUpvoted: userVotes.has(question.id),
+    hasReported: reportedIds.has(question.id)
   };
 
-  const repliesWithVote = (replies || []).map(r => ({
+  const repliesWithData = (replies || []).map(r => ({
     ...r,
-    hasUpvoted: userVotes.has(r.id)
+    hasUpvoted: userVotes.has(r.id),
+    hasReported: reportedIds.has(r.id)
   }));
 
-  const pendingWithVote = myPendingReplies.map(r => ({
+  const pendingWithData = myPendingReplies.map(r => ({
     ...r,
-    hasUpvoted: userVotes.has(r.id)
+    hasUpvoted: userVotes.has(r.id),
+    hasReported: reportedIds.has(r.id)
   }));
 
   return {
-    question: questionWithVote,
-    replies: repliesWithVote,
-    myPendingReplies: pendingWithVote,
+    success: true,
+    data: {
+      question: questionWithData,
+      replies: repliesWithData,
+      myPendingReplies: pendingWithData,
+      reportedIds: Array.from(reportedIds)
+    }
   };
 }
 
@@ -532,7 +557,7 @@ export async function flagContent(
   userId: string,
   contentType: 'question' | 'reply',
   contentId: string,
-  reason: 'spam' | 'inappropriate' | 'offensive' | 'other',
+  reason: 'spam' | 'inappropriate' | 'offensive' | 'off_topic' | 'other',
   details?: string
 ) {
   const supabase = getSupabaseClient();
@@ -709,7 +734,8 @@ export async function getPendingModerationQueue(
     ...(replies || []).map((r) => ({
       ...r,
       type: 'reply' as const,
-      course: (r as any).question?.course_id ? { id: (r as any).question.course_id, title: (r as any).question.title } : (r as any).course
+      course: (r as any).question?.course_id ? { id: (r as any).question.course_id, title: (r as any).question.title } : (r as any).course,
+      question_title: (r as any).question?.title
     })),
   ].sort(
     (a, b) =>
@@ -723,7 +749,7 @@ export async function getPendingModerationQueue(
 }
 
 /**
- * Story 7.5: Get flagged content queue
+ * Story 7.5: Get flagged content queue with aggregated data
  */
 export async function getFlaggedContentQueue(
   options: {
@@ -734,33 +760,258 @@ export async function getFlaggedContentQueue(
   const supabase = getSupabaseClient();
   const { page = 1, limit = 20 } = options;
 
-  const { data, error, count } = await supabase
+  // 1. Get unique flaggable pairs that are pending
+  const { data: uniqueFlags, error: fError } = await supabase
     .from('qa_flags')
-    .select(
-      `
-      id,
-      flaggable_type,
-      flaggable_id,
-      reason,
-      created_at,
-      count:qa_flags(*)`,
-      { count: 'exact' }
-    )
+    .select('flaggable_type, flaggable_id')
     .eq('status', 'pending')
-    .is('deleted_at', null)
-    .order('created_at', { ascending: true })
-    .range((page - 1) * limit, (page - 1) * limit + limit - 1);
+    .is('deleted_at', null);
 
-  if (error) {
-    return { error: error.message };
+  if (fError) return { error: fError.message };
+
+  const flaggablePairs = Array.from(new Set(uniqueFlags.map(f => `${f.flaggable_type}:${f.flaggable_id}`)));
+
+  const results: any[] = [];
+
+  for (const pair of flaggablePairs) {
+    const [type, id] = pair.split(':');
+
+    // Get all flags for this content to aggregate reasons and count
+    const { data: allFlags } = await supabase
+      .from('qa_flags')
+      .select('reason')
+      .eq('flaggable_type', type)
+      .eq('flaggable_id', id)
+      .eq('status', 'pending');
+
+    const flagCount = allFlags?.length || 0;
+    const reasons = Array.from(new Set(allFlags?.map(f => f.reason)));
+
+    // Get the actual content
+    const table = type === 'question' ? 'qa_questions' : 'qa_replies';
+    const selectStr = type === 'question'
+      ? 'id, title, body, created_at, user:profiles(id, username:full_name), course:courses(id, title)'
+      : 'id, body, created_at, user:profiles(id, username:full_name), question:qa_questions(id, title, course:courses(id, title))';
+
+    const { data: content, error: cError } = await supabase
+      .from(table)
+      .select(selectStr)
+      .eq('id', id)
+      .single();
+
+    if (!cError && content) {
+      results.push({
+        ...(content as any),
+        type,
+        flag_count: flagCount,
+        flag_reasons: reasons,
+        course: type === 'question'
+          ? (content as any).course
+          : (content as any).question?.course
+      });
+    }
   }
 
+  // Sorting: most flagged first
+  results.sort((a, b) => b.flag_count - a.flag_count);
+
+  const offset = (page - 1) * limit;
   return {
-    data: data || [],
-    total: count || 0,
+    data: results.slice(offset, offset + limit),
+    total: results.length,
     page,
     limit,
   };
+}
+
+/**
+ * Story 7.5: Get moderated content (approved or rejected)
+ * Fetches full details for historical view
+ */
+export async function getModeratedContent(
+  options: {
+    status: 'approved' | 'rejected';
+    page?: number;
+    limit?: number;
+    teacherId?: string;
+  }
+) {
+  const supabase = getSupabaseClient();
+  const { status, page = 1, limit = 20, teacherId } = options;
+
+  let relevantCourseIds: string[] | null = null;
+  if (teacherId) {
+    const { data: creatorCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .eq('created_by', teacherId)
+      .is('deleted_at', null);
+
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('shared_by', teacherId)
+      .is('deleted_at', null);
+
+    const { data: systemCourses } = await supabase
+      .from('courses')
+      .select('id')
+      .is('created_by', null)
+      .is('deleted_at', null);
+
+    relevantCourseIds = Array.from(
+      new Set([
+        ...(creatorCourses || []).map((c) => c.id),
+        ...(sharedCourses || []).map((s) => s.course_id),
+        ...(systemCourses || []).map((c) => c.id),
+      ])
+    );
+
+    if (relevantCourseIds.length === 0) {
+      return { data: [], total: 0 };
+    }
+  }
+
+  // Fetch questions
+  let qQuery = supabase
+    .from('qa_questions')
+    .select(
+      `
+      id,
+      title,
+      body,
+      status,
+      created_at,
+      course_id,
+      user:profiles(id, username:full_name),
+      course:courses(id, title)
+    `,
+      { count: 'exact' }
+    )
+    .eq('status', status)
+    .is('deleted_at', null);
+
+  if (relevantCourseIds) {
+    qQuery = qQuery.in('course_id', relevantCourseIds);
+  }
+
+  const { data: questions, count: qCount } = await qQuery.order('created_at', { ascending: false });
+
+  // Fetch replies
+  let rQuery = supabase
+    .from('qa_replies')
+    .select(
+      `
+      id,
+      body,
+      status,
+      created_at,
+      question_id,
+      user:profiles(id, username:full_name),
+      question:qa_questions!inner(id, title, course_id)
+    `,
+      { count: 'exact' }
+    )
+    .eq('status', status)
+    .is('deleted_at', null);
+
+  if (relevantCourseIds) {
+    rQuery = rQuery.in('question.course_id', relevantCourseIds);
+  }
+
+  const { data: replies, count: rCount } = await rQuery.order('created_at', { ascending: false });
+
+  // Combine and sort
+  const combined = [
+    ...(questions || []).map((q) => ({
+      ...q,
+      type: 'question' as const,
+    })),
+    ...(replies || []).map((r) => ({
+      ...r,
+      type: 'reply' as const,
+      course: (r as any).question?.course_id ? { id: (r as any).question.course_id, title: (r as any).question.title } : (r as any).course,
+      question_title: (r as any).question?.title
+    })),
+  ].sort(
+    (a, b) =>
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+
+  const offset = (page - 1) * limit;
+  return {
+    data: combined.slice(offset, offset + limit),
+    total: (qCount || 0) + (rCount || 0),
+  };
+}
+
+/**
+ * Story 7.5: Dismiss flags (mark as reviewed_approved)
+ */
+export async function dismissFlags(contentType: 'question' | 'reply', contentId: string, moderatorId: string) {
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase
+    .from('qa_flags')
+    .update({
+      status: 'reviewed_approved',
+      reviewed_by: moderatorId,
+      reviewed_at: new Date().toISOString()
+    })
+    .eq('flaggable_type', contentType)
+    .eq('flaggable_id', contentId)
+    .eq('status', 'pending');
+
+  if (error) return { error: error.message };
+
+  // Log moderation action
+  await supabase.from('moderation_log').insert({
+    moderator_id: moderatorId,
+    action: 'approved',
+    content_type: contentType,
+    content_id: contentId,
+    reason: 'Flags dismissed by moderator'
+  });
+
+  return { success: true };
+}
+
+/**
+ * Story 7.5: Bulk update content status
+ */
+export async function bulkUpdateStatus(
+  contentType: 'question' | 'reply',
+  contentIds: string[],
+  status: 'approved' | 'rejected',
+  reason: string | undefined,
+  moderatorId: string
+) {
+  const supabase = getSupabaseClient();
+  const table = contentType === 'question' ? 'qa_questions' : 'qa_replies';
+
+  const { error } = await supabase
+    .from(table)
+    .update({
+      status,
+      moderation_reason: reason || null,
+      updated_at: new Date().toISOString()
+    })
+    .in('id', contentIds);
+
+  if (error) return { error: error.message };
+
+  // Log moderation actions
+  const logs = contentIds.map(id => ({
+    moderator_id: moderatorId,
+    action: status,
+    content_type: contentType,
+    content_id: id,
+    reason: reason || null
+  }));
+
+  await supabase.from('moderation_log').insert(logs);
+
+  return { success: true };
 }
 
 // ============================================================================
@@ -997,74 +1248,190 @@ export async function getModeratorStats() {
 }
 
 // ============================================================================
-// Parent Activity Operations
+// Parent Q&A Activity Operations (Privacy-Preserving)
 // ============================================================================
 
 /**
- * Story 7.7: Get child's Q&A activity for parents
+ * Story 7.7: Get Q&A activity summary metrics for a child
+ * Returns counts for questions, replies, and helpful replies.
  */
-export async function getChildQAActivity(
-  childId: string,
-  options: {
-    page?: number;
-    limit?: number;
-  } = {}
-) {
+export async function getQAActivitySummary(childId: string) {
   const supabase = getSupabaseClient();
-  const { page = 1, limit = 10 } = options;
 
-  // Get child's questions
-  const { data: questions } = await supabase
+  const [
+    { count: questionCount, error: qError },
+    { count: replyCount, error: rError },
+    { count: helpfulCount, error: hError }
+  ] = await Promise.all([
+    supabase
+      .from('qa_questions')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', childId)
+      .is('deleted_at', null),
+    supabase
+      .from('qa_replies')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', childId)
+      .is('deleted_at', null),
+    supabase
+      .from('qa_replies')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', childId)
+      .eq('is_helpful', true)
+      .is('deleted_at', null)
+  ]);
+
+  if (qError || rError || hError) {
+    return { error: 'Failed to fetch Q&A activity summary' };
+  }
+
+  // Get last activity date
+  const { data: lastActivity } = await supabase
     .from('qa_questions')
-    .select('id, title, created_at, status, course:courses(title)')
+    .select('created_at')
     .eq('user_id', childId)
     .is('deleted_at', null)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
 
-  // Get child's replies
-  const { data: replies } = await supabase
+  const { data: lastReply } = await supabase
+    .from('qa_replies')
+    .select('created_at')
+    .eq('user_id', childId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+
+  const lastDate = [lastActivity?.created_at, lastReply?.created_at]
+    .filter(Boolean)
+    .sort()
+    .pop();
+
+  return {
+    data: {
+      questionsPosted: questionCount || 0,
+      repliesPosted: replyCount || 0,
+      helpfulRepliesReceived: helpfulCount || 0,
+      lastActivityDate: lastDate || null,
+    },
+  };
+}
+
+/**
+ * Story 7.7: Get Q&A activity timeline for a child
+ * Privacy Note: Does NOT return content bodies (FR61).
+ */
+export async function getQAActivityTimeline(childId: string, limit: number = 10) {
+  const supabase = getSupabaseClient();
+
+  // 1. Get questions
+  const { data: questions, error: qError } = await supabase
+    .from('qa_questions')
+    .select('created_at, course:courses(title)')
+    .eq('user_id', childId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  // 2. Get replies
+  const { data: replies, error: rError } = await supabase
     .from('qa_replies')
     .select(
-      'id, is_helpful, created_at, question:qa_questions(title, course:courses(title))'
+      'created_at, is_helpful, question:qa_questions(course:courses(title))'
     )
     .eq('user_id', childId)
     .is('deleted_at', null)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    .limit(limit);
 
-  // Count helpful replies
-  const { count: helpfulCount } = await supabase
-    .from('qa_replies')
-    .select('id', { count: 'exact' })
-    .eq('user_id', childId)
-    .eq('is_helpful', true)
-    .is('deleted_at', null);
+  if (qError || rError) {
+    return { error: 'Failed to fetch activity timeline' };
+  }
 
-  const activity = [
+  // Transform and combine
+  const activities = [
     ...(questions || []).map((q: any) => ({
-      type: 'question' as const,
-      title: q.title,
-      courseName: Array.isArray(q.course) ? q.course[0]?.title : q.course?.title,
+      type: 'posted_question',
+      courseTitle: q.course?.title || 'Unknown Course',
       createdAt: q.created_at,
-      status: q.status,
     })),
     ...(replies || []).map((r: any) => ({
-      type: 'reply' as const,
-      title: Array.isArray(r.question) ? r.question[0]?.title : r.question?.title,
-      courseName: Array.isArray(r.question)
-        ? (Array.isArray(r.question[0]?.course) ? r.question[0]?.course[0]?.title : r.question[0]?.course?.title)
-        : (Array.isArray(r.question?.course) ? r.question.course[0]?.title : r.question?.course?.title),
+      type: 'replied_to_question',
+      courseTitle: (r.question as any)?.course?.title || 'Unknown Course',
       createdAt: r.created_at,
-      isHelpful: r.is_helpful,
     })),
-  ].sort(
-    (a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+    ...(replies || [])
+      .filter((r) => r.is_helpful)
+      .map((r: any) => ({
+        type: 'reply_marked_helpful',
+        courseTitle: (r.question as any)?.course?.title || 'Unknown Course',
+        createdAt: r.created_at, // Use creation date as helpful date if specific date not tracked
+      })),
+  ]
+    .sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+    .slice(0, limit);
 
-  return {
-    totalQuestions: questions?.length || 0,
-    totalReplies: replies?.length || 0,
-    helpfulReplies: helpfulCount || 0,
-    activity: activity.slice(0, limit),
-  };
+  return { data: activities };
+}
+
+/**
+ * Story 7.7: Get moderation notices for a child
+ * Returns high-level reasons for rejected or flagged content (FR61/FR96).
+ */
+export async function getModerationNotices(childId: string) {
+  const supabase = getSupabaseClient();
+
+  // Get rejected questions
+  const { data: rejectedQuestions } = await supabase
+    .from('qa_questions')
+    .select('id, moderation_reason, updated_at')
+    .eq('user_id', childId)
+    .eq('status', 'rejected')
+    .is('deleted_at', null)
+    .order('updated_at', { ascending: false });
+
+  // Get rejected replies
+  const { data: rejectedReplies } = await supabase
+    .from('qa_replies')
+    .select('id, moderation_reason, updated_at')
+    .eq('user_id', childId)
+    .eq('status', 'rejected')
+    .is('deleted_at', null)
+    .order('updated_at', { ascending: false });
+
+  // Get flagged questions (auto-moderated)
+  const { data: flaggedQuestions } = await supabase
+    .from('qa_questions')
+    .select('id, updated_at')
+    .eq('user_id', childId)
+    .eq('status', 'flagged')
+    .is('deleted_at', null)
+    .order('updated_at', { ascending: false });
+
+  const notices = [
+    ...(rejectedQuestions || []).map((q) => ({
+      type: 'rejected',
+      contentType: 'question',
+      reason: q.moderation_reason || 'Off-topic or inappropriate content',
+      date: q.updated_at,
+    })),
+    ...(rejectedReplies || []).map((r) => ({
+      type: 'rejected',
+      contentType: 'reply',
+      reason: r.moderation_reason || 'Off-topic or inappropriate content',
+      date: r.updated_at,
+    })),
+    ...(flaggedQuestions || []).map((q) => ({
+      type: 'flagged',
+      contentType: 'question',
+      reason: 'Under review by moderators due to community flags',
+      date: q.updated_at,
+    })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  return { data: notices };
 }

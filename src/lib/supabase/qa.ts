@@ -242,7 +242,7 @@ export async function getQuestionWithReplies(
   questionId: string
 ): Promise<{
   success: boolean;
-  data?: { question: QAQuestion; replies: QAReply[] };
+  data?: { question: QAQuestion; replies: QAReply[]; reportedIds: string[] };
   error?: string;
 }> {
   try {
@@ -288,16 +288,44 @@ export async function getQuestionWithReplies(
       .order('is_helpful', { ascending: false })
       .order('upvotes', { ascending: false })
       .order('created_at', { ascending: true });
-
     if (rError) {
       return { success: false, error: rError.message };
+    }
+
+    // Story 7.4: Check upvote state
+    let userVotes: Set<string> = new Set();
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData?.user?.id;
+
+    if (userId) {
+      const { data: votes } = await supabase
+        .from('qa_votes')
+        .select('votable_id')
+        .eq('user_id', userId);
+      if (votes) {
+        votes.forEach(v => userVotes.add(v.votable_id));
+      }
+    }
+
+    // Story 7.6: Hydrate local state for reports
+    const reportedIds = new Set<string>();
+    if (userId) {
+      const { data: flags } = await supabase
+        .from('qa_flags')
+        .select('flaggable_id')
+        .eq('user_id', userId)
+        .is('deleted_at', null);
+      if (flags) {
+        flags.forEach(f => reportedIds.add(f.flaggable_id));
+      }
     }
 
     return {
       success: true,
       data: {
-        question: question as any,
-        replies: replies as any,
+        question: { ...question, hasUpvoted: userVotes.has(question.id), hasReported: reportedIds.has(question.id) } as any,
+        replies: (replies || []).map(r => ({ ...r, hasUpvoted: userVotes.has(r.id), hasReported: reportedIds.has(r.id) })) as any,
+        reportedIds: Array.from(reportedIds)
       },
     };
   } catch (error) {

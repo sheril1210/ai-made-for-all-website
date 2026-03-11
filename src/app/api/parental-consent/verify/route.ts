@@ -16,12 +16,38 @@ const verifyConsentSchema = z.object({
  * Parent submits consent form with token
  */
 export async function POST(request: NextRequest) {
+  console.log('[DEBUG] Consent Verification POST started');
+  const contentType = request.headers.get('content-type') || '';
+  const isForm = contentType.includes('application/x-www-form-urlencoded');
+
   try {
     const supabase = createAdminClient();
+    let token, parentName, consent;
 
-    // Parse and validate request body
-    const body = await request.json();
-    const { token, parentName, consent } = verifyConsentSchema.parse(body);
+    if (isForm) {
+      const formData = await request.formData();
+      token = formData.get('token') as string;
+      parentName = formData.get('parentName') as string;
+      consent = formData.get('consent') === 'on' || formData.get('consent') === 'true';
+    } else {
+      const body = await request.json();
+      token = body.token;
+      parentName = body.parentName;
+      consent = body.consent;
+    }
+
+    console.log('[DEBUG] Input received:', { token, parentName, consent, type: isForm ? 'FORM' : 'JSON' });
+
+    // Validate manually to provide better error handling for forms
+    const validated = verifyConsentSchema.safeParse({ token, parentName, consent });
+    if (!validated.success) {
+      if (isForm) {
+        // Redirect back with error if it was a form
+        const errorMsg = encodeURIComponent(validated.error.errors[0].message);
+        return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${errorMsg}`, request.url));
+      }
+      return NextResponse.json({ error: 'Invalid request data', details: validated.error.errors }, { status: 400 });
+    }
 
     // Find consent record by token
     const { data: consentRecord, error: findError } = await supabase
@@ -31,99 +57,57 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
 
     if (findError || !consentRecord) {
-      return NextResponse.json(
-        { error: 'Invalid or expired consent token' },
-        { status: 404 }
-      );
+      const msg = findError ? 'System error' : 'Invalid or expired token';
+      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${encodeURIComponent(msg)}`, request.url));
+      return NextResponse.json({ error: msg }, { status: findError ? 500 : 404 });
     }
 
     // Check if consent already granted
     if (consentRecord.consent_given_at) {
-      return NextResponse.json(
-        { error: 'Consent already granted' },
-        { status: 400 }
-      );
+      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}`, request.url));
+      return NextResponse.json({ error: 'Consent already granted' }, { status: 400 });
     }
 
     // Check if token expired
-    const now = new Date();
-    const expiresAt = new Date(consentRecord.token_expires_at);
-    if (now > expiresAt) {
-      return NextResponse.json(
-        { error: 'Consent token has expired. Please request a new consent email.' },
-        { status: 400 }
-      );
+    if (new Date() > new Date(consentRecord.token_expires_at)) {
+      const msg = 'Token has expired. Please request a new email.';
+      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${encodeURIComponent(msg)}`, request.url));
+      return NextResponse.json({ error: msg }, { status: 400 });
     }
 
-    // Update consent record
-    const { error: updateError } = await supabase
-      .from('parental_consents')
-      .update({
-        parent_name: parentName,
-        consent_given_at: new Date().toISOString(),
-      })
-      .eq('id', consentRecord.id);
+    // Update records
+    await supabase.from('parental_consents').update({
+      parent_name: parentName,
+      consent_given_at: new Date().toISOString(),
+    }).eq('id', consentRecord.id);
 
-    if (updateError) {
-      console.error('Error updating consent record:', updateError);
-      return NextResponse.json(
-        { error: 'Failed to grant consent' },
-        { status: 500 }
-      );
-    }
-
-    // Update student profile status to active
-    const { error: profileUpdateError } = await supabase
-      .from('profiles')
-      .update({ account_status: 'active' })
-      .eq('id', consentRecord.student_id);
-
-    if (profileUpdateError) {
-      console.error('Error updating profile status:', profileUpdateError);
-      return NextResponse.json(
-        { error: 'Failed to activate account' },
-        { status: 500 }
-      );
-    }
+    await supabase.from('profiles').update({ account_status: 'active' }).eq('id', consentRecord.student_id);
 
     // Get student details for notification email
-    const { data: student } = await supabase
-      .from('profiles')
-      .select('email, full_name')
-      .eq('id', consentRecord.student_id)
-      .single();
+    const { data: student } = await supabase.from('profiles').select('email, full_name').eq('id', consentRecord.student_id).single();
 
-    // Send confirmation email to student
     if (student?.email) {
       try {
         const { emailService } = await import('@/lib/email-service');
         await emailService.sendAccountActivatedEmail(student.email, student.full_name || 'Student');
-      } catch (emailErr) {
-        console.error('Failed to send activation email:', emailErr);
-      }
+      } catch (e) { console.error('Email error:', e); }
     }
-    console.log('Student account activated:', student?.email);
+
+    if (isForm) {
+      // Success redirect for forms
+      return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&success=true`, request.url));
+    }
 
     return NextResponse.json({
       success: true,
-      message: 'Consent granted successfully. The student account is now active.',
-      studentName: (student as any)?.full_name,
+      message: 'Consent granted successfully.',
+      studentName: student?.full_name,
     });
 
   } catch (error) {
-    console.error('Error in consent verification:', error);
-
-    if (error instanceof z.ZodError) {
-      return NextResponse.json(
-        { error: 'Invalid request data', details: error.errors },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    console.error('Fatal error in consent verification:', error);
+    if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?error=Internal+Server+Error`, request.url));
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 

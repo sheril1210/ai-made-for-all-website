@@ -236,3 +236,35 @@ export function useParentChildCourseAnalytics(
     refetchInterval: 60 * 1000,
   });
 }
+
+/**
+ * Story 7.7: Fetch Q&A activity summary for a child (parent view)
+ */
+export function useParentChildQAActivity(parentId: string, childId: string) {
+  return useQuery({
+    queryKey: ['parent-child-qa-activity', parentId, childId],
+    queryFn: async () => {
+      // Import server actions dynamically to avoid issues with standard imports in hooks
+      const { getChildQAActivitySummary, getChildQAActivityTimeline, getChildModerationNotices } = await import('@/lib/actions/qa-parent');
+
+      const [summary, timeline, notices] = await Promise.all([
+        getChildQAActivitySummary(childId),
+        getChildQAActivityTimeline(childId),
+        getChildModerationNotices(childId)
+      ]);
+
+      if ('error' in summary) throw new Error(summary.error);
+      if ('error' in timeline) throw new Error(timeline.error);
+      if ('error' in notices) throw new Error(notices.error);
+
+      return {
+        summary: summary.data,
+        timeline: timeline.data,
+        notices: notices.data
+      };
+    },
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    enabled: !!parentId && !!childId,
+  });
+}

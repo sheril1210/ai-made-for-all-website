@@ -15,6 +15,15 @@ const postQuestionSchema = z.object({
     moduleId: z.string().uuid().optional().or(z.literal('')),
 })
 
+// Story 7.6: Validation schema for flagging content
+const flagContentSchema = z.object({
+    flaggableType: z.enum(['question', 'reply']),
+    flaggableId: z.string().uuid(),
+    reason: z.enum(['spam', 'inappropriate', 'offensive', 'off_topic', 'other']),
+    details: z.string().max(500, "Details must be less than 500 characters").optional(),
+    courseId: z.string().uuid(), // Required for revalidation and notifications
+})
+
 export type PostQuestionState = {
     errors?: {
         title?: string[]
@@ -156,7 +165,7 @@ export async function upvoteQuestionAction(questionId: string) {
             return { error: result.error }
         }
 
-        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
         return { success: true }
     } catch (error) {
         console.error('Error in upvoteQuestionAction:', error)
@@ -182,7 +191,7 @@ export async function upvoteReplyAction(replyId: string, questionId: string) {
             return { error: result.error }
         }
 
-        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
         return { success: true }
     } catch (error) {
         console.error('Error in upvoteReplyAction:', error)
@@ -208,7 +217,7 @@ export async function markReplyAsHelpfulAction(replyId: string, questionId: stri
             return { error: result.error }
         }
 
-        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
         return { success: true }
     } catch (error) {
         console.error('Error in markReplyAsHelpfulAction:', error)
@@ -244,7 +253,7 @@ export async function postReplyAction(questionId: string, body: string) {
             return { error: result.error }
         }
 
-        revalidatePath(`/courses/[slug]/qa/${questionId}`, 'page')
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
         return {
             success: true,
             message: 'Your reply has been submitted for review.'
@@ -252,5 +261,94 @@ export async function postReplyAction(questionId: string, body: string) {
     } catch (error) {
         console.error('Error in postReplyAction:', error)
         return { error: 'Failed to post reply' }
+    }
+}
+
+/**
+ * Story 7.6: Flag content for moderation
+ * Includes rate limiting (max 10 flags per user per day)
+ */
+export async function flagContentAction(formData: FormData) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in to report content' }
+        }
+
+        // 1. Parse and Validate Input
+        const rawData = {
+            flaggableType: formData.get('flaggableType'),
+            flaggableId: formData.get('flaggableId'),
+            reason: formData.get('reason'),
+            details: formData.get('details') || undefined,
+            courseId: formData.get('courseId'),
+        }
+
+        const validatedFields = flagContentSchema.safeParse(rawData)
+        if (!validatedFields.success) {
+            return { error: 'Invalid report data' }
+        }
+
+        const { flaggableType, flaggableId, reason, details, courseId } = validatedFields.data
+
+        // 2. Check Rate Limit
+        // Get flag count for this user in the last 24 hours
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+        const { count: flagCount, error: countError } = await supabase
+            .from('qa_flags')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', user.id)
+            .gte('created_at', twentyFourHoursAgo)
+
+        if (countError) {
+            console.error('[Flag Action] Rate limit check error:', countError)
+        } else if (flagCount !== null && flagCount >= 10) {
+            return { error: 'You have reached the daily limit for reporting content (max 10 reports per day).' }
+        }
+
+        // 3. Submit Flag
+        const { flagContent } = await import('@/lib/db/qa')
+        const result = await flagContent(
+            user.id,
+            flaggableType,
+            flaggableId,
+            reason,
+            details
+        )
+
+        if ('error' in result && result.error) {
+            // Check for unique constraint violation (already reported)
+            if (result.error.includes('duplicate key value') || result.error.includes('already reported')) {
+                return { error: 'You already reported this content.' }
+            }
+            return { error: result.error }
+        }
+
+        // 4. Trigger Notification (FR108)
+        // Check if content was auto-flagged (triggerQuestionNotifications handles find-teachers logic)
+        // Note: The DB trigger handles the status update, but we trigger the push/email notification here
+        const { triggerQuestionNotifications } = await import('@/lib/services/qaNotificationService')
+        // We reuse triggerQuestionNotifications but slightly modified or can use notifyContentFlagged directly
+        // However, triggerQuestionNotifications already has the logic to find teachers.
+        // For story 7.6, we explicitly notify that content has been flagged.
+        const { notifyContentFlagged } = await import('@/lib/services/notificationService')
+
+        // Find targeted teachers (reusing logic from qaNotificationService)
+        // We'll just call the service that handles finding teachers and sending to all of them
+        await triggerQuestionNotifications(courseId)
+
+        // 5. Revalidate
+        revalidatePath(`/courses/[slug]/qa`, 'layout')
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
+
+        return {
+            success: true,
+            message: 'Thank you for reporting. Our moderators will review this content.'
+        }
+    } catch (error) {
+        console.error('Error in flagContentAction:', error)
+        return { error: 'Failed to submit report' }
     }
 }

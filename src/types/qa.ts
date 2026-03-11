@@ -9,7 +9,7 @@ export type ModerationStatus =
   | 'rejected'
   | 'flagged';
 
-export type FlagReason = 'spam' | 'inappropriate' | 'offensive' | 'other';
+export type FlagReason = 'spam' | 'inappropriate' | 'offensive' | 'off_topic' | 'other';
 
 export type FlagStatus = 'pending' | 'reviewed_approved' | 'reviewed_removed';
 
