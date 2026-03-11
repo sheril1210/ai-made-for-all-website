@@ -127,10 +127,38 @@ function UpdatePasswordContent() {
         }
       }
 
-      // 3. Check for access_token in hash (Implicit Flow) - sometimes Supabase library is slow to parse this
+      // 3. Check for access_token in hash (Implicit Flow) - Manual Seeding
+      // This is a fail-safe for browsers where the library's internal hash listener is slow or blocked.
       if (hash.includes('access_token=')) {
-        console.log('[AUTH_DEBUG] Access token found in hash, waiting for Supabase to sync...');
-        // We give it a moment to sync, the listener will usually catch it
+        console.log('[AUTH_DEBUG] Access token detected in hash. Attempting manual session seeding...');
+        try {
+          const params = new URLSearchParams(hash.substring(1));
+          const access_token = params.get('access_token');
+          const refresh_token = params.get('refresh_token');
+          const type = params.get('type');
+
+          if (access_token && refresh_token && type === 'recovery') {
+            console.log('[AUTH_DEBUG] Seeding session from hash...');
+            const { error: seedError } = await supabase.auth.setSession({ 
+              access_token, 
+              refresh_token 
+            });
+            
+            if (!seedError) {
+              console.log('[AUTH_DEBUG] Manual session seeding successful.');
+              if (isMounted) {
+                setError('');
+                setIsVerifying(false);
+              }
+              if (timeoutId) clearTimeout(timeoutId);
+              return;
+            } else {
+              console.error('[AUTH_DEBUG] Seeding error:', seedError.message);
+            }
+          }
+        } catch (e) {
+          console.error('[AUTH_DEBUG] Error during manual hash parsing:', e);
+        }
       }
 
       // 4. Fallback: Wait for Supabase to finish parsing the hash or for the listener to fire
@@ -145,7 +173,7 @@ function UpdatePasswordContent() {
         } else {
           if (isMounted) setIsVerifying(false);
         }
-      }, 5000); // 5s for Vercel production / mobile edge cases
+      }, 6000); // 6s for extreme Vercel production / mobile edge cases
     };
 
     verifySession();

@@ -3,6 +3,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { emailService } from '@/lib/email-service';
 import { getDeploymentUrl } from '@/lib/env';
+import { headers } from 'next/headers';
 
 /**
  * Story 2.7: Server-side Password Reset Request
@@ -12,10 +13,15 @@ export async function requestPasswordReset(email: string) {
     console.log(`[AUTH_ACTION] Starting password reset request for: ${email}`);
     try {
         const supabase = createAdminClient();
-        const baseUrl = getDeploymentUrl();
-
-        const redirectTo = `${getDeploymentUrl()}/update-password`;
-        console.log(`[AUTH_ACTION] 🔗 Redirect target for ${email}: ${redirectTo}`);
+        
+        // IMPROVEMENT: Use the current host header to build the redirect URL.
+        // This ensures the link works whether you're on localtunnel, Vercel preview, or Production.
+        const host = headers().get('host');
+        const protocol = host?.includes('localhost') || host?.includes('127.0.0.1') ? 'http' : 'https';
+        const baseUrl = `${protocol}://${host}`;
+        const redirectTo = `${baseUrl}/update-password`;
+        
+        console.log(`[AUTH_ACTION] 🔗 Dynamic redirect target for ${email}: ${redirectTo}`);
 
         // Generate a reset password link using the Admin API
         const { data, error } = await supabase.auth.admin.generateLink({
