@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       if (isForm) {
         // Redirect back with error if it was a form
         const errorMsg = encodeURIComponent(validated.error.errors[0].message);
-        return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${errorMsg}`, request.url));
+        return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${errorMsg}`, request.url), 303);
       }
       return NextResponse.json({ error: 'Invalid request data', details: validated.error.errors }, { status: 400 });
     }
@@ -58,20 +58,20 @@ export async function POST(request: NextRequest) {
 
     if (findError || !consentRecord) {
       const msg = findError ? 'System error' : 'Invalid or expired token';
-      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${encodeURIComponent(msg)}`, request.url));
+      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${encodeURIComponent(msg)}`, request.url), 303);
       return NextResponse.json({ error: msg }, { status: findError ? 500 : 404 });
     }
 
     // Check if consent already granted
     if (consentRecord.consent_given_at) {
-      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}`, request.url));
+      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}`, request.url), 303);
       return NextResponse.json({ error: 'Consent already granted' }, { status: 400 });
     }
 
     // Check if token expired
     if (new Date() > new Date(consentRecord.token_expires_at)) {
       const msg = 'Token has expired. Please request a new email.';
-      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${encodeURIComponent(msg)}`, request.url));
+      if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&error=${encodeURIComponent(msg)}`, request.url), 303);
       return NextResponse.json({ error: msg }, { status: 400 });
     }
 
@@ -95,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     if (isForm) {
       // Success redirect for forms
-      return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&success=true`, request.url));
+      return NextResponse.redirect(new URL(`/parental-consent/verify?token=${token}&success=true`, request.url), 303);
     }
 
     return NextResponse.json({
@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     console.error('Fatal error in consent verification:', error);
-    if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?error=Internal+Server+Error`, request.url));
+    if (isForm) return NextResponse.redirect(new URL(`/parental-consent/verify?error=Internal+Server+Error`, request.url), 303);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
