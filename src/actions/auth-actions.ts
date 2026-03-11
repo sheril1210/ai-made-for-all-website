@@ -10,7 +10,8 @@ import { headers } from 'next/headers';
  * Generates a reset link and sends it via local SMTP (or Resend in production)
  */
 export async function requestPasswordReset(email: string) {
-    console.log(`[AUTH_ACTION] Starting password reset request for: ${email}`);
+    const normalizedEmail = email.toLowerCase().trim();
+    console.log(`[AUTH_ACTION] Starting password reset request for: ${normalizedEmail}`);
     try {
         const supabase = createAdminClient();
         

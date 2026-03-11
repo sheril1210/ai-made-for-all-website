@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
-import { Shield, Lock, ArrowRight, Loader2, CheckCircle, Info, Eye, EyeOff, XCircle } from 'lucide-react';
+import { Shield, Lock, ArrowRight, Loader2, CheckCircle, Info, Eye, EyeOff, XCircle, Mail } from 'lucide-react';
 
 const passwordSchema = z.string()
   .min(8, 'Password must be at least 8 characters')
@@ -43,6 +43,7 @@ function UpdatePasswordContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [isVerifying, setIsVerifying] = useState(true);
   const [stage, setStage] = useState<'create' | 'success'>('create');
+  const [userEmail, setUserEmail] = useState('');
 
   // Live Validation State
   const [checks, setChecks] = useState({
@@ -72,6 +73,7 @@ function UpdatePasswordContent() {
         if (isMounted) {
           setError('');
           setIsVerifying(false);
+          setUserEmail(session.user.email || '');
           console.log('[AUTH_DEBUG] Valid recovery session detected via listener.');
           if (timeoutId) clearTimeout(timeoutId);
         }
@@ -109,14 +111,17 @@ function UpdatePasswordContent() {
       const { data: { session: initialSession } } = await supabase.auth.getSession();
       if (initialSession) {
         console.log('[AUTH_DEBUG] Initial session found.');
-        if (isMounted) setIsVerifying(false);
+        if (isMounted) {
+          setIsVerifying(false);
+          setUserEmail(initialSession.user.email || '');
+        }
         return;
       }
 
       // 2. Handle PKCE code exchange
       if (code) {
         console.log('[AUTH_DEBUG] Exchanging PKCE code...');
-        const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        const { data: exchangeData, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
         if (exchangeError) {
           console.error('[AUTH_DEBUG] PKCE Error:', exchangeError.message);
           if (isMounted) {
@@ -124,6 +129,9 @@ function UpdatePasswordContent() {
             setIsVerifying(false);
           }
           return;
+        }
+        if (exchangeData?.user && isMounted) {
+          setUserEmail(exchangeData.user.email || '');
         }
       }
 
@@ -139,7 +147,7 @@ function UpdatePasswordContent() {
 
           if (access_token && refresh_token && type === 'recovery') {
             console.log('[AUTH_DEBUG] Seeding session from hash...');
-            const { error: seedError } = await supabase.auth.setSession({ 
+            const { data: seedData, error: seedError } = await supabase.auth.setSession({ 
               access_token, 
               refresh_token 
             });
@@ -149,6 +157,7 @@ function UpdatePasswordContent() {
               if (isMounted) {
                 setError('');
                 setIsVerifying(false);
+                if (seedData?.user) setUserEmail(seedData.user.email || '');
               }
               if (timeoutId) clearTimeout(timeoutId);
               return;
@@ -171,7 +180,10 @@ function UpdatePasswordContent() {
             setIsVerifying(false);
           }
         } else {
-          if (isMounted) setIsVerifying(false);
+          if (isMounted) {
+            setIsVerifying(false);
+            if (finalSession?.user) setUserEmail(finalSession.user.email || '');
+          }
         }
       }, 6000); // 6s for extreme Vercel production / mobile edge cases
     };
@@ -347,16 +359,34 @@ function UpdatePasswordContent() {
 
               <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight leading-tight">Password Updated!</h1>
 
-              <p className="text-slate-600 font-medium leading-relaxed mb-8">
-                Your password has been successfully changed. You can now sign in with your new password.
-              </p>
+              <div className="bg-slate-50 rounded-3xl p-6 mb-8 text-left border border-slate-100">
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Login Credentials:</p>
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                    <Mail className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Your Login Email</p>
+                    <p className="text-sm font-bold text-slate-900 break-all">{userEmail || 'Your registered email'}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
+                    <Lock className="w-4 h-4 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Your Password</p>
+                    <p className="text-sm font-bold text-slate-900">The new password you just set</p>
+                  </div>
+                </div>
+              </div>
 
               <div className="flex items-start gap-4 p-4 bg-blue-50 border border-blue-100 rounded-2xl text-left mb-10">
                 <Shield className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-xs font-black text-blue-900 uppercase tracking-widest mb-1">Security Alert</p>
+                  <p className="text-xs font-black text-blue-900 uppercase tracking-widest mb-1 text-[10px]">Security Note</p>
                   <p className="text-xs font-bold text-blue-700 leading-normal">
-                    For your safety, all other active sessions have been logged out.
+                    Other active sessions have been logged out for your safety.
                   </p>
                 </div>
               </div>

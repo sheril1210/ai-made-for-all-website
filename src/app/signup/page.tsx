@@ -66,8 +66,9 @@ export default function SignupPage() {
       const validatedData = signupSchema.parse(formData)
 
       // Step 1: Create user in Supabase Auth
+      const normalizedEmail = validatedData.email.toLowerCase().trim();
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: validatedData.email,
+        email: normalizedEmail,
         password: validatedData.password,
         options: {
           data: {
@@ -99,7 +100,7 @@ export default function SignupPage() {
         .insert({
           id: authData.user.id,
           full_name: validatedData.fullName,
-          email: validatedData.email,
+          email: normalizedEmail,
           account_status:
             validatedData.role === 'student'
               ? 'pending_age_verification'
@@ -134,7 +135,7 @@ export default function SignupPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            email: validatedData.email,
+            email: normalizedEmail,
             name: validatedData.fullName,
             role: validatedData.role,
           }),

@@ -34,8 +34,9 @@ export default function ResetPasswordPage() {
 
     try {
       const validated = resetRequestSchema.parse({ email });
+      const normalizedEmail = validated.email.toLowerCase().trim();
 
-      const { success } = await requestPasswordReset(validated.email);
+      const { success } = await requestPasswordReset(normalizedEmail);
 
       if (!success) {
         console.error('Reset failed');
