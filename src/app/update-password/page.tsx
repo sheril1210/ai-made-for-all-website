@@ -41,6 +41,7 @@ function UpdatePasswordContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(true);
   const [stage, setStage] = useState<'create' | 'success'>('create');
 
   // Live Validation State
@@ -70,6 +71,7 @@ function UpdatePasswordContent() {
       if (session && (event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY')) {
         if (isMounted) {
           setError('');
+          setIsVerifying(false);
           console.log('[AUTH_DEBUG] Valid recovery session detected via listener.');
           if (timeoutId) clearTimeout(timeoutId);
         }
@@ -77,44 +79,73 @@ function UpdatePasswordContent() {
     });
 
     const verifySession = async () => {
+      setIsVerifying(true);
       const code = searchParams.get('code');
       const hash = typeof window !== 'undefined' ? window.location.hash : '';
+      
+      // Check for errors in URL (Next.js/Supabase redirect errors)
+      const urlError = searchParams.get('error_description') || searchParams.get('error');
+      const hashParams = new URLSearchParams(hash.substring(1));
+      const hashError = hashParams.get('error_description') || hashParams.get('error');
+      
+      if (urlError || hashError) {
+        console.error('[AUTH_DEBUG] URL Error detected:', urlError || hashError);
+        if (isMounted) {
+          setError(decodeURIComponent(urlError || hashError || '').replace(/\+/g, ' '));
+          setIsVerifying(false);
+          return;
+        }
+      }
 
       // Development Bypass: If we see the test token, don't show the error
       if (hash.includes('dev_test_token') || code === 'dev_test_token') {
+        setIsVerifying(false);
         return;
       }
 
       console.log('[AUTH_DEBUG] Starting verification...', { hasCode: !!code, hasHash: !!window.location.hash });
 
-      // 1. Check if we already have a session (might be from cookies or previously parsed hash)
+      // 1. Check if we already have a session
       const { data: { session: initialSession } } = await supabase.auth.getSession();
       if (initialSession) {
         console.log('[AUTH_DEBUG] Initial session found.');
+        if (isMounted) setIsVerifying(false);
         return;
       }
 
-      // 2. Handle PKCE code exchange if present
+      // 2. Handle PKCE code exchange
       if (code) {
         console.log('[AUTH_DEBUG] Exchanging PKCE code...');
         const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
         if (exchangeError) {
           console.error('[AUTH_DEBUG] PKCE Error:', exchangeError.message);
-          if (isMounted) setError('This reset link is invalid or has already been used.');
+          if (isMounted) {
+            setError('This reset link is invalid or has already been used.');
+            setIsVerifying(false);
+          }
           return;
         }
       }
 
-      // 3. Fallback: Wait for Supabase to finish parsing the hash or for the listener to fire
+      // 3. Check for access_token in hash (Implicit Flow) - sometimes Supabase library is slow to parse this
+      if (hash.includes('access_token=')) {
+        console.log('[AUTH_DEBUG] Access token found in hash, waiting for Supabase to sync...');
+        // We give it a moment to sync, the listener will usually catch it
+      }
+
+      // 4. Fallback: Wait for Supabase to finish parsing the hash or for the listener to fire
       timeoutId = setTimeout(async () => {
         const { data: { session: finalSession } } = await supabase.auth.getSession();
         if (!finalSession && !window.location.hash.includes('dev_test_token')) {
           console.error('[AUTH_DEBUG] Final session check failed.');
           if (isMounted) {
-            setError('Invalid or expired reset link. Please request a new one.');
+            setError('We couldn\'t find your secure reset session. This can happen if the link was already used or if your browser blocked the redirect. Please request a new link and try again.');
+            setIsVerifying(false);
           }
+        } else {
+          if (isMounted) setIsVerifying(false);
         }
-      }, 3000); // Increased to 3s for mobile/slow connections
+      }, 5000); // 5s for Vercel production / mobile edge cases
     };
 
     verifySession();
@@ -174,94 +205,111 @@ function UpdatePasswordContent() {
                 <p className="text-slate-500 font-medium italic">Secure your account with a fresh start</p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-6">
-                {error && (
-                  <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
-                    <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
-                    <p className="text-sm font-bold text-rose-700 leading-snug">{error}</p>
-                  </div>
-                )}
-
-                <div className="space-y-3">
-                  <Label htmlFor="password" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
-                    New Password *
-                  </Label>
-                  <div className="relative group">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
-                    <Input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-14 pl-12 pr-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                    >
-                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                    </button>
-                  </div>
+              {isVerifying ? (
+                <div className="flex flex-col items-center justify-center py-10 space-y-4">
+                  <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+                  <p className="text-sm font-bold text-slate-500 animate-pulse uppercase tracking-widest">Verifying Link...</p>
                 </div>
-
-                {/* Password Requirements Checklist */}
-                <div className="bg-slate-50 rounded-2xl p-5 space-y-3">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Requirements:</p>
-                  <div className="grid grid-cols-1 gap-2">
-                    {[
-                      { label: 'At least 8 characters', met: checks.length },
-                      { label: 'Contains a number', met: checks.number },
-                      { label: 'Contains a special character', met: checks.special }
-                    ].map((req, i) => (
-                      <div key={i} className="flex items-center gap-2">
-                        <div className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors ${req.met ? 'bg-emerald-100' : 'bg-slate-200'}`}>
-                          <CheckCircle className={`w-3 h-3 ${req.met ? 'text-emerald-600' : 'text-slate-400'}`} />
-                        </div>
-                        <span className={`text-xs font-bold transition-colors ${req.met ? 'text-slate-700' : 'text-slate-400'}`}>
-                          {req.label}
-                        </span>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  {error && (
+                    <div className="flex flex-col gap-4 p-5 bg-rose-50 border border-rose-100 rounded-3xl animate-shake">
+                      <div className="flex items-start gap-3">
+                        <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                        <p className="text-sm font-bold text-rose-700 leading-snug">{error}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <Label htmlFor="confirmPassword" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
-                    Confirm Password *
-                  </Label>
-                  <div className="relative group">
-                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
-                    <Input
-                      id="confirmPassword"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="••••••••••••"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
-                      required
-                    />
-                    {checks.match && <CheckCircle className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-500" />}
-                  </div>
-                </div>
-
-                <Button
-                  type="submit"
-                  className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-6 h-6 animate-spin" />
-                  ) : (
-                    <>
-                      Update Password
-                      <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                    </>
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        className="text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-100 h-8 self-center"
+                        onClick={() => window.location.reload()}
+                      >
+                        Try Refreshing Page
+                      </Button>
+                    </div>
                   )}
-                </Button>
-              </form>
+
+                  <div className="space-y-3">
+                    <Label htmlFor="password" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+                      New Password *
+                    </Label>
+                    <div className="relative group">
+                      <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                      <Input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="••••••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="h-14 pl-12 pr-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                      >
+                        {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Password Requirements Checklist */}
+                  <div className="bg-slate-50 rounded-2xl p-5 space-y-3">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Requirements:</p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {[
+                        { label: 'At least 8 characters', met: checks.length },
+                        { label: 'Contains a number', met: checks.number },
+                        { label: 'Contains a special character', met: checks.special }
+                      ].map((req, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <div className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors ${req.met ? 'bg-emerald-100' : 'bg-slate-200'}`}>
+                            <CheckCircle className={`w-3 h-3 ${req.met ? 'text-emerald-600' : 'text-slate-400'}`} />
+                          </div>
+                          <span className={`text-xs font-bold transition-colors ${req.met ? 'text-slate-700' : 'text-slate-400'}`}>
+                            {req.label}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <Label htmlFor="confirmPassword" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+                      Confirm Password *
+                    </Label>
+                    <div className="relative group">
+                      <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                      <Input
+                        id="confirmPassword"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="••••••••••••"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
+                        required
+                      />
+                      {checks.match && <CheckCircle className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-500" />}
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
+                    disabled={isLoading}
+                  >
+                    {isLoading ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      <>
+                        Update Password
+                        <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                      </>
+                    )}
+                  </Button>
+                </form>
+              )}
             </div>
           ) : (
             <div className="animate-in zoom-in-95 duration-500 text-center">

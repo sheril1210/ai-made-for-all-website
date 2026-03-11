@@ -52,13 +52,6 @@ export default function ParentalConsentPage() {
             }
 
             setStudentName(profile.full_name || 'Student');
-
-            // If account is already active, they don't need to be here
-            if (profile.account_status === 'active') {
-                router.push('/dashboard/student');
-                return;
-            }
-
             setLoading(false);
 
         } catch (err) {

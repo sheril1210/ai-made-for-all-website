@@ -204,13 +204,14 @@ export async function middleware(request: NextRequest) {
 
       // 1. Handle pending parental consent
       if (status === 'pending_parental_consent') {
-        const allowedPaths = ['/profile', '/consent-pending', '/onboarding/parental-consent']
+        const allowedPaths = ['/profile', '/consent-pending', '/onboarding/parental-consent', '/onboarding/verification']
         const isAllowed = allowedPaths.some(path => pathname === path) || pathname.startsWith('/api/')
 
         if (!isAllowed) {
-          console.log('[DEBUG] Redirecting to consent-pending');
+          console.log('[DEBUG] Redirecting to consent-pending (status check)');
           return redirect(new URL('/consent-pending', request.url))
         }
+        // If they are on /onboarding/parental-consent, let them stay there to update email if needed
         return response
       }
 
@@ -223,8 +224,8 @@ export async function middleware(request: NextRequest) {
         return response
       }
 
-      // 3. COPPA Compliance: Explicit check for students under 13
-      if (roles.includes('student')) {
+      // 3. COPPA Compliance: Explicit check for students strictly UNDER 13
+      if (roles.includes('student') && status !== 'active') {
         const { data: studentData } = await supabase
           .from('students')
           .select('age_group')
@@ -240,9 +241,13 @@ export async function middleware(request: NextRequest) {
             .maybeSingle();
 
           if (!consentData?.consent_given_at) {
-            console.log('[DEBUG] Student < 13 without verified consent. Redirecting.');
+            console.log('[DEBUG] Student < 13 without verified consent. Checking redirect.');
+            // Allow them to be on either the request page or the pending page
             const target = status === 'pending_parental_consent' ? '/consent-pending' : '/onboarding/parental-consent';
-            if (pathname !== target && !pathname.startsWith('/api/')) {
+            const allowedCOPPA = ['/onboarding/parental-consent', '/consent-pending', '/onboarding/verification'];
+            
+            if (!allowedCOPPA.includes(pathname) && !pathname.startsWith('/api/')) {
+              console.log(`[DEBUG] Redirecting to ${target} from ${pathname}`);
               return redirect(new URL(target, request.url));
             }
           }

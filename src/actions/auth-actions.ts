@@ -14,12 +14,15 @@ export async function requestPasswordReset(email: string) {
         const supabase = createAdminClient();
         const baseUrl = getDeploymentUrl();
 
+        const redirectTo = `${getDeploymentUrl()}/update-password`;
+        console.log(`[AUTH_ACTION] 🔗 Redirect target for ${email}: ${redirectTo}`);
+
         // Generate a reset password link using the Admin API
         const { data, error } = await supabase.auth.admin.generateLink({
             type: 'recovery',
             email: email,
             options: {
-                redirectTo: `${baseUrl}/update-password`,
+                redirectTo: redirectTo,
             },
         });
 
@@ -32,9 +35,17 @@ export async function requestPasswordReset(email: string) {
         if (data?.properties?.action_link) {
             console.log(`[AUTH_ACTION] ✅ Reset link generated for ${email}`);
 
+            // IMPROVEMENT: If on localtunnel, wrap the link to ensure the bypass cookie is set
+            // BEFORE reaching the Supabase redirect. This prevents the hash from being stripped.
+            let resetLink = data.properties.action_link;
+            if (baseUrl.includes('loca.lt')) {
+                resetLink = `${baseUrl}/api/localtunnel-bypass?target=${encodeURIComponent(resetLink)}`;
+                console.log(`[AUTH_ACTION] 🔗 Wrapped link for localtunnel bypass`);
+            }
+
             const success = await emailService.sendPasswordResetEmail(
                 email,
-                data.properties.action_link
+                resetLink
             );
 
             if (success) {
