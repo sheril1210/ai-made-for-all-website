@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
       updateData.linked_at = new Date().toISOString();
     }
 
-    const { error: updateError } = await supabase
+    const { error: updateError } = await adminSupabase
       .from('parent_child_links')
       .update(updateData)
       .eq('id', linkId);
