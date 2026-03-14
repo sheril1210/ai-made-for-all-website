@@ -12,14 +12,20 @@ const profanityFilter = new Filter();
 
 /**
  * Sanitize HTML content to prevent XSS attacks
- * Allows only safe HTML tags and attributes
+ * Allows only safe HTML tags and attributes.
+ * Story 7.10: Unsafe tags and their contents must be completely removed.
  */
 export function sanitizeHTML(rawContent: string): string {
   return serverSafeSanitize(rawContent, {
     ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'a', 'ul', 'ol', 'li'],
     ALLOWED_ATTR: ['href', 'rel'],
     ALLOWED_URI_REGEXP: /^https?:\/\//,
-    KEEP_CONTENT: true,
+    // When KEEP_CONTENT is true, text inside non-allowed tags is kept.
+    // For unsafe tags like <script>, we want to ensure their content is NOT kept.
+    // We'll use FORBID_TAGS and FORBID_CONTENTS to be explicit.
+    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form'],
+    FORBID_CONTENTS: ['script', 'style', 'iframe', 'object', 'embed', 'form'],
+    KEEP_CONTENT: true, 
   });
 }
 
@@ -39,12 +45,17 @@ export function securifyLinks(content: string): string {
 
 /**
  * Strip all HTML tags from content to return plain text
- * Useful for previews in lists and search results
+ * Useful for previews in lists and search results.
+ * Now removes unsafe tags AND their contents entirely.
  */
 export function stripHTML(html: string): string {
   if (!html) return '';
-  // Basic replacement: remove tags and decode some common entities
-  return html
+  
+  // First, completely remove tags that should never have their content shown (script, style, etc.)
+  let clean = html.replace(/<(script|style|iframe|object|embed|form)\b[^>]*>([\s\S]*?)<\/\1>/gmi, '');
+  
+  // Then remove any remaining tags but keep their inner content
+  return clean
     .replace(/<[^>]*>?/gm, ' ')
     .replace(/\s+/g, ' ')
     .trim();

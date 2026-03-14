@@ -13,8 +13,8 @@ import { sanitizeHTML, stripHTML, securifyLinks, sanitizeQAContent } from '../sa
 
 describe('Sanitization Utilities', () => {
     describe('sanitizeHTML', () => {
-        it('should strip unsafe tags like script and iframe', () => {
-            const dirty = '<p>Hello</p><script>alert("hack")</script><iframe></iframe>';
+        it('should strip unsafe tags and their contents like script and iframe', () => {
+            const dirty = '<p>Hello</p><script>alert("hack")</script><iframe>Some frame content</iframe>';
             const clean = sanitizeHTML(dirty);
             expect(clean).toBe('<p>Hello</p>');
         });
@@ -36,11 +36,10 @@ describe('Sanitization Utilities', () => {
     });
 
     describe('stripHTML', () => {
-        it('should remove all HTML tags and return plain text', () => {
+        it('should remove all HTML tags and unsafe contents', () => {
             const input = '<p>I have a doubt about this lesson</p><script>alert("hack")</script><a href="https://google.com">Google</a>';
             const output = stripHTML(input);
-            // stripHTML replaces tags with spaces and trims, so we should get words separated by spaces
-            expect(output).toBe('I have a doubt about this lesson alert("hack") Google');
+            expect(output).toBe('I have a doubt about this lesson Google');
         });
     });
 
