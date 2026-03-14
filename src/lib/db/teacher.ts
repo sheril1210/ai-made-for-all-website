@@ -425,7 +425,7 @@ export async function getTeacherClassById(
         profiles!teacher_class_students_student_id_fkey(
           id,
           email,
-          display_name: full_name
+          full_name
         )
       `)
       .eq('class_id', classId)
