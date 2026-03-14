@@ -26,12 +26,28 @@ export function sanitizeHTML(rawContent: string): string {
 /**
  * Add security attributes to links
  * Prevents tabnabbing and adds nofollow for SEO
+ * Story 7.10 requirement
  */
 export function securifyLinks(content: string): string {
-  return content.replace(
-    /<a /g,
-    '<a rel="nofollow noopener" '
-  );
+  // Use a more robust replacement that doesn't double up attributes
+  return content.replace(/<a\s+(?:[^>]*?\s+)?href="([^"]*)"([^>]*)>/gi, (match, href, rest) => {
+    // If it already has rel, don't add it again or replace it
+    if (rest.includes('rel=')) return match;
+    return `<a href="${href}" rel="nofollow noopener"${rest}>`;
+  });
+}
+
+/**
+ * Strip all HTML tags from content to return plain text
+ * Useful for previews in lists and search results
+ */
+export function stripHTML(html: string): string {
+  if (!html) return '';
+  // Basic replacement: remove tags and decode some common entities
+  return html
+    .replace(/<[^>]*>?/gm, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**

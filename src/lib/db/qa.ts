@@ -11,7 +11,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { sanitizeQAContent, checkRateLimit } from '@/lib/sanitization';
+import { sanitizeQAContent, checkRateLimit, stripHTML } from '@/lib/sanitization';
 import { loggerWithSentry } from '@/lib/logger';
 import { 
   notifyQuestionReply, 
@@ -59,7 +59,11 @@ export async function createQuestion(
     return { error: "You're posting too quickly. Please wait a moment." };
   }
 
-  // Validate and sanitize title
+  // Story 7.10: Validate and sanitize title
+  const sanitizedTitle = stripHTML(title).trim();
+  if (!sanitizedTitle) {
+    return { error: 'Title cannot be empty and must contain valid text' };
+  }
 
   // Validate and sanitize body
   const sanitizationResult = sanitizeQAContent(body, userAge, 2000);
@@ -72,7 +76,7 @@ export async function createQuestion(
     .insert({
       course_id: courseId,
       user_id: userId,
-      title: title.trim(),
+      title: sanitizedTitle,
       body: sanitizationResult.sanitized,
       module_id: moduleId || null,
       status: 'pending_moderation',

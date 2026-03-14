@@ -34,6 +34,7 @@ import {
     followQuestionAction,
     unfollowQuestionAction
 } from '@/app/actions/qa'
+import { sanitizeHTML } from '@/lib/sanitization'
 
 interface QuestionDetailProps {
     courseId: string
@@ -333,9 +334,10 @@ export function QuestionDetail({
                         </div>
 
                         <div className="pt-10 border-t border-slate-100">
-                            <p className="text-xl sm:text-2xl leading-relaxed text-slate-600 font-medium whitespace-pre-wrap break-words selection:bg-indigo-100 selection:text-indigo-900">
-                                {question.body}
-                            </p>
+                            <div 
+                                className="prose prose-slate max-w-none text-xl sm:text-2xl leading-relaxed text-slate-600 font-medium break-words selection:bg-indigo-100 selection:text-indigo-900"
+                                dangerouslySetInnerHTML={{ __html: sanitizeHTML(question.body) }}
+                            />
                         </div>
                     </div>
                 </div>
@@ -412,11 +414,10 @@ export function QuestionDetail({
                                                 </div>
                                             </div>
 
-                                            <div className="prose prose-slate max-w-none">
-                                                <p className="text-xl text-slate-600 font-medium leading-relaxed whitespace-pre-wrap break-words">
-                                                    {reply.body}
-                                                </p>
-                                            </div>
+                                            <div 
+                                                className="prose prose-slate max-w-none text-xl text-slate-600 font-medium leading-relaxed break-words"
+                                                dangerouslySetInnerHTML={{ __html: sanitizeHTML(reply.body) }}
+                                            />
 
                                             <div className="flex items-center gap-4 pt-8 border-t border-slate-100/50">
                                                 {canMarkHelpful && !reply.is_helpful && (
@@ -510,9 +511,10 @@ export function QuestionDetail({
                                             </div>
                                         </div>
 
-                                        <p className="text-xl text-slate-600 font-medium leading-relaxed whitespace-pre-wrap break-words italic selection:bg-amber-100">
-                                            {reply.body}
-                                        </p>
+                                        <div 
+                                            className="prose prose-slate max-w-none text-xl text-slate-600 font-medium leading-relaxed break-words italic selection:bg-amber-100"
+                                            dangerouslySetInnerHTML={{ __html: sanitizeHTML(reply.body) }}
+                                        />
                                     </div>
                                 </div>
                             </div>
