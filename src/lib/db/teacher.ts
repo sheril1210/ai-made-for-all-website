@@ -425,7 +425,7 @@ export async function getTeacherClassById(
         profiles!teacher_class_students_student_id_fkey(
           id,
           email,
-          display_name
+          display_name: full_name
         )
       `)
       .eq('class_id', classId)
@@ -434,7 +434,7 @@ export async function getTeacherClassById(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const studentsData = (students || []).map((s: any) => ({
       id: s.student_id,
-      name: s.profiles?.display_name || 'Unknown',
+      name: s.profiles?.full_name || 'Unknown',
       email: s.profiles?.email || '',
       enrolled_courses: 0,
       average_progress: 0,
