@@ -1,13 +1,13 @@
 'use server';
 
 import { getQAActivitySummary, getQAActivityTimeline, getModerationNotices } from '@/lib/db/qa';
-import { createClient } from '@/lib/supabase/server';
+import { createSessionClient } from '@/lib/supabase/server';
 
 /**
  * Story 7.7: Server action to get child Q&A activity summary
  */
 export async function getChildQAActivitySummary(childId: string) {
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -34,7 +34,7 @@ export async function getChildQAActivitySummary(childId: string) {
  * Story 7.7: Server action to get child Q&A activity timeline
  */
 export async function getChildQAActivityTimeline(childId: string, limit: number = 10) {
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -61,7 +61,7 @@ export async function getChildQAActivityTimeline(childId: string, limit: number 
  * Story 7.7: Server action to get child moderation notices
  */
 export async function getChildModerationNotices(childId: string) {
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {

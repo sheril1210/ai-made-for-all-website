@@ -38,7 +38,7 @@ export function ParentChildQAActivity({ parentId, childId, childName }: ParentCh
         return (
             <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>Failed to load Q&A activity data. Please try again later.</AlertDescription>
+                <AlertDescription>Failed to load Q&A activity data. Original error: {error instanceof Error ? error.message : String(error)}</AlertDescription>
             </Alert>
         );
     }

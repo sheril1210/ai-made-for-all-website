@@ -1,10 +1,10 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createSessionClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
 export async function toggleSaveCourse(courseId: string, slug: string) {
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -52,7 +52,7 @@ export async function toggleSaveCourse(courseId: string, slug: string) {
 }
 
 export async function getIsCourseSaved(courseId: string) {
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return false;
