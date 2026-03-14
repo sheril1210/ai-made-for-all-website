@@ -73,6 +73,9 @@ export function Navbar() {
                     {profile?.role === 'admin' && (
                         <Link href="/admin/courses" className="text-sm font-black text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-widest border-l border-slate-200 pl-8">Admin Panel</Link>
                     )}
+                    {profile?.role === 'teacher' && (
+                        <Link href="/teacher/dashboard" className="text-sm font-black text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-widest border-l border-slate-200 pl-8">Teacher Panel</Link>
+                    )}
                 </nav>
 
                 {/* User Section */}
@@ -134,6 +137,14 @@ export function Navbar() {
                                         </Link>
                                     </DropdownMenuItem>
                                 )}
+                                {profile.role === 'teacher' && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/teacher/dashboard" className="cursor-pointer w-full flex items-center">
+                                            <Shield className="mr-2 h-4 w-4" />
+                                            <span>Teacher Panel</span>
+                                        </Link>
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50 w-full flex items-center">
                                     <LogOut className="mr-2 h-4 w-4" />
@@ -189,6 +200,15 @@ export function Navbar() {
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 Admin Panel
+                            </Link>
+                        )}
+                        {profile?.role === 'teacher' && (
+                            <Link
+                                href="/teacher/dashboard"
+                                className="text-2xl font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-colors"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                                Teacher Panel
                             </Link>
                         )}
                         <div className="mt-auto pt-8 border-t border-slate-100 flex flex-col gap-4">

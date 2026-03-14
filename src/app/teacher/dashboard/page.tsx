@@ -86,7 +86,7 @@ export default function TeacherDashboardPage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold mb-2">Teacher Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back! Here's an overview of your classes and activity</p>
+          <p className="text-muted-foreground">Welcome back! Here&apos;s an overview of your classes and activity</p>
         </div>
 
         {/* Quick Stats */}
@@ -135,8 +135,10 @@ export default function TeacherDashboardPage() {
         <div className="mb-8">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold">My Classes</h2>
-            <Button variant="outline" size="sm">
-              View All <ArrowRight className="ml-2 h-4 w-4" />
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/teacher/lesson-plans">
+                View All <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
             </Button>
           </div>
 
@@ -193,8 +195,10 @@ export default function TeacherDashboardPage() {
         <div className="mb-8">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold">Lesson Plan Recommendations</h2>
-            <Button variant="outline" size="sm">
-              Browse All <ArrowRight className="ml-2 h-4 w-4" />
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/teacher/lesson-plans">
+                Browse All <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
             </Button>
           </div>
 
@@ -264,9 +268,15 @@ export default function TeacherDashboardPage() {
               <Users className="h-5 w-5" />
               Class Analytics
             </Button>
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
-              <BookOpen className="h-5 w-5" />
-              Browse Lessons
+            <Button
+              variant="outline"
+              className="h-auto py-4 flex flex-col items-center gap-2"
+              asChild
+            >
+              <Link href="/teacher/lesson-plans">
+                <BookOpen className="h-5 w-5" />
+                Browse Lessons
+              </Link>
             </Button>
             <Button className="h-auto py-4 flex flex-col items-center gap-2">
               <ArrowRight className="h-5 w-5" />
