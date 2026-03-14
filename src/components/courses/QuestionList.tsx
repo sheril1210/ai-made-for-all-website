@@ -1,5 +1,4 @@
-'use client'
-
+import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, Search, Loader2 } from 'lucide-react'
 import { QuestionItem } from './QuestionItem'
@@ -7,6 +6,7 @@ import { AskQuestionModal } from './AskQuestionModal'
 import { getQuestionsAction } from '@/app/actions/qa'
 import { Button } from '@/components/ui/button'
 import { useDebounce } from '../../hooks/use-debounce'
+import { QAQuestion } from '@/types/qa'
 
 interface QuestionListProps {
     courseId: string
@@ -18,9 +18,10 @@ interface QuestionListProps {
 }
 
 interface QuestionWithProfile extends QAQuestion {
-    user: {
+    user?: {
+        id: string
         username: string
-        avatar_url: string
+        avatar_url?: string
     }
 }
 
@@ -32,12 +33,10 @@ export function QuestionList({
     sort = 'recent',
     onAskQuestion
 }: QuestionListProps) {
-    const [questions, setQuestions] = useState<QuestionWithProfile[]>([])
-    const [loading, setLoading] = useState(true)
-    const [loadingMore, setLoadingMore] = useState(false)
+    const [questionsState, setQuestionsState] = useState<QuestionWithProfile[]>([])
     const [page, setPage] = useState(1)
-    const [hasMore, setHasMore] = useState(false)
-    const [total, setTotal] = useState(0)
+    const [totalCount, setTotalCount] = useState(0)
+    const [hasMoreData, setHasMoreData] = useState(false)
 
     const debouncedSearch = useDebounce(search, 300)
 
@@ -60,10 +59,20 @@ export function QuestionList({
         },
         staleTime: 60 * 1000,
     })
+    useEffect(() => {
+        if (data && !('error' in data)) {
+            const newQuestions = (data.questions || []) as unknown as QuestionWithProfile[]
+            if (page === 1) {
+                setQuestionsState(newQuestions)
+            } else {
+                setQuestionsState(prev => [...prev, ...newQuestions])
+            }
+            setTotalCount(data.total || 0)
+            setHasMoreData((data.page || 1) < (data.pages || 1))
+        }
+    }, [data, page])
 
-    const questions = (data?.questions || []) as unknown as QuestionWithProfile[]
-    const total = data?.total || 0
-    const hasMore = (data?.page || 1) < (data?.pages || 1)
+    const currentQuestions = questionsState
 
     const handleLoadMore = () => {
         setPage(prev => prev + 1)
@@ -82,7 +91,7 @@ export function QuestionList({
         )
     }
 
-    if (questions.length === 0) {
+    if (currentQuestions.length === 0) {
         return (
             <div className="flex flex-col items-center justify-center rounded-[4rem] border-4 border-dashed border-slate-50 bg-white/50 backdrop-blur-sm p-20 text-center shadow-inner mt-8">
                 <div className="mb-8 flex h-32 w-32 items-center justify-center rounded-[3rem] bg-indigo-50 text-indigo-500 shadow-xl shadow-indigo-100/50">
@@ -106,14 +115,7 @@ export function QuestionList({
                             Clear Search
                         </Button>
                     )}
-                    <AskQuestionModal courseId={courseId} onSuccess={() => refetch()} trigger={
-                        <Button
-                            className="h-14 px-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-lg shadow-indigo-200 transition-all gap-2"
-                        >
-                            <MessageSquare size={20} />
-                            Ask a Question
-                        </Button>
-                    } />
+                    <AskQuestionModal courseId={courseId} onSuccess={() => refetch()} />
                 </div>
             </div>
         )
@@ -124,15 +126,15 @@ export function QuestionList({
             <div className="flex items-center justify-between px-2">
                 <span className="text-base font-black text-slate-400 tracking-tight">
                     {debouncedSearch ? (
-                        <>Showing <span className="text-slate-900">{questions.length}</span> questions matching <span className="text-indigo-600">"{debouncedSearch}"</span></>
+                        <>Showing <span className="text-slate-900">{currentQuestions.length}</span> questions matching <span className="text-indigo-600">"{debouncedSearch}"</span></>
                     ) : (
-                        <>Showing <span className="text-slate-900">{questions.length}</span> questions</>
+                        <>Showing <span className="text-slate-900">{currentQuestions.length}</span> questions</>
                     )}
                 </span>
             </div>
 
             <div className="grid gap-8">
-                {questions.map((question) => (
+                {currentQuestions.map((question) => (
                     <QuestionItem
                         key={question.id}
                         question={question}
@@ -141,7 +143,7 @@ export function QuestionList({
                 ))}
             </div>
 
-            {hasMore && (
+            {hasMoreData && (
                 <div className="flex justify-center pt-10">
                     <Button
                         variant="outline"

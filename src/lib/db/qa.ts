@@ -1843,3 +1843,29 @@ export async function getModerationNotices(childId: string) {
 
   return { data: notices };
 }
+
+/**
+ * Story 7.7: Get comprehensive Q&A activity for a child
+ * Combines summary metrics, timeline, and moderation notices
+ */
+export async function getChildQAActivity(childId: string) {
+  try {
+    const [summary, timeline, notices] = await Promise.all([
+      getQAActivitySummary(childId),
+      getQAActivityTimeline(childId, 5),
+      getModerationNotices(childId),
+    ]);
+
+    return {
+      success: true,
+      data: {
+        summary: 'data' in summary ? summary.data : null,
+        recentActivities: 'data' in timeline ? timeline.data : [],
+        moderationNotices: 'data' in notices ? notices.data : [],
+      }
+    };
+  } catch (error) {
+    console.error('Error fetching child Q&A activity:', error);
+    return { error: 'Failed to fetch child Q&A activity' };
+  }
+}
