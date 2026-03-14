@@ -186,23 +186,25 @@ function AcceptPageContent() {
                         </div>
                     )}
 
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <Button
-                            onClick={() => handleAction(true)}
-                            disabled={processing || !linkData?.isAuthorized}
-                            className="flex-1 py-8 rounded-2xl bg-blue-600 hover:bg-blue-700 font-black text-lg shadow-xl shadow-blue-200 transition-all hover:-translate-y-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0"
-                        >
-                            {processing ? 'Processing...' : 'Accept & Link'}
-                        </Button>
-                        <Button
-                            onClick={() => handleAction(false)}
-                            disabled={processing || !linkData?.isAuthorized}
-                            variant="outline"
-                            className="flex-1 py-8 rounded-2xl font-black text-lg border-2 border-slate-200 hover:bg-slate-50 transition-all active:scale-95 disabled:opacity-50"
-                        >
-                            Decline
-                        </Button>
-                    </div>
+                    {linkData?.isAuthorized && (
+                        <div className="flex flex-col sm:flex-row gap-4">
+                            <Button
+                                onClick={() => handleAction(true)}
+                                disabled={processing}
+                                className="flex-1 py-8 rounded-2xl bg-blue-600 hover:bg-blue-700 font-black text-lg shadow-xl shadow-blue-200 transition-all hover:-translate-y-1 active:scale-95 disabled:opacity-50 disabled:hover:translate-y-0"
+                            >
+                                {processing ? 'Processing...' : 'Accept & Link'}
+                            </Button>
+                            <Button
+                                onClick={() => handleAction(false)}
+                                disabled={processing}
+                                variant="outline"
+                                className="flex-1 py-8 rounded-2xl font-black text-lg border-2 border-slate-200 hover:bg-slate-50 transition-all active:scale-95 disabled:opacity-50"
+                            >
+                                Decline
+                            </Button>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </div>
