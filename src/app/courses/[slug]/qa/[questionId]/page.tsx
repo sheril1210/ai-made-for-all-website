@@ -131,11 +131,25 @@ async function getQuestionData(questionId: string, userId?: string) {
         hasReported: reportedIds.has(r.id)
     }))
 
+    // Fetch follow status for current user
+    let isFollowing = false
+    if (userId) {
+        const { data: follow } = await supabase
+            .from('qa_follows')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('question_id', questionId)
+            .maybeSingle()
+        
+        isFollowing = !!follow
+    }
+
     return {
         question: questionWithData,
         replies: repliesWithData,
         myPendingReplies: pendingWithData,
-        reportedIds: Array.from(reportedIds)
+        reportedIds: Array.from(reportedIds),
+        isFollowing
     }
 }
 
@@ -185,7 +199,7 @@ export default async function QuestionPage({ params }: PageProps) {
         )
     }
 
-    const { question, replies, myPendingReplies, reportedIds } = result
+    const { question, replies, myPendingReplies, reportedIds, isFollowing } = result
 
     // 3. Fetch Course Data by ID from question
     const { data: course, error: courseError } = await supabase
@@ -354,6 +368,7 @@ export default async function QuestionPage({ params }: PageProps) {
                     currentUserId={user?.id}
                     isTeacher={isTeacher}
                     initialReportedIds={reportedIds}
+                    initialIsFollowing={isFollowing}
                 />
             </main>
         </div>

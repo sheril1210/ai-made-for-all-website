@@ -1,7 +1,7 @@
 'use server'
 
 import { createServerClient } from '@/lib/auth/server'
-import { createQuestion, createReply, markReplyAsHelpful, upvoteContent } from '@/lib/db/qa'
+import { createQuestion, createReply, markReplyAsHelpful, upvoteContent, followQuestion, unfollowQuestion, getFollowStatus } from '@/lib/db/qa'
 import { triggerQuestionNotifications } from '@/lib/services/qaNotificationService'
 import { getProfileForSelf } from '@/lib/db/queries'
 import { revalidatePath } from 'next/cache'
@@ -350,5 +350,84 @@ export async function flagContentAction(formData: FormData) {
     } catch (error) {
         console.error('Error in flagContentAction:', error)
         return { error: 'Failed to submit report' }
+    }
+}
+
+/**
+ * Story 7.9: Follow a question
+ */
+export async function followQuestionAction(questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in to follow a question' }
+        }
+
+        const result = await followQuestion(user.id, questionId)
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
+        revalidatePath(`/courses/[slug]/qa`, 'page')
+        return { success: true }
+    } catch (error) {
+        console.error('Error in followQuestionAction:', error)
+        return { error: 'Failed to follow' }
+    }
+}
+
+/**
+ * Story 7.9: Unfollow a question
+ */
+export async function unfollowQuestionAction(questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { error: 'You must be logged in to unfollow' }
+        }
+
+        const result = await unfollowQuestion(user.id, questionId)
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        revalidatePath(`/courses/[slug]/qa/[questionId]`, 'page')
+        revalidatePath(`/courses/[slug]/qa`, 'page')
+        return { success: true }
+    } catch (error) {
+        console.error('Error in unfollowQuestionAction:', error)
+        return { error: 'Failed to unfollow' }
+    }
+}
+
+/**
+ * Story 7.9: Check if user is following a question
+ */
+export async function getFollowStatusAction(questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { isFollowing: false }
+        }
+
+        const result = await getFollowStatus(user.id, questionId)
+        
+        if ('error' in result) {
+            return { isFollowing: false }
+        }
+
+        return { isFollowing: result.isFollowing }
+    } catch (error) {
+        console.error('Error in getFollowStatusAction:', error)
+        return { isFollowing: false }
     }
 }

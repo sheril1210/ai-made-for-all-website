@@ -32,7 +32,7 @@ async function applySql() {
 
     // 1. Try generic 'exec_sql' RPC
     console.log('Attempting to execute via exec_sql RPC...');
-    const { error } = await supabase.rpc('exec_sql', { sql_query: sql });
+    const { error } = await supabase.rpc('exec_sql', { query: sql });
 
     if (!error) {
         console.log('SQL Executed successfully via RPC.');

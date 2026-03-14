@@ -12,6 +12,13 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { sanitizeQAContent } from '@/lib/sanitization';
+import { 
+  notifyQuestionReply, 
+  notifyReplyHelpful, 
+  notifyQuestionUpvote,
+  notifyContentApproved,
+  notifyContentRejected
+} from '@/lib/services/notificationService';
 
 /**
  * Get Supabase client (server-side)
@@ -374,6 +381,26 @@ export async function updateQuestionStatus(
     });
   }
 
+  // Story 7.9: Notify content author
+  try {
+    const { data: content } = await supabase
+      .from('qa_questions')
+      .select('user_id, title, course_id')
+      .eq('id', questionId)
+      .single();
+
+    if (content) {
+      const linkUrl = `/courses/${content.course_id || 'unknown'}/qa/${questionId}`;
+      if (status === 'approved') {
+        await notifyContentApproved(content.user_id, 'question', linkUrl);
+      } else if (status === 'rejected') {
+        await notifyContentRejected(content.user_id, 'question', reason || 'Content policy violation', linkUrl);
+      }
+    }
+  } catch (err) {
+    console.error('Error sending moderation notification:', err);
+  }
+
   return { success: true };
 }
 
@@ -411,6 +438,47 @@ export async function createReply(
 
   if (error) {
     return { error: error.message };
+  }
+
+  // Story 7.9: Notify question author and followers
+  try {
+    const { data: question } = await supabase
+      .from('qa_questions')
+      .select('user_id, title, course_id')
+      .eq('id', questionId)
+      .single();
+
+    if (question) {
+      // Get replier name
+      const { data: replier } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', userId)
+        .single();
+
+      const linkUrl = `/courses/${question.course_id || 'unknown'}/qa/${questionId}`;
+      const replierName = replier?.full_name || 'Someone';
+
+      // 1. Notify author (if not the same person)
+      if (question.user_id !== userId) {
+        await notifyQuestionReply(question.user_id, question.title, replierName, linkUrl);
+      }
+
+      // 2. Notify followers
+      const { data: followers } = await supabase
+        .from('qa_follows')
+        .select('user_id')
+        .eq('question_id', questionId);
+
+      if (followers && followers.length > 0) {
+        const followersToNotify = followers.filter(f => f.user_id !== userId && f.user_id !== question.user_id);
+        await Promise.all(followersToNotify.map(f => 
+          notifyQuestionReply(f.user_id, question.title, replierName, linkUrl)
+        ));
+      }
+    }
+  } catch (err) {
+    console.error('Error sending Q&A notifications:', err);
   }
 
   return { data };
@@ -451,6 +519,28 @@ export async function markReplyAsHelpful(
     return { error: questionError.message };
   }
 
+  // Story 7.9: Notify reply author
+  try {
+    const { data: reply } = await supabase
+      .from('qa_replies')
+      .select('user_id')
+      .eq('id', replyId)
+      .single();
+
+    const { data: question } = await supabase
+      .from('qa_questions')
+      .select('title, course_id')
+      .eq('id', questionId)
+      .single();
+
+    if (reply && question) {
+      const linkUrl = `/courses/${question.course_id || 'unknown'}/qa/${questionId}`;
+      await notifyReplyHelpful(reply.user_id, question.title, linkUrl);
+    }
+  } catch (err) {
+    console.error('Error sending helpful reply notification:', err);
+  }
+
   return { success: true };
 }
 
@@ -488,6 +578,32 @@ export async function updateReplyStatus(
       content_id: replyId,
       reason: reason || null,
     });
+  }
+
+  // Story 7.9: Notify content author
+  try {
+    const { data: content } = await supabase
+      .from('qa_replies')
+      .select('user_id, question_id')
+      .eq('id', replyId)
+      .single();
+
+    if (content) {
+      const { data: question } = await supabase
+        .from('qa_questions')
+        .select('course_id')
+        .eq('id', content.question_id)
+        .single();
+
+      const linkUrl = `/courses/${question?.course_id || 'unknown'}/qa/${content.question_id}`;
+      if (status === 'approved') {
+        await notifyContentApproved(content.user_id, 'reply', linkUrl);
+      } else if (status === 'rejected') {
+        await notifyContentRejected(content.user_id, 'reply', reason || 'Content policy violation', linkUrl);
+      }
+    }
+  } catch (err) {
+    console.error('Error sending moderation notification:', err);
   }
 
   return { success: true };
@@ -543,7 +659,86 @@ export async function upvoteContent(
     return { error: incrementError.message };
   }
 
+  // Story 7.9: Notify author of milestones
+  try {
+    if (contentType === 'question') {
+      const { data: content } = await supabase
+        .from('qa_questions')
+        .select('user_id, title, upvotes, course_id')
+        .eq('id', contentId)
+        .single();
+
+      if (content && content.user_id !== userId) {
+        const linkUrl = `/courses/${content.course_id || 'unknown'}/qa/${contentId}`;
+        await notifyQuestionUpvote(content.user_id, content.title, (content.upvotes || 0) + 1, linkUrl);
+      }
+    }
+  } catch (err) {
+    console.error('Error sending upvote notification:', err);
+  }
+
   return { success: true };
+}
+
+// ============================================================================
+// Follow Operations
+// ============================================================================
+
+/**
+ * Story 7.9: Follow a question
+ */
+export async function followQuestion(userId: string, questionId: string) {
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase.from('qa_follows').upsert({
+    user_id: userId,
+    question_id: questionId,
+  }, { onConflict: 'user_id, question_id' });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { success: true };
+}
+
+/**
+ * Story 7.9: Unfollow a question
+ */
+export async function unfollowQuestion(userId: string, questionId: string) {
+  const supabase = getSupabaseClient();
+
+  const { error } = await supabase
+    .from('qa_follows')
+    .delete()
+    .eq('user_id', userId)
+    .eq('question_id', questionId);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { success: true };
+}
+
+/**
+ * Story 7.9: Get follow status
+ */
+export async function getFollowStatus(userId: string, questionId: string) {
+  const supabase = getSupabaseClient();
+
+  const { data, error } = await supabase
+    .from('qa_follows')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('question_id', questionId)
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { isFollowing: !!data };
 }
 
 // ============================================================================

@@ -14,7 +14,9 @@ import {
     CheckCircle2,
     Clock,
     ChevronLeft,
-    GraduationCap
+    GraduationCap,
+    Bell,
+    BellOff
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
@@ -28,7 +30,9 @@ import {
     upvoteQuestionAction,
     upvoteReplyAction,
     markReplyAsHelpfulAction,
-    postReplyAction
+    postReplyAction,
+    followQuestionAction,
+    unfollowQuestionAction
 } from '@/app/actions/qa'
 
 interface QuestionDetailProps {
@@ -40,6 +44,7 @@ interface QuestionDetailProps {
     currentUserId?: string
     isTeacher?: boolean
     initialReportedIds?: string[]
+    initialIsFollowing?: boolean
 }
 
 export function QuestionDetail({
@@ -50,7 +55,8 @@ export function QuestionDetail({
     myPendingReplies: initialMyPendingReplies,
     currentUserId,
     isTeacher,
-    initialReportedIds
+    initialReportedIds,
+    initialIsFollowing = false
 }: QuestionDetailProps) {
     const [replies, setReplies] = useState(initialReplies)
     const [myReplies, setMyReplies] = useState(initialMyPendingReplies || [])
@@ -59,6 +65,8 @@ export function QuestionDetail({
     const [questionUpvotes, setQuestionUpvotes] = useState(question.upvotes)
     const [hasUpvotedQuestion, setHasUpvotedQuestion] = useState(question.hasUpvoted || false)
     const [isAnswered, setIsAnswered] = useState(question.is_answered)
+    const [isFollowing, setIsFollowing] = useState(initialIsFollowing)
+    const [followingLoading, setFollowingLoading] = useState(false)
 
     // Flagging state
     const [isFlagModalOpen, setIsFlagModalOpen] = useState(false)
@@ -73,7 +81,8 @@ export function QuestionDetail({
         setIsAnswered(question.is_answered)
         setReplies(initialReplies)
         setMyReplies(initialMyPendingReplies || [])
-    }, [initialReportedIds, question.id, initialReplies, initialMyPendingReplies])
+        setIsFollowing(initialIsFollowing)
+    }, [initialReportedIds, question.id, initialReplies, initialMyPendingReplies, initialIsFollowing])
 
     const handleUpvoteQuestion = async () => {
         if (hasUpvotedQuestion) {
@@ -176,6 +185,38 @@ export function QuestionDetail({
         }
     }
 
+    const handleToggleFollow = async () => {
+        if (!currentUserId) {
+            toast.error('You must be logged in to follow questions')
+            return
+        }
+
+        setFollowingLoading(true)
+        try {
+            if (isFollowing) {
+                const result = await unfollowQuestionAction(question.id)
+                if (result.success) {
+                    setIsFollowing(false)
+                    toast.success('You unfollowed this question')
+                } else {
+                    toast.error(result.error || 'Failed to unfollow')
+                }
+            } else {
+                const result = await followQuestionAction(question.id)
+                if (result.success) {
+                    setIsFollowing(true)
+                    toast.success('You are now following this question')
+                } else {
+                    toast.error(result.error || 'Failed to follow')
+                }
+            }
+        } catch (error) {
+            toast.error('An unexpected error occurred')
+        } finally {
+            setFollowingLoading(false)
+        }
+    }
+
     return (
         <div className="space-y-12 max-w-5xl mx-auto py-12 px-4 sm:px-6">
             {/* Back Navigation */}
@@ -190,6 +231,31 @@ export function QuestionDetail({
                 <span className="hidden sm:inline">Back to Q&A</span>
                 <span className="sm:hidden text-xs">Returns</span>
             </Link>
+
+            {/* Follow Toggle (Floating/Top Right) */}
+            <div className="flex justify-end -mb-8 relative z-30">
+                <Button
+                    variant="outline"
+                    size="lg"
+                    onClick={handleToggleFollow}
+                    disabled={followingLoading}
+                    className={`h-14 px-8 rounded-2xl font-black gap-3 transition-all border-2 shadow-lg hover:shadow-xl active:scale-95 ${isFollowing ? 'border-indigo-100 bg-indigo-50 text-indigo-600 hover:bg-white hover:text-slate-400 hover:border-slate-100' : 'border-slate-100 bg-white text-slate-400 hover:text-indigo-600 hover:border-indigo-100'}`}
+                >
+                    {followingLoading ? (
+                        <div className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    ) : isFollowing ? (
+                        <>
+                            <Bell className="fill-current" size={20} />
+                            Following
+                        </>
+                    ) : (
+                        <>
+                            <BellOff size={20} />
+                            Follow Question
+                        </>
+                    )}
+                </Button>
+            </div>
 
             {/* Question Section */}
             <div className="relative group">

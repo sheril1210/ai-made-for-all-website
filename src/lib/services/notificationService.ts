@@ -65,6 +65,11 @@ async function shouldSendEmail(userId: string, type: NotificationType): Promise<
         return !!preferences.child_activity;
       case 'teacher_message':
         return !!preferences.teacher_messages;
+      case 'question_reply':
+      case 'reply_helpful':
+      case 'question_upvote':
+      case 'content_moderated':
+        return !!preferences.qa_notifications;
       default:
         return true;
     }
@@ -551,6 +556,7 @@ export async function updateNotificationPreferences(
     if (preferences.certificateEarned !== undefined) mappedPrefs.certificate_earned = preferences.certificateEarned;
     if (preferences.stageAdvancement !== undefined) mappedPrefs.stage_advancement = preferences.stageAdvancement;
     if (preferences.childActivityUpdates !== undefined) mappedPrefs.child_activity_updates = preferences.childActivityUpdates;
+    if (preferences.qaNotifications !== undefined) mappedPrefs.qa_notifications = preferences.qaNotifications;
 
     const { data, error } = await supabase
       .from('notification_preferences')

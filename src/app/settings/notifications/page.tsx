@@ -220,6 +220,12 @@ export default function NotificationPreferencesPage() {
             description="Reminders to continue learning"
             field="course_reminders"
           />
+
+          <PreferenceToggle
+            label="Q&A Activity"
+            description="Get notified when your questions receive replies or upvotes"
+            field="qa_notifications"
+          />
         </div>
 
         {/* Parent-Specific Notifications */}

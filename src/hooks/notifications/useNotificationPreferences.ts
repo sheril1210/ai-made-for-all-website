@@ -26,6 +26,7 @@ export interface NotificationPreferences {
   certificate_earned: boolean;
   stage_advancement: boolean;
   course_reminders: boolean;
+  qa_notifications: boolean;
 
   // Parent-specific
   child_activity_updates?: boolean;
@@ -176,6 +177,7 @@ export function getDefaultPreferences(userId: string): NotificationPreferences {
     certificate_earned: true,
     stage_advancement: true,
     course_reminders: false, // Optional
+    qa_notifications: true, // New engagement feature
 
     // Parent-specific (will vary by role)
     child_activity_updates: true,
