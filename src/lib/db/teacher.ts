@@ -578,8 +578,11 @@ export async function searchAvailableStudents(
     const { data: profiles, error: searchError } = await query
 
     if (searchError) {
+      console.error('Student search database error:', searchError)
       return { data: [], error: new Error(searchError.message) }
     }
+
+    console.log(`Student search found ${profiles?.length || 0} potential profiles.`)
 
     // Filter out existing and format
     const filteredProfiles = profiles
