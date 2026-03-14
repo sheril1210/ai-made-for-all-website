@@ -417,7 +417,7 @@ export async function getTeacherClassById(
       .eq('class_id', classId)
       .is('deleted_at', null)
 
-    // Get students with progress data (placeholder - will be implemented with analytics)
+    // Get students
     const { data: students } = await supabase
       .from('teacher_class_students')
       .select(`
@@ -431,17 +431,55 @@ export async function getTeacherClassById(
       .eq('class_id', classId)
       .is('deleted_at', null)
 
+    // Get shared courses for this class to filter progress
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const sharedCourseIds = (sharedCourses || []).map(sc => sc.course_id)
+
+    // Get enrollments for students in these shared courses
+    const studentIds = (students || []).map((s: any) => s.student_id)
+    
+    let enrollments: any[] = []
+    if (studentIds.length > 0 && sharedCourseIds.length > 0) {
+      const { data: enrollmentData } = await supabase
+        .from('enrollments')
+        .select('user_id, course_id, progress_percentage, last_accessed_at, status')
+        .in('user_id', studentIds)
+        .in('course_id', sharedCourseIds)
+        .is('deleted_at', null)
+      enrollments = enrollmentData || []
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const studentsData = (students || []).map((s: any) => ({
-      id: s.student_id,
-      name: s.profiles?.full_name || 'Unknown',
-      email: s.profiles?.email || '',
-      enrolled_courses: 0,
-      average_progress: 0,
-      average_score: 0,
-      last_activity: null,
-      status: 'on_track' as const,
-    }))
+    const studentsData = (students || []).map((s: any) => {
+      const studentEnrollments = enrollments.filter(e => e.user_id === s.student_id)
+      const enrolledCount = studentEnrollments.length
+      const avgProgress = enrolledCount > 0 
+        ? Math.round(studentEnrollments.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / enrolledCount)
+        : 0
+      
+      // Get latest activity
+      const lastActivity = studentEnrollments.reduce((latest: string | null, curr) => {
+        if (!curr.last_accessed_at) return latest
+        if (!latest) return curr.last_accessed_at
+        return new Date(curr.last_accessed_at) > new Date(latest) ? curr.last_accessed_at : latest
+      }, null)
+
+      return {
+        id: s.student_id,
+        name: s.profiles?.full_name || 'Unknown',
+        email: s.profiles?.email || '',
+        enrolled_courses: enrolledCount,
+        average_progress: avgProgress,
+        average_score: 0, // Placeholder - requires assessment data
+        last_activity: lastActivity,
+        status: avgProgress < 50 && enrolledCount > 0 ? 'at_risk' : avgProgress === 100 ? 'completed' : 'on_track' as const,
+      }
+    })
 
     return {
       data: {
@@ -838,22 +876,69 @@ export async function getClassProgress(
   classId: string
 ): Promise<{ data: ClassProgress | null; error: Error | null }> {
   try {
-    // This is a placeholder - full implementation requires joins with enrollments and assessments
-    const { data: students, count: studentCount } = await supabase
+    // Implement real class progress calculation
+    const { data: classStudents } = await supabase
       .from('teacher_class_students')
-      .select('student_id', { count: 'exact' })
+      .select('student_id')
       .eq('class_id', classId)
       .is('deleted_at', null)
 
-    const placeholderProgress: ClassProgress = {
-      class_id: classId,
-      average_completion_rate: 0,
-      average_assessment_score: 0,
-      total_courses_enrolled: 0,
-      students_at_risk: 0,
+    const studentIds = (classStudents || []).map(s => s.student_id)
+    
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const sharedCourseIds = (sharedCourses || []).map(sc => sc.course_id)
+
+    if (studentIds.length === 0 || sharedCourseIds.length === 0) {
+      return {
+        data: {
+          class_id: classId,
+          average_completion_rate: 0,
+          average_assessment_score: 0,
+          total_courses_enrolled: 0,
+          students_at_risk: 0,
+        },
+        error: null
+      }
     }
 
-    return { data: placeholderProgress, error: null }
+    const { data: enrollments } = await supabase
+      .from('enrollments')
+      .select('progress_percentage, user_id')
+      .in('user_id', studentIds)
+      .in('course_id', sharedCourseIds)
+      .is('deleted_at', null)
+
+    const enrollmentList = enrollments || []
+    const totalEnrolled = enrollmentList.length
+    const avgProgress = totalEnrolled > 0
+      ? Math.round(enrollmentList.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / totalEnrolled)
+      : 0
+
+    // Calculate students at risk (simple logic for now)
+    const studentsProgress = studentIds.map(sid => {
+      const studentEnrolls = enrollmentList.filter(e => e.user_id === sid)
+      const sp = studentEnrolls.length > 0
+        ? studentEnrolls.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / studentEnrolls.length
+        : 0
+      return { sid, avg: sp }
+    })
+
+    const atRiskCount = studentsProgress.filter(p => p.avg < 50).length
+
+    const progress: ClassProgress = {
+      class_id: classId,
+      average_completion_rate: avgProgress,
+      average_assessment_score: 0, // Placeholder
+      total_courses_enrolled: totalEnrolled,
+      students_at_risk: atRiskCount,
+    }
+
+    return { data: progress, error: null }
   } catch (err) {
     return {
       data: null,
@@ -886,14 +971,70 @@ export async function getCourseProgressForClass(
  * Get student progress in class
  * Story 8.6: Teacher Class Progress Dashboard
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export async function getStudentProgressInClass(
-  _classId: string,
+  classId: string,
   _filters?: ClassProgressFilters
 ): Promise<{ data: StudentProgressInClass[]; error: Error | null }> {
   try {
-    // Placeholder - requires complex joins with enrollments and assessments
-    return { data: [], error: null }
+    const { data: classStudents } = await supabase
+      .from('teacher_class_students')
+      .select(`
+        student_id,
+        profiles!teacher_class_students_student_id_fkey(
+          full_name
+        )
+      `)
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const studentIds = (classStudents || []).map(s => s.student_id)
+
+    const { data: sharedCourses } = await supabase
+      .from('teacher_shared_courses')
+      .select('course_id')
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const sharedCourseIds = (sharedCourses || []).map(sc => sc.course_id)
+
+    if (studentIds.length === 0 || sharedCourseIds.length === 0) {
+      return { data: [], error: null }
+    }
+
+    const { data: enrollments } = await supabase
+      .from('enrollments')
+      .select('user_id, progress_percentage, last_accessed_at, status')
+      .in('user_id', studentIds)
+      .in('course_id', sharedCourseIds)
+      .is('deleted_at', null)
+
+    const enrollmentList = enrollments || []
+
+    const studentProgress: StudentProgressInClass[] = (classStudents || []).map((cs: any) => {
+      const studentEnrolls = enrollmentList.filter(e => e.user_id === cs.student_id)
+      const enrolledCount = studentEnrolls.length
+      const avgProgress = enrolledCount > 0
+        ? Math.round(studentEnrolls.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / enrolledCount)
+        : 0
+
+      const lastActivity = studentEnrolls.reduce((latest: string | null, curr) => {
+        if (!curr.last_accessed_at) return latest
+        if (!latest) return curr.last_accessed_at
+        return new Date(curr.last_accessed_at) > new Date(latest) ? curr.last_accessed_at : latest
+      }, null)
+
+      return {
+        student_id: cs.student_id,
+        student_name: cs.profiles?.full_name || 'Unknown',
+        courses_enrolled: enrolledCount,
+        average_progress: avgProgress,
+        average_assessment_score: 0, // Placeholder
+        last_activity_date: lastActivity,
+        status: avgProgress < 50 && enrolledCount > 0 ? 'at_risk' : avgProgress === 100 ? 'completed' : 'on_track',
+      }
+    })
+
+    return { data: studentProgress, error: null }
   } catch (err) {
     return {
       data: [],
