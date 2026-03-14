@@ -101,32 +101,35 @@ export async function POST(request: NextRequest) {
           { error: 'Child account is already linked' },
           { status: 400 }
         );
-      } else if (existingLink.status === 'pending') {
-        return NextResponse.json(
-          { error: 'A link request is already pending for this child' },
-          { status: 400 }
-        );
       }
+      // If pending, we allow it to proceed to resend the email
+      console.log('Pending link exists, will resend invitation email');
     }
 
-    // Create link request with pending status
-    const { data: link, error: linkError } = await supabase
-      .from('parent_child_links')
-      .insert({
-        parent_id: session.user.id,
-        child_id: childProfile.id,
-        relationship: relationship,
-        status: 'pending',
-      })
-      .select()
-      .single();
+    // Create or get link record
+    let linkId = existingLink?.id;
 
-    if (linkError) {
-      console.error('Error creating link request:', linkError);
-      return NextResponse.json(
-        { error: 'Failed to create link request' },
-        { status: 500 }
-      );
+    if (!existingLink) {
+      // Create link request with pending status
+      const { data: link, error: linkError } = await supabase
+        .from('parent_child_links')
+        .insert({
+          parent_id: session.user.id,
+          child_id: childProfile.id,
+          relationship: relationship,
+          status: 'pending',
+        })
+        .select()
+        .single();
+
+      if (linkError) {
+        console.error('Error creating link request:', linkError);
+        return NextResponse.json(
+          { error: 'Failed to create link request' },
+          { status: 500 }
+        );
+      }
+      linkId = link.id;
     }
 
     // Get parent name for the email
@@ -141,7 +144,7 @@ export async function POST(request: NextRequest) {
     // Send invitation email to child
     // Email should include link to accept/reject: /parent-child-link/accept?linkId={link.id}
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const inviteUrl = `${appUrl}/parent-child-link/accept?linkId=${link.id}`;
+    const inviteUrl = `${appUrl}/parent-child-link/accept?linkId=${linkId}`;
 
     try {
       const { emailService } = await import('@/lib/email-service');
@@ -150,12 +153,12 @@ export async function POST(request: NextRequest) {
       console.error('Failed to send link invitation email:', emailErr);
     }
 
-    console.log('Link request created and email sent:', link.id);
+    console.log('Link request processed and email sent:', linkId);
 
     return NextResponse.json({
       success: true,
       message: 'Link request sent successfully',
-      linkId: link.id,
+      linkId: linkId,
       childName: childProfile.full_name,
     });
 

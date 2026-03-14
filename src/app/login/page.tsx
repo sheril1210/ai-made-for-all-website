@@ -28,7 +28,7 @@ type LoginFormData = z.infer<typeof loginSchema>;
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectPath = searchParams.get('redirect');
+  const redirectPath = searchParams.get('redirect') || searchParams.get('redirectTo');
   const errorCode = searchParams.get('error');
 
   const [formData, setFormData] = useState<LoginFormData>({

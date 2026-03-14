@@ -172,16 +172,16 @@ function AcceptPageContent() {
                         <div className="mb-10 p-6 bg-amber-50 border border-amber-100 rounded-[2rem] text-center">
                             <p className="text-amber-800 font-bold mb-4">
                                 {linkData?.isParent
-                                    ? "You are logged in as the parent who sent this request."
+                                    ? "You are logged in as the parent who sent this request. Only the student can accept it."
                                     : linkData?.isLoggedIn
                                         ? "You are logged in with the wrong account."
                                         : "You need to be logged in as a student to accept this request."}
                             </p>
                             <Button
-                                onClick={() => router.push(`/login?redirectTo=/parent-child-link/accept?linkId=${linkId}`)}
+                                onClick={() => router.push(`/login?redirect=${encodeURIComponent(`/parent-child-link/accept?linkId=${linkId}`)}`)}
                                 className="w-full py-6 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold"
                             >
-                                {linkData?.isLoggedIn ? "Switch Account" : "Login to Student Account"}
+                                {linkData?.isLoggedIn ? "Switch to Student Account" : "Login to Student Account"}
                             </Button>
                         </div>
                     )}

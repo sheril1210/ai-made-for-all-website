@@ -131,13 +131,13 @@ export default async function Home() {
                 </Link>
                 {!session && (
                   <Link href="/login">
-                    <Button size="lg" variant="outline" className="border-white text-white hover:bg-white hover:text-blue-600 font-bold transition-colors">
+                    <Button size="lg" variant="outline" className="border-white text-blue-600 bg-white/10 hover:bg-white font-bold transition-colors">
                       Login
                     </Button>
                   </Link>
                 )}
                 <Link href="/courses">
-                  <Button size="lg" variant="outline" className={`border-white text-white hover:bg-white hover:text-blue-600 font-bold transition-colors ${session ? '' : 'sm:hidden md:flex'}`}>
+                  <Button size="lg" variant="outline" className={`border-white text-blue-600 bg-white/10 hover:bg-white font-bold transition-colors ${session ? '' : 'sm:hidden md:flex'}`}>
                     Explore Courses
                   </Button>
                 </Link>

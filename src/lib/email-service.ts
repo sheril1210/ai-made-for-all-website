@@ -140,6 +140,106 @@ class EmailService {
       html,
     });
   }
+
+  /**
+   * Send invitation email to child for parent-child linking
+   */
+  async sendChildLinkInvitationEmail(childEmail: string, parentName: string, inviteUrl: string): Promise<boolean> {
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Family Link Request</h2>
+        <p>Hello,</p>
+        <p><strong>${parentName}</strong> has requested to link with your AI Made For All account.</p>
+        <p>Linking accounts allows your parent to support your learning journey and view your progress.</p>
+        <div style="margin: 30px 0;">
+          <a href="${inviteUrl}" 
+             style="background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+            Review and Accept Request
+          </a>
+        </div>
+        <p>If you don't recognize this person, you can safely ignore this email.</p>
+      </div>
+    `;
+
+    return this.sendEmail({
+      to: childEmail,
+      subject: `Family Link Request from ${parentName}`,
+      html,
+    });
+  }
+
+  /**
+   * Send login notification email
+   */
+  async sendLoginNotificationEmail(email: string, name: string): Promise<boolean> {
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>New Login Detected</h2>
+        <p>Hello ${name},</p>
+        <p>We noticed a new login to your AI Made For All account.</p>
+        <p>If this was you, no further action is needed.</p>
+        <p>If you did not authorize this login, please reset your password immediately or contact support.</p>
+      </div>
+    `;
+
+    return this.sendEmail({
+      to: email,
+      subject: 'New login to your AI Made For All account',
+      html,
+    });
+  }
+
+  /**
+   * Send account activated email
+   */
+  async sendAccountActivatedEmail(email: string, name: string): Promise<boolean> {
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Account Activated!</h2>
+        <p>Hello ${name},</p>
+        <p>Great news! Your parent has granted consent for your AI Made For All account.</p>
+        <p>Your account is now fully active, and you can access all your courses.</p>
+        <div style="margin: 30px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/login" 
+             style="background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+            Log in to Learn
+          </a>
+        </div>
+      </div>
+    `;
+
+    return this.sendEmail({
+      to: email,
+      subject: 'Your AI Made For All Account is Active!',
+      html,
+    });
+  }
+
+  /**
+   * Send welcome email
+   */
+  async sendWelcomeEmail(email: string, name: string, role: string): Promise<boolean> {
+    const html = `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Welcome to AI Made For All!</h2>
+        <p>Hello ${name},</p>
+        <p>Welcome to AI Made For All! We're thrilled to have you join us as a ${role}.</p>
+        <p>Your learning journey starts here. Log in to explore our courses and begin your AI adventure!</p>
+        <div style="margin: 30px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard" 
+             style="background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
+            Go to Dashboard
+          </a>
+        </div>
+      </div>
+    `;
+
+    return this.sendEmail({
+      to: email,
+      subject: 'Welcome to AI Made For All!',
+      html,
+    });
+  }
 }
 
 export const emailService = new EmailService();

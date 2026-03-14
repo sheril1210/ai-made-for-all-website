@@ -126,7 +126,18 @@ export default function ParentDashboard() {
                 }),
             });
 
-            const data = await response.json();
+            let data: any;
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                data = await response.json();
+            } else {
+                // If not JSON, get text and throw generic error if not ok
+                const text = await response.text();
+                if (!response.ok) {
+                    throw new Error(text || 'Server returned an error');
+                }
+                data = { success: true }; // Fallback
+            }
 
             if (!response.ok) {
                 throw new Error(data.error || 'Failed to resend link request');
@@ -137,12 +148,13 @@ export default function ParentDashboard() {
             setModalData({
                 childName: child.childName,
                 childEmail: child.childEmail,
-                linkId: data.linkId,
+                linkId: data.linkId || child.linkId,
             });
             setModalOpen(true);
 
             await loadLinkedChildren();
         } catch (err: any) {
+            console.error('Error resending request:', err);
             setError(err.message || 'Failed to resend link request');
         }
     }

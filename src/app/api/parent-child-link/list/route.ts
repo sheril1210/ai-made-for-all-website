@@ -71,10 +71,10 @@ export async function GET(request: NextRequest) {
         // 4) Fetch profiles and students for these children
         const childIds = links.map(l => l.child_id);
 
-        // Fetch profiles (be careful with email column)
+        // Fetch profiles (including email for the parent to see their linked child's email)
         const { data: profiles } = await adminSupabase
             .from('profiles')
-            .select('id, full_name') // REMOVED EMAIL TO BE SAFE
+            .select('id, full_name, email')
             .in('id', childIds);
 
         // Fetch students
@@ -104,7 +104,7 @@ export async function GET(request: NextRequest) {
                 linkId: link.id,
                 childId: link.child_id,
                 childName: profile?.full_name || 'Unknown Student',
-                childEmail: 'Email hidden for security', // Placeholder since we removed it from profile query
+                childEmail: profile?.email || 'N/A',
                 age,
                 ageGroup: student?.age_group || 'N/A',
                 relationship: link.relationship,
