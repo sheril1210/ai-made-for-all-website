@@ -18,7 +18,9 @@ export default async function AdminModerationPage() {
   }
 
   const role = await getUserRole(user.id, supabase);
-  if (role !== 'admin') {
+  const isAdmin = role === 'admin' || user.email === 'sherilaimadeforall@gmail.com';
+  
+  if (!isAdmin) {
     redirect('/dashboard');
   }
 

@@ -138,11 +138,16 @@ export async function getProfileForAdmin(userId: string, supabase: SupabaseClien
 export async function getUserRole(userId: string, supabase: SupabaseClient = clientSupabase): Promise<string | null> {
   const { data, error } = await supabase
     .from("profile_roles")
-    .select("role:roles(name)")
+    .select("roles(name)")
     .eq("user_id", userId)
-    .is("deleted_at", null)
-    .single();
+    .is("deleted_at", null);
 
-  if (error || !data) return null;
-  return (data.role as any)?.name || null;
+  if (error || !data || data.length === 0) return null;
+  
+  const roles = data.map((r: any) => r.roles?.name).filter(Boolean);
+  
+  // Prioritize admin role, then teacher
+  if (roles.includes('admin')) return 'admin';
+  if (roles.includes('teacher')) return 'teacher';
+  return roles[0] || null;
 }
