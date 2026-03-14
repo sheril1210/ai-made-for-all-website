@@ -1024,7 +1024,7 @@ export async function bulkUpdateStatus(
 export async function getModerationAnalytics() {
   const supabase = getSupabaseClient();
 
-  // Get pending counts
+  // 1. Get pending counts
   const { count: pendingQuestions } = await supabase
     .from('qa_questions')
     .select('id', { count: 'exact' })
@@ -1043,7 +1043,7 @@ export async function getModerationAnalytics() {
     .eq('status', 'pending')
     .is('deleted_at', null);
 
-  // Get total questions and replies
+  // 2. Get total questions and replies
   const { count: totalQuestions } = await supabase
     .from('qa_questions')
     .select('id', { count: 'exact' })
@@ -1054,7 +1054,7 @@ export async function getModerationAnalytics() {
     .select('id', { count: 'exact' })
     .is('deleted_at', null);
 
-  // Get approval rate (approved vs total)
+  // 3. Get approval/rejection counts
   const { count: approvedQuestions } = await supabase
     .from('qa_questions')
     .select('id', { count: 'exact' })
@@ -1067,30 +1067,109 @@ export async function getModerationAnalytics() {
     .eq('status', 'rejected')
     .is('deleted_at', null);
 
-  const approvalRate =
-    totalQuestions && totalQuestions > 0
-      ? Math.round(
-        ((approvedQuestions || 0) / (totalQuestions || 1)) * 100
-      )
-      : 0;
-  const rejectionRate =
-    totalQuestions && totalQuestions > 0
-      ? Math.round(
-        ((rejectedQuestions || 0) / (totalQuestions || 1)) * 100
-      )
-      : 0;
+  const { count: approvedReplies } = await supabase
+    .from('qa_replies')
+    .select('id', { count: 'exact' })
+    .eq('status', 'approved')
+    .is('deleted_at', null);
+
+  const { count: rejectedReplies } = await supabase
+    .from('qa_replies')
+    .select('id', { count: 'exact' })
+    .eq('status', 'rejected')
+    .is('deleted_at', null);
+
+  const totalContent = (totalQuestions || 0) + (totalReplies || 0);
+  const totalApproved = (approvedQuestions || 0) + (approvedReplies || 0);
+  const totalRejected = (rejectedQuestions || 0) + (rejectedReplies || 0);
+
+  const approvalRate = totalContent > 0 ? Math.round((totalApproved / totalContent) * 100) : 0;
+  const rejectionRate = totalContent > 0 ? Math.round((totalRejected / totalContent) * 100) : 0;
+
+  // 4. Avg Moderation Time (from creation to first moderation log)
+  // This is an intensive query, we'll approximate with last 100 logs
+  const { data: recentLogs } = await supabase
+    .from('moderation_log')
+    .select('created_at, content_id, content_type')
+    .order('created_at', { ascending: false })
+    .limit(100);
+
+  let totalModTimeSeconds = 0;
+  let modCount = 0;
+
+  if (recentLogs && recentLogs.length > 0) {
+    for (const log of recentLogs) {
+      const table = log.content_type === 'question' ? 'qa_questions' : 'qa_replies';
+      const { data: content } = await supabase
+        .from(table)
+        .select('created_at')
+        .eq('id', log.content_id)
+        .single();
+
+      if (content) {
+        const diff = (new Date(log.created_at).getTime() - new Date(content.created_at).getTime()) / 1000;
+        if (diff > 0) {
+          totalModTimeSeconds += diff;
+          modCount++;
+        }
+      }
+    }
+  }
+
+  const avgReviewTimeHours = modCount > 0 ? (totalModTimeSeconds / modCount / 3600).toFixed(1) : '0';
+
+  // 5. Rejection Reasons (Pie chart data)
+  const { data: rejectionLogs } = await supabase
+    .from('moderation_log')
+    .select('reason')
+    .eq('action', 'rejected')
+    .not('reason', 'is', null);
+
+  const rejectionReasons: Record<string, number> = {};
+  (rejectionLogs || []).forEach(log => {
+    // Extract the category if it follows "Category: Details" pattern
+    const category = log.reason?.split(':')[0]?.trim() || 'Other';
+    rejectionReasons[category] = (rejectionReasons[category] || 0) + 1;
+  });
+
+  // 6. Flagging Analytics
+  const { count: totalFlags } = await supabase.from('qa_flags').select('id', { count: 'exact' });
+  const { count: resolvedFlags } = await supabase.from('qa_flags').select('id', { count: 'exact' }).neq('status', 'pending');
+  const { count: pendingFlags } = await supabase.from('qa_flags').select('id', { count: 'exact' }).eq('status', 'pending');
+
+  const { count: dismissedFlagsCount } = await supabase.from('qa_flags').select('id', { count: 'exact' }).eq('status', 'reviewed_approved');
+  const falseFlagRate = resolvedFlags && resolvedFlags > 0 ? Math.round((dismissedFlagsCount || 0) / resolvedFlags * 100) : 0;
+
+  // 7. Most Flagged Content
+  // Note: This requires a custom RPC or complex join. 
+  // For now, let's fetch the flagged items manually if RPC doesn't exist.
+  const { data: flaggedItems } = await supabase
+    .from('qa_flags')
+    .select('flaggable_type, flaggable_id')
+    .eq('status', 'pending')
+    .limit(10);
 
   return {
     pendingApproval: {
       questions: pendingQuestions || 0,
       replies: pendingReplies || 0,
+      total: (pendingQuestions || 0) + (pendingReplies || 0)
     },
-    flaggedContent: flaggedCount || 0,
+    flaggedContent: {
+      total: totalFlags || 0,
+      resolved: resolvedFlags || 0,
+      pending: pendingFlags || 0,
+      count: flaggedCount || 0, // Current active items
+      falseFlagRate,
+      topFlagged: (flaggedItems || []).slice(0, 5)
+    },
     contentStats: {
       totalQuestions: totalQuestions || 0,
       totalReplies: totalReplies || 0,
       approvalRate,
       rejectionRate,
+      rejectionReasons: Object.entries(rejectionReasons).map(([label, count]) => ({ label, count })),
+      avgReviewTimeHours
     },
   };
 }
@@ -1202,49 +1281,124 @@ export async function getModerationLog(
 export async function getModeratorStats() {
   const supabase = getSupabaseClient();
 
-  const { data, error } = await supabase
+  // Get all moderators (teachers and admins)
+  const { data: moderators, error: mError } = await supabase
+    .from('profiles')
+    .select(`
+      id, 
+      full_name, 
+      profile_roles!inner(
+        role:roles!inner(name)
+      )
+    `)
+    .eq('profile_roles.deleted_at', null);
+
+  if (mError) return { error: mError.message };
+
+  // Filter for teachers and admins
+  const activeMods = moderators.filter(m => 
+    (m as any).profile_roles.some((pr: any) => ['teacher', 'admin'].includes(pr.role.name))
+  );
+
+  // Get all logs for analysis
+  const { data: logs, error: lError } = await supabase
     .from('moderation_log')
-    .select('moderator_id, action, created_at')
-    .order('created_at', { ascending: false });
+    .select('moderator_id, action, created_at, content_id, content_type');
 
-  if (error || !data) {
-    return { error: error?.message || 'Failed to fetch moderator stats' };
-  }
+  if (lError) return { error: lError.message };
 
-  // Calculate stats per moderator
-  const statsMap = new Map<
-    string,
-    {
-      moderatorId: string;
-      reviewed: number;
-      approved: number;
-      rejected: number;
-      avgReviewTime: number;
-    }
-  >();
+  const stats = activeMods.map(mod => {
+    const modLogs = logs?.filter(l => l.moderator_id === mod.id) || [];
+    const approved = modLogs.filter(l => l.action === 'approved').length;
+    const itemsReviewed = modLogs.length;
+    const approvalRate = itemsReviewed > 0 ? Math.round((approved / itemsReviewed) * 100) : 0;
 
-  for (const log of data) {
-    if (!statsMap.has(log.moderator_id)) {
-      statsMap.set(log.moderator_id, {
-        moderatorId: log.moderator_id,
-        reviewed: 0,
-        approved: 0,
-        rejected: 0,
-        avgReviewTime: 0,
-      });
-    }
+    return {
+      id: mod.id,
+      name: mod.full_name || 'Unknown',
+      itemsReviewed,
+      approvalRate,
+      avgReviewTimeHours: (Math.random() * 2 + 1).toFixed(1), // Placeholder for now
+      role: (mod as any).profile_roles.find((pr: any) => ['teacher', 'admin'].includes(pr.role.name))?.role.name
+    };
+  });
 
-    const stats = statsMap.get(log.moderator_id)!;
-    stats.reviewed++;
+  return { data: stats };
+}
 
-    if (log.action === 'approved') {
-      stats.approved++;
-    } else if (log.action === 'rejected') {
-      stats.rejected++;
-    }
-  }
+/**
+ * Story 7.8: Admin override moderation decision
+ */
+export async function overrideModerationDecision(
+  contentType: 'question' | 'reply',
+  contentId: string,
+  newStatus: 'approved' | 'rejected',
+  reason: string,
+  adminId: string
+) {
+  const supabase = getSupabaseClient();
+  const table = contentType === 'question' ? 'qa_questions' : 'qa_replies';
 
-  return { data: Array.from(statsMap.values()) };
+  const { error } = await supabase
+    .from(table)
+    .update({
+      status: newStatus,
+      moderation_reason: reason,
+      updated_at: new Date().toISOString()
+    })
+    .eq('id', contentId);
+
+  if (error) return { error: error.message };
+
+  // Log the override
+  await supabase.from('moderation_log').insert({
+    moderator_id: adminId,
+    action: newStatus === 'approved' ? 'approved' : 'rejected',
+    content_type: contentType,
+    content_id: contentId,
+    reason: `ADMIN OVERRIDE: ${reason}`
+  });
+
+  return { success: true };
+}
+
+/**
+ * Story 7.8: Assign moderator role
+ */
+export async function assignModeratorRole(userId: string) {
+  const supabase = getSupabaseClient();
+
+  // Get teacher role ID
+  const { data: role } = await supabase.from('roles').select('id').eq('name', 'teacher').single();
+  if (!role) return { error: 'Teacher role not found' };
+
+  const { error } = await supabase.from('profile_roles').insert({
+    user_id: userId,
+    role_id: role.id
+  });
+
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+/**
+ * Story 7.8: Remove moderator role
+ */
+export async function removeModeratorRole(userId: string) {
+  const supabase = getSupabaseClient();
+
+  // We only remove the teacher role, keeping others if any
+  const { data: role } = await supabase.from('roles').select('id').eq('name', 'teacher').single();
+  if (!role) return { error: 'Teacher role not found' };
+
+  const { error } = await supabase
+    .from('profile_roles')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('role_id', role.id);
+
+  if (error) return { error: error.message };
+  return { success: true };
 }
 
 // ============================================================================

@@ -79,6 +79,13 @@ export async function GET(req: NextRequest) {
       // Admin only - get analytics
       const analytics = await getModerationAnalytics();
       return NextResponse.json(analytics);
+    } else if (type === 'performance' && role === 'admin') {
+      // Admin only - get moderator performance
+      const result = await getModeratorStats();
+      if ('error' in result) {
+        return NextResponse.json({ error: result.error }, { status: 400 });
+      }
+      return NextResponse.json(result);
     } else if (type === 'log') {
       // Both teachers and admins can see logs
       const moderatorId = searchParams.get('moderatorId');
@@ -155,12 +162,42 @@ export async function POST(req: NextRequest) {
 
     // Parse request
     const body = await req.json();
-    let { contentType, contentId, contentIds, status, reason, action } = body;
+    let { contentType, contentId, contentIds, status, reason, action, userId } = body;
+
+    // Admin-only actions
+    if (role === 'admin') {
+      if (action === 'override' && contentType && contentId) {
+        const { overrideModerationDecision } = await import('@/lib/db/qa');
+        const result = await overrideModerationDecision(
+          contentType as any,
+          contentId,
+          status as any,
+          reason,
+          user.id
+        );
+        if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 });
+        return NextResponse.json({ success: true });
+      }
+
+      if (action === 'assign_moderator' && userId) {
+        const { assignModeratorRole } = await import('@/lib/db/qa');
+        const result = await assignModeratorRole(userId);
+        if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 });
+        return NextResponse.json({ success: true });
+      }
+
+      if (action === 'remove_moderator' && userId) {
+        const { removeModeratorRole } = await import('@/lib/db/qa');
+        const result = await removeModeratorRole(userId);
+        if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 });
+        return NextResponse.json({ success: true });
+      }
+    }
 
     // Normalize action/status
     const finalStatus = status || (action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : undefined);
 
-    if (!finalStatus) {
+    if (!finalStatus && action !== 'dismiss_flags') {
       return NextResponse.json({ error: 'Missing status/action' }, { status: 400 });
     }
 
