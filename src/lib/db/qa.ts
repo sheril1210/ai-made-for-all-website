@@ -1087,10 +1087,14 @@ export async function getModerationAnalytics() {
   const rejectionRate = totalContent > 0 ? Math.round((totalRejected / totalContent) * 100) : 0;
 
   // 4. Avg Moderation Time (from creation to first moderation log)
-  // This is an intensive query, we'll approximate with last 100 logs
+  // Story 7.8 Refinement: Only use logs from the last 30 days to avoid skewing by old test data
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
   const { data: recentLogs } = await supabase
     .from('moderation_log')
     .select('created_at, content_id, content_type')
+    .gte('created_at', thirtyDaysAgo.toISOString())
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -1298,10 +1302,21 @@ export async function getModeratorStats() {
 
   if (mError) return { error: mError.message };
 
-  // Filter for teachers and admins
-  const activeMods = moderators.filter(m => 
-    (m as any).profile_roles.some((pr: any) => ['teacher', 'admin'].includes(pr.role.name))
-  );
+  // Filter for teachers and admins, and deduplicate by ID
+  const activeModsMap = new Map();
+  moderators.forEach(m => {
+    const roles = (m as any).profile_roles.map((pr: any) => pr.role.name);
+    if (roles.includes('teacher') || roles.includes('admin')) {
+      if (!activeModsMap.has(m.id)) {
+        activeModsMap.set(m.id, {
+          ...m,
+          primaryRole: roles.includes('admin') ? 'admin' : 'teacher'
+        });
+      }
+    }
+  });
+
+  const activeMods = Array.from(activeModsMap.values());
 
   // Get all logs for analysis
   const { data: logs, error: lError } = await supabase
@@ -1351,9 +1366,9 @@ export async function getModeratorStats() {
       itemsReviewed,
       approvalRate,
       avgReviewTimeHours,
-      role: (mod as any).profile_roles.find((pr: any) => ['teacher', 'admin'].includes(pr.role.name))?.role.name
+      role: mod.primaryRole
     };
-  });
+  }).filter(stat => stat.itemsReviewed > 0); // Story 7.8 Refinement: Exclude moderators with no activity
 
   return { data: stats };
 }
