@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration: Create Teacher Resources Storage Buckets & Policies
+-- Migration: Create Teacher Resources Storage Buckets & Policies (Fixed)
 -- Created: 2026-03-14
 -- Story: 8.1 - Lesson Plan Database Schema & Resource Management
 -- ============================================================================
@@ -43,13 +43,15 @@ ON CONFLICT (id) DO NOTHING;
 -- ============================================================================
 
 -- SELECT policy for lesson-plans and lesson-resources
--- Teachers and Admins can select these files
-CREATE POLICY "Teachers and Admins can select lesson resources"
+-- As per Story 8.1 request: Teachers and admins can access
+CREATE POLICY "select_lesson_resources"
 ON storage.objects FOR SELECT
 USING (
   bucket_id IN ('lesson-plans', 'lesson-resources')
   AND (
-    EXISTS (
+    auth.role() = 'teacher' 
+    OR auth.role() = 'admin'
+    OR EXISTS (
       SELECT 1 FROM public.profile_roles pr
       JOIN public.roles r ON r.id = pr.role_id
       WHERE pr.user_id = auth.uid()
@@ -59,14 +61,15 @@ USING (
   )
 );
 
--- Management policy for lesson-plans and lesson-resources
--- Only Admins can manage these files
-CREATE POLICY "Admins can manage lesson resources"
+-- Management policy (INSERT/UPDATE/DELETE)
+-- Admins can manage all lesson resources
+CREATE POLICY "manage_lesson_resources"
 ON storage.objects FOR ALL
 USING (
   bucket_id IN ('lesson-plans', 'lesson-resources')
   AND (
-    EXISTS (
+    auth.role() = 'admin'
+    OR EXISTS (
       SELECT 1 FROM public.profile_roles pr
       JOIN public.roles r ON r.id = pr.role_id
       WHERE pr.user_id = auth.uid()
@@ -77,7 +80,7 @@ USING (
 );
 
 -- Service role policy
-CREATE POLICY "Service role can manage lesson resources"
+CREATE POLICY "service_role_manage_lesson_resources"
 ON storage.objects FOR ALL
 USING (auth.jwt() ->> 'role' = 'service_role');
 
