@@ -192,13 +192,12 @@ export async function getQuestionsForCourse(
 }
 
 /**
- * Story 7.4: Get a single question with all replies
+ * Story 7.10: Get only question details (for lazy loading replies)
  */
-export async function getQuestionWithReplies(questionId: string, userId?: string, adminView: boolean = false) {
+export async function getQuestionById(questionId: string, userId?: string) {
   const supabase = getSupabaseClient();
 
-  // Get question
-  const { data: question, error: qError } = await supabase
+  const { data: question, error } = await supabase
     .from('qa_questions')
     .select(
       `
@@ -222,12 +221,60 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
     .is('deleted_at', null)
     .single();
 
-  if (qError) {
+  if (error) {
     return { error: 'Question not found' };
   }
 
-  // Get approved replies, sorted by helpful first, then upvotes
-  let rQuery = supabase
+  // Fetch upvote and report state
+  let hasUpvoted = false;
+  let hasReported = false;
+  let isFollowing = false;
+
+  if (userId) {
+    const { data: vote } = await supabase
+      .from('qa_votes')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('votable_id', questionId)
+      .maybeSingle();
+    hasUpvoted = !!vote;
+
+    const { data: flag } = await supabase
+      .from('qa_flags')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('flaggable_id', questionId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    hasReported = !!flag;
+
+    const { data: follow } = await supabase
+      .from('qa_follows')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('question_id', questionId)
+      .maybeSingle();
+    isFollowing = !!follow;
+  }
+
+  return {
+    success: true,
+    data: {
+      ...question,
+      hasUpvoted,
+      hasReported,
+      isFollowing
+    }
+  };
+}
+
+/**
+ * Story 7.10: Get replies for a question separately (for lazy loading)
+ */
+export async function getRepliesForQuestion(questionId: string, userId?: string, adminView: boolean = false) {
+  const supabase = getSupabaseClient();
+
+  let query = supabase
     .from('qa_replies')
     .select(
       `
@@ -250,22 +297,22 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
     .is('deleted_at', null);
 
   if (!adminView) {
-    rQuery = rQuery.eq('status', 'approved');
+    query = query.eq('status', 'approved');
   }
 
-  const { data: replies, error: rError } = await rQuery
+  const { data: replies, error } = await query
     .order('is_helpful', { ascending: false })
     .order('upvotes', { ascending: false })
     .order('created_at', { ascending: true });
 
-  if (rError) {
-    return { error: rError.message };
+  if (error) {
+    return { error: error.message };
   }
 
-  // Story 7.4: Fetch pending replies for the current user
+  // Fetch pending replies for current user
   let myPendingReplies: any[] = [];
   if (userId) {
-    const { data: pending, error: pError } = await supabase
+    const { data: pending } = await supabase
       .from('qa_replies')
       .select(
         `
@@ -289,51 +336,28 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
       .eq('status', 'pending_moderation')
       .is('deleted_at', null);
 
-    if (!pError) {
-      myPendingReplies = pending || [];
-    }
+    myPendingReplies = pending || [];
   }
 
-  // Story 7.6: Fetch reported state if userId is provided
+  // Map voting/reported state
   let reportedIds: Set<string> = new Set();
   let userVotes: Set<string> = new Set();
+  
   if (userId) {
-    // Fetch flags
-    const { data: flags } = await supabase
-      .from('qa_flags')
-      .select('flaggable_id')
-      .eq('user_id', userId)
-      .is('deleted_at', null);
+    const { data: flags } = await supabase.from('qa_flags').select('flaggable_id').eq('user_id', userId).is('deleted_at', null);
+    if (flags) reportedIds = new Set(flags.map(f => f.flaggable_id));
 
-    if (flags) {
-      reportedIds = new Set(flags.map((f) => f.flaggable_id));
-    }
-
-    // Fetch votes
-    const { data: votes } = await supabase
-      .from('qa_votes')
-      .select('votable_id')
-      .eq('user_id', userId);
-
-    if (votes) {
-      userVotes = new Set(votes.map((v) => v.votable_id));
-    }
+    const { data: votes } = await supabase.from('qa_votes').select('votable_id').eq('user_id', userId);
+    if (votes) userVotes = new Set(votes.map(v => v.votable_id));
   }
 
-  // Map upvote it reported state to question and replies
-  const questionWithData = {
-    ...question,
-    hasUpvoted: userVotes.has(question.id),
-    hasReported: reportedIds.has(question.id)
-  };
-
-  const repliesWithData = (replies || []).map(r => ({
+  const processedReplies = (replies || []).map(r => ({
     ...r,
     hasUpvoted: userVotes.has(r.id),
     hasReported: reportedIds.has(r.id)
   }));
 
-  const pendingWithData = myPendingReplies.map(r => ({
+  const processedPending = myPendingReplies.map(r => ({
     ...r,
     hasUpvoted: userVotes.has(r.id),
     hasReported: reportedIds.has(r.id)
@@ -342,10 +366,28 @@ export async function getQuestionWithReplies(questionId: string, userId?: string
   return {
     success: true,
     data: {
-      question: questionWithData,
-      replies: repliesWithData,
-      myPendingReplies: pendingWithData,
+      replies: processedReplies,
+      myPendingReplies: processedPending,
       reportedIds: Array.from(reportedIds)
+    }
+  };
+}
+
+/**
+ * Story 7.4: Get a single question with all replies (Legacy, kept for compatibility if needed)
+ */
+export async function getQuestionWithReplies(questionId: string, userId?: string, adminView: boolean = false) {
+  const qResult = await getQuestionById(questionId, userId);
+  if ('error' in qResult) return qResult;
+
+  const rResult = await getRepliesForQuestion(questionId, userId, adminView);
+  if ('error' in rResult) return rResult;
+
+  return {
+    success: true,
+    data: {
+      question: qResult.data,
+      ...rResult.data
     }
   };
 }
@@ -386,24 +428,12 @@ export async function updateQuestionStatus(
     });
   }
 
-  // Story 7.9: Notify content author
-  try {
-    const { data: content } = await supabase
-      .from('qa_questions')
-      .select('user_id, title, course_id')
-      .eq('id', questionId)
-      .single();
-
-    if (content) {
-      const linkUrl = `/courses/${content.course_id || 'unknown'}/qa/${questionId}`;
-      if (status === 'approved') {
-        await notifyContentApproved(content.user_id, 'question', linkUrl);
-      } else if (status === 'rejected') {
-        await notifyContentRejected(content.user_id, 'question', reason || 'Content policy violation', linkUrl);
-      }
-    }
-  } catch (err) {
-    console.error('Error sending moderation notification:', err);
+  // Story 7.10: Monitoring (NFR24)
+  if (moderatorId) {
+    loggerWithSentry.info(
+      { questionId, status, moderatorId, event: 'content_moderation_question' },
+      `Moderator ${moderatorId} ${status} question ${questionId}`
+    );
   }
 
   return { success: true };

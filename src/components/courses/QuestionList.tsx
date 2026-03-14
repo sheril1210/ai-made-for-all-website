@@ -50,7 +50,7 @@ export function QuestionList({
         queryFn: async () => {
             const result = await getQuestionsAction(courseId, {
                 page,
-                limit: 10,
+                limit: 20,
                 filter,
                 sort,
                 search: debouncedSearch

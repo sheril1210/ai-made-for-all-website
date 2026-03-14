@@ -21,135 +21,22 @@ interface PageProps {
  * Uses service role to fetch question data (bypasses RLS).
  * Then applies access control at the application layer.
  */
+/**
+ * Story 7.10: Fetching only question data for lazy loading
+ */
 async function getQuestionData(questionId: string, userId?: string) {
-    const supabase = createAdminClient()
+    const { getQuestionById } = await import('@/lib/db/qa')
+    const result = await getQuestionById(questionId, userId)
 
-    // Fetch question (no status filter - access control happens app-side)
-    const { data: question, error: qError } = await supabase
-        .from('qa_questions')
-        .select(`
-          id, title, body, status, upvotes, reply_count, is_answered,
-          created_at, updated_at, course_id, module_id, user_id,
-          user:profiles(id, username:full_name, avatar_url),
-          module:modules(id, title)
-        `)
-        .eq('id', questionId)
-        .is('deleted_at', null)
-        .single()
-
-    if (qError || !question) {
-        console.error('[Q&A Thread] Question fetch error:', qError?.message, 'questionId:', questionId, 'error:', qError)
-        return { error: 'Question not found' }
-    }
-
-    // Fetch approved replies
-    const { data: replies, error: rError } = await supabase
-        .from('qa_replies')
-        .select(`
-          id, body, status, upvotes, is_helpful, created_at, user_id,
-          user:profiles(
-            id, 
-            username:full_name, 
-            avatar_url,
-            role:profile_roles(role:roles(name))
-          )
-        `)
-        .eq('question_id', questionId)
-        .eq('status', 'approved')
-        .is('deleted_at', null)
-        .order('is_helpful', { ascending: false })
-        .order('upvotes', { ascending: false })
-        .order('created_at', { ascending: true })
-
-    if (rError) {
-        console.error('[Q&A Thread] Replies fetch error:', rError.message)
-        return { error: rError.message }
-    }
-
-    // Fetch current user's pending replies
-    let myPendingReplies: any[] = []
-    if (userId) {
-        const { data: pending } = await supabase
-            .from('qa_replies')
-            .select(`
-              id, body, status, upvotes, is_helpful, created_at, user_id,
-              user:profiles(
-                id, 
-                username:full_name, 
-                avatar_url,
-                role:profile_roles(role:roles(name))
-              )
-            `)
-            .eq('question_id', questionId)
-            .eq('user_id', userId)
-            .eq('status', 'pending_moderation')
-            .is('deleted_at', null)
-
-        myPendingReplies = pending || []
-    }
-
-    // Fetch upvote state for current user
-    let userVotes: Set<string> = new Set()
-    if (userId) {
-        const { data: votes } = await supabase
-            .from('qa_votes')
-            .select('votable_id')
-            .eq('user_id', userId)
-
-        if (votes) {
-            userVotes = new Set(votes.map((v: any) => v.votable_id))
-        }
-    }
-
-    // Fetch reported state for current user
-    let reportedIds: Set<string> = new Set()
-    if (userId) {
-        const { data: flags } = await supabase
-            .from('qa_flags')
-            .select('flaggable_id')
-            .eq('user_id', userId)
-            .is('deleted_at', null)
-
-        if (flags) {
-            reportedIds = new Set(flags.map((f: any) => f.flaggable_id))
-        }
-    }
-
-    const questionWithData = {
-        ...question,
-        hasUpvoted: userVotes.has(question.id),
-        hasReported: reportedIds.has(question.id)
-    }
-    const repliesWithData = (replies || []).map((r: any) => ({
-        ...r,
-        hasUpvoted: userVotes.has(r.id),
-        hasReported: reportedIds.has(r.id)
-    }))
-    const pendingWithData = myPendingReplies.map((r: any) => ({
-        ...r,
-        hasUpvoted: userVotes.has(r.id),
-        hasReported: reportedIds.has(r.id)
-    }))
-
-    // Fetch follow status for current user
-    let isFollowing = false
-    if (userId) {
-        const { data: follow } = await supabase
-            .from('qa_follows')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('question_id', questionId)
-            .maybeSingle()
-        
-        isFollowing = !!follow
+    if ('error' in result) {
+        console.error('[Q&A Thread] Question fetch error:', result.error)
+        return { error: result.error }
     }
 
     return {
-        question: questionWithData,
-        replies: repliesWithData,
-        myPendingReplies: pendingWithData,
-        reportedIds: Array.from(reportedIds),
-        isFollowing
+        question: result.data,
+        isFollowing: result.data.isFollowing,
+        reportedIds: [result.data.id].filter(() => result.data.hasReported)
     }
 }
 
@@ -199,7 +86,7 @@ export default async function QuestionPage({ params }: PageProps) {
         )
     }
 
-    const { question, replies, myPendingReplies, reportedIds, isFollowing } = result
+    const { question, reportedIds, isFollowing } = result
 
     // 3. Fetch Course Data by ID from question
     const { data: course, error: courseError } = await supabase
@@ -363,8 +250,8 @@ export default async function QuestionPage({ params }: PageProps) {
                     courseId={course.id}
                     courseSlug={course.slug}
                     question={question}
-                    replies={replies}
-                    myPendingReplies={myPendingReplies}
+                    replies={[]}
+                    myPendingReplies={[]}
                     currentUserId={user?.id}
                     isTeacher={isTeacher}
                     initialReportedIds={reportedIds}

@@ -1,7 +1,7 @@
 'use server'
 
 import { createServerClient } from '@/lib/auth/server'
-import { createQuestion, createReply, markReplyAsHelpful, upvoteContent, followQuestion, unfollowQuestion, getFollowStatus } from '@/lib/db/qa'
+import { createQuestion, createReply, markReplyAsHelpful, upvoteContent, followQuestion, unfollowQuestion, getFollowStatus, getRepliesForQuestion } from '@/lib/db/qa'
 import { triggerQuestionNotifications } from '@/lib/services/qaNotificationService'
 import { getProfileForSelf } from '@/lib/db/queries'
 import { revalidatePath } from 'next/cache'
@@ -104,6 +104,31 @@ export async function postQuestion(prevState: PostQuestionState, formData: FormD
     return {
         success: true,
         message: 'Your question has been submitted for review. It will appear shortly after moderation.'
+    }
+}
+
+/**
+ * Fetch replies for a specific question (Story 7.10 lazy loading)
+ */
+export async function getRepliesAction(questionId: string) {
+    try {
+        const supabase = await createServerClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        const result = await getRepliesForQuestion(questionId, user?.id)
+
+        if ('error' in result) {
+            return { error: result.error }
+        }
+
+        return {
+            replies: result.data.replies,
+            myPendingReplies: result.data.myPendingReplies,
+            reportedIds: result.data.reportedIds
+        }
+    } catch (error) {
+        console.error('Error in getRepliesAction:', error)
+        return { error: 'Failed to fetch replies' }
     }
 }
 

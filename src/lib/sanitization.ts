@@ -103,19 +103,14 @@ export function sanitizeQAContent(
     errors.push(`Content must be ${maxLength} characters or less`);
   }
 
-  // Check for profanity (age-appropriate)
-  if (userAge < 14 && containsProfanity(content)) {
+  // Check for profanity (age-appropriate, but story says block for all)
+  if (containsProfanity(content)) {
     errors.push('Your content contains inappropriate language. Please revise.');
   }
 
   // Sanitize HTML
   let sanitized = sanitizeHTML(content);
   sanitized = securifyLinks(sanitized);
-
-  // For 14+ users, mask profanity instead of blocking
-  if (userAge >= 14 && containsProfanity(content)) {
-    sanitized = maskProfanity(sanitized);
-  }
 
   return {
     isValid: errors.length === 0,

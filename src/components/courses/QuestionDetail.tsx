@@ -16,8 +16,11 @@ import {
     ChevronLeft,
     GraduationCap,
     Bell,
-    BellOff
+    BellOff,
+    Loader2
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { getRepliesAction } from '@/app/actions/qa'
 import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
 import Link from 'next/link'
@@ -59,10 +62,26 @@ export function QuestionDetail({
     initialReportedIds,
     initialIsFollowing = false
 }: QuestionDetailProps) {
-    const [replies, setReplies] = useState(initialReplies)
-    const [myReplies, setMyReplies] = useState(initialMyPendingReplies || [])
     const [replyBody, setReplyBody] = useState('')
     const [submitting, setSubmitting] = useState(false)
+    const [replies, setReplies] = useState<any[]>([])
+    const [myReplies, setMyReplies] = useState<any[]>([])
+
+    const { data: repliesData, isLoading: repliesLoading } = useQuery({
+        queryKey: ['replies', question.id],
+        queryFn: () => getRepliesAction(question.id),
+        staleTime: 60 * 1000,
+    })
+
+    useEffect(() => {
+        if (repliesData && !('error' in repliesData)) {
+            setReplies(repliesData.replies || [])
+            setMyReplies(repliesData.myPendingReplies || [])
+            if (repliesData.reportedIds) {
+                setReportedIds(prev => new Set([...prev, ...repliesData.reportedIds]))
+            }
+        }
+    }, [repliesData])
     const [questionUpvotes, setQuestionUpvotes] = useState(question.upvotes)
     const [hasUpvotedQuestion, setHasUpvotedQuestion] = useState(question.hasUpvoted || false)
     const [isAnswered, setIsAnswered] = useState(question.is_answered)
@@ -80,10 +99,8 @@ export function QuestionDetail({
         setQuestionUpvotes(question.upvotes)
         setHasUpvotedQuestion(question.hasUpvoted || false)
         setIsAnswered(question.is_answered)
-        setReplies(initialReplies)
-        setMyReplies(initialMyPendingReplies || [])
         setIsFollowing(initialIsFollowing)
-    }, [initialReportedIds, question.id, initialReplies, initialMyPendingReplies, initialIsFollowing])
+    }, [initialReportedIds, question.id, initialIsFollowing, question.upvotes, question.hasUpvoted, question.is_answered])
 
     const handleUpvoteQuestion = async () => {
         if (hasUpvotedQuestion) {
@@ -355,7 +372,12 @@ export function QuestionDetail({
                 </div>
 
                 <div className="grid gap-10">
-                    {replies.length > 0 ? (
+                    {repliesLoading ? (
+                        <div className="flex flex-col items-center justify-center py-20 px-10 rounded-[4rem] border-4 border-dashed border-slate-50 bg-white/50 backdrop-blur-sm text-center">
+                            <Loader2 className="h-12 w-12 text-indigo-500 animate-spin mb-4" />
+                            <p className="text-xl text-slate-500 font-medium">Loading replies...</p>
+                        </div>
+                    ) : replies.length > 0 ? (
                         replies.map((reply, idx) => {
                             const isReplyTeacher = reply.user?.role?.some((pr: any) =>
                                 ['teacher', 'admin'].includes(pr.role?.name)
