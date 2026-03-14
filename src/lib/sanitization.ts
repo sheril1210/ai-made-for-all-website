@@ -9,6 +9,7 @@ import { sanitizeHTML as serverSafeSanitize } from './dompurify-server';
 import { Filter } from 'bad-words';
 
 const profanityFilter = new Filter();
+profanityFilter.addWords('stupid');
 
 /**
  * Sanitize HTML content to prevent XSS attacks

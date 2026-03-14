@@ -11,7 +11,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { sanitizeQAContent, checkRateLimit, stripHTML } from '@/lib/sanitization';
+import { sanitizeQAContent, checkRateLimit, stripHTML, containsProfanity } from '@/lib/sanitization';
 import { loggerWithSentry } from '@/lib/logger';
 import { 
   notifyQuestionReply, 
@@ -63,6 +63,10 @@ export async function createQuestion(
   const sanitizedTitle = stripHTML(title).trim();
   if (!sanitizedTitle) {
     return { error: 'Title cannot be empty and must contain valid text' };
+  }
+
+  if (containsProfanity(sanitizedTitle)) {
+    return { error: 'Your content contains inappropriate language. Please revise.' };
   }
 
   // Validate and sanitize body
