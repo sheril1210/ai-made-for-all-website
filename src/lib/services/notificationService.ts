@@ -645,11 +645,23 @@ export async function notifyQuestionUpvote(
     return null;
   }
 
+  // Milestone messages as per Story 7.9
+  let title = `Your Question has ${upvoteCount} Upvotes!`;
+  let body = `Congratulations! Your question "${truncateText(questionTitle, 50)}" is popular.`;
+
+  if (upvoteCount === 5) {
+    title = 'Your question has 5 upvotes! 👍';
+    body = `Your question "${truncateText(questionTitle, 50)}" is gaining traction!`;
+  } else if (upvoteCount === 10) {
+    title = 'Popular question! 10 upvotes';
+    body = `Great job! Your question "${truncateText(questionTitle, 50)}" has reached 10 upvotes.`;
+  }
+
   return createNotification({
     userId,
     type: 'question_upvote',
-    title: `Your Question has ${upvoteCount} Upvotes!`,
-    body: `Congratulations! Your question "${truncateText(questionTitle, 50)}" is popular.`,
+    title,
+    body,
     linkUrl,
     sendEmail: false,
   });

@@ -667,10 +667,9 @@ export async function upvoteContent(
         .select('user_id, title, upvotes, course_id')
         .eq('id', contentId)
         .single();
-
       if (content && content.user_id !== userId) {
         const linkUrl = `/courses/${content.course_id || 'unknown'}/qa/${contentId}`;
-        await notifyQuestionUpvote(content.user_id, content.title, (content.upvotes || 0) + 1, linkUrl);
+        await notifyQuestionUpvote(content.user_id, content.title, content.upvotes || 0, linkUrl);
       }
     }
   } catch (err) {
