@@ -1268,7 +1268,10 @@ export async function getModerationLog(
   }
 
   return {
-    data: data || [],
+    data: (data || []).map(log => ({
+      ...log,
+      moderator_name: (log.moderator as any)?.username || 'System'
+    })),
     total: count || 0,
     page,
     limit,
@@ -1291,7 +1294,7 @@ export async function getModeratorStats() {
         role:roles!inner(name)
       )
     `)
-    .eq('profile_roles.deleted_at', null);
+    .is('profile_roles.deleted_at', null);
 
   if (mError) return { error: mError.message };
 
@@ -1307,18 +1310,47 @@ export async function getModeratorStats() {
 
   if (lError) return { error: lError.message };
 
+  // Fetch creation times for all content in logs to calculate review time
+  const questionIds = Array.from(new Set(logs?.filter(l => l.content_type === 'question').map(l => l.content_id) || []));
+  const replyIds = Array.from(new Set(logs?.filter(l => l.content_type === 'reply').map(l => l.content_id) || []));
+
+  const { data: questions } = await supabase.from('qa_questions').select('id, created_at').in('id', questionIds);
+  const { data: replies } = await supabase.from('qa_replies').select('id, created_at').in('id', replyIds);
+
+  const contentCreationMap: Record<string, string> = {};
+  questions?.forEach(q => { contentCreationMap[q.id] = q.created_at; });
+  replies?.forEach(r => { contentCreationMap[r.id] = r.created_at; });
+
   const stats = activeMods.map(mod => {
     const modLogs = logs?.filter(l => l.moderator_id === mod.id) || [];
     const approved = modLogs.filter(l => l.action === 'approved').length;
     const itemsReviewed = modLogs.length;
     const approvalRate = itemsReviewed > 0 ? Math.round((approved / itemsReviewed) * 100) : 0;
 
+    let totalReviewTimeSeconds = 0;
+    let reviewedWithTiming = 0;
+
+    modLogs.forEach(log => {
+      const createdAt = contentCreationMap[log.content_id];
+      if (createdAt) {
+        const diff = (new Date(log.created_at).getTime() - new Date(createdAt).getTime()) / 1000;
+        if (diff > 0) {
+          totalReviewTimeSeconds += diff;
+          reviewedWithTiming++;
+        }
+      }
+    });
+
+    const avgReviewTimeHours = reviewedWithTiming > 0 
+      ? (totalReviewTimeSeconds / reviewedWithTiming / 3600).toFixed(1) 
+      : '0.0';
+
     return {
       id: mod.id,
       name: mod.full_name || 'Unknown',
       itemsReviewed,
       approvalRate,
-      avgReviewTimeHours: (Math.random() * 2 + 1).toFixed(1), // Placeholder for now
+      avgReviewTimeHours,
       role: (mod as any).profile_roles.find((pr: any) => ['teacher', 'admin'].includes(pr.role.name))?.role.name
     };
   });

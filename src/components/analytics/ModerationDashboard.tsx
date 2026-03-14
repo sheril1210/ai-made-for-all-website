@@ -91,32 +91,32 @@ export default function ModerationDashboard() {
 
   const stats = [
     {
-      title: 'Pending Approval',
-      value: analytics?.pendingApproval?.total || 0,
-      description: `${analytics?.pendingApproval?.questions || 0} Q, ${analytics?.pendingApproval?.replies || 0} R`,
-      icon: Clock,
-      color: 'text-amber-600',
-    },
-    {
-      title: 'Flagged Content',
-      value: analytics?.flaggedContent?.count || 0,
-      description: `Active flags to review`,
-      icon: AlertTriangle,
-      color: 'text-red-600',
-    },
-    {
-      title: 'Avg Moderation Time',
-      value: `${analytics?.contentStats?.avgReviewTimeHours || 0}h`,
-      description: 'Submission to decision',
-      icon: Clock,
+      title: 'Total Questions',
+      value: analytics?.contentStats?.totalQuestions || 0,
+      description: 'Questions posted',
+      icon: TrendingUp,
       color: 'text-indigo-600',
+    },
+    {
+      title: 'Total Replies',
+      value: analytics?.contentStats?.totalReplies || 0,
+      description: 'Replies posted',
+      icon: Users,
+      color: 'text-blue-600',
     },
     {
       title: 'Approval Rate',
       value: `${analytics?.contentStats?.approvalRate || 0}%`,
-      description: 'Global average',
+      description: 'Content approved',
       icon: CheckCircle2,
       color: 'text-green-600',
+    },
+    {
+      title: 'Rejection Rate',
+      value: `${analytics?.contentStats?.rejectionRate || 0}%`,
+      description: 'Content rejected',
+      icon: XCircle,
+      color: 'text-red-600',
     },
   ];
 
@@ -195,6 +195,7 @@ export default function ModerationDashboard() {
                   <TableHead>Action</TableHead>
                   <TableHead>Content</TableHead>
                   <TableHead>Course</TableHead>
+                  <TableHead>Reason</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -225,6 +226,9 @@ export default function ModerationDashboard() {
                       </TableCell>
                       <TableCell className="text-slate-500 text-sm truncate max-w-[120px]">
                         {log.course_title || 'N/A'}
+                      </TableCell>
+                      <TableCell className="text-slate-400 text-xs italic">
+                        {log.reason || '-'}
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
@@ -327,6 +331,20 @@ export default function ModerationDashboard() {
             <CardDescription>Target content requiring deep review</CardDescription>
           </CardHeader>
           <CardContent>
+            <div className="grid grid-cols-3 gap-4 mb-6">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="text-[10px] uppercase font-bold text-slate-400 mb-1">Total Flags</div>
+                <div className="text-lg font-bold text-slate-900">{analytics?.flaggedContent?.total || 0}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-green-50 border border-green-100">
+                <div className="text-[10px] uppercase font-bold text-green-600/60 mb-1">Resolved</div>
+                <div className="text-lg font-bold text-green-700">{analytics?.flaggedContent?.resolved || 0}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-100">
+                <div className="text-[10px] uppercase font-bold text-amber-600/60 mb-1">Pending</div>
+                <div className="text-lg font-bold text-amber-700">{analytics?.flaggedContent?.pending || 0}</div>
+              </div>
+            </div>
             <div className="space-y-6">
               <div className="flex items-end justify-between border-b pb-4 border-slate-50">
                 <div className="text-sm font-medium text-slate-500">False Flag Rate</div>
