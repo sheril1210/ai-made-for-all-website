@@ -7,8 +7,30 @@ import {
   SMTP_USER,
   SMTP_PASSWORD,
   SMTP_FROM,
-  isSmtpConfigured
+  isSmtpConfigured,
+  getDeploymentUrl
 } from './env';
+import { headers } from 'next/headers';
+
+function getDynamicAppUrl(): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL && 
+      !process.env.NEXT_PUBLIC_SITE_URL.includes('localhost') && 
+      !process.env.NEXT_PUBLIC_SITE_URL.includes('127.0.0.1')) {
+    const url = process.env.NEXT_PUBLIC_SITE_URL;
+    return url.endsWith('/') ? url.slice(0, -1) : url;
+  }
+
+  try {
+    const host = headers().get('host');
+    if (host) {
+      const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+      return `${protocol}://${host}`;
+    }
+  } catch (e) {
+    // headers() might throw an error if called outside a request context
+  }
+  return getDeploymentUrl();
+}
 
 export interface EmailOptions {
   to: string;
@@ -200,7 +222,7 @@ class EmailService {
         <p>Great news! Your parent has granted consent for your AI Made For All account.</p>
         <p>Your account is now fully active, and you can access all your courses.</p>
         <div style="margin: 30px 0;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/login" 
+          <a href="${getDynamicAppUrl()}/login" 
              style="background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
             Log in to Learn
           </a>
@@ -226,7 +248,7 @@ class EmailService {
         <p>Welcome to AI Made For All! We're thrilled to have you join us as a ${role}.</p>
         <p>Your learning journey starts here. Log in to explore our courses and begin your AI adventure!</p>
         <div style="margin: 30px 0;">
-          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard" 
+          <a href="${getDynamicAppUrl()}/dashboard" 
              style="background-color: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
             Go to Dashboard
           </a>

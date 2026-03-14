@@ -17,9 +17,14 @@ export async function requestPasswordReset(email: string) {
         
         // IMPROVEMENT: Use the current host header to build the redirect URL.
         // This ensures the link works whether you're on localtunnel, Vercel preview, or Production.
-        const host = headers().get('host');
-        const protocol = host?.includes('localhost') || host?.includes('127.0.0.1') ? 'http' : 'https';
-        const baseUrl = `${protocol}://${host}`;
+        let baseUrl;
+        if (process.env.NEXT_PUBLIC_SITE_URL && !process.env.NEXT_PUBLIC_SITE_URL.includes('localhost') && !process.env.NEXT_PUBLIC_SITE_URL.includes('127.0.0.1')) {
+            baseUrl = process.env.NEXT_PUBLIC_SITE_URL.endsWith('/') ? process.env.NEXT_PUBLIC_SITE_URL.slice(0, -1) : process.env.NEXT_PUBLIC_SITE_URL;
+        } else {
+            const host = headers().get('host');
+            const protocol = host?.includes('localhost') || host?.includes('127.0.0.1') ? 'http' : 'https';
+            baseUrl = `${protocol}://${host}`;
+        }
         const redirectTo = `${baseUrl}/update-password`;
         
         console.log(`[AUTH_ACTION] 🔗 Dynamic redirect target for ${email}: ${redirectTo}`);

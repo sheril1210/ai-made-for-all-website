@@ -1,6 +1,8 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { getDeploymentUrl } from '@/lib/env';
+import { headers } from 'next/headers';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +20,12 @@ export default async function DebugConsentsPage() {
         return <div className="p-8 text-red-500">Error fetching consents: {error.message}</div>;
     }
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    let appUrl = getDeploymentUrl();
+    if (!process.env.NEXT_PUBLIC_SITE_URL || (process.env.NEXT_PUBLIC_SITE_URL.includes('localhost') || process.env.NEXT_PUBLIC_SITE_URL.includes('127.0.0.1'))) {
+      const host = headers().get('host');
+      const protocol = host?.includes('localhost') || host?.includes('127.0.0.1') ? 'http' : 'https';
+      appUrl = host ? `${protocol}://${host}` : appUrl;
+    }
 
     return (
         <div className="min-h-screen bg-slate-50 p-8">

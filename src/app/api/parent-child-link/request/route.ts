@@ -2,6 +2,7 @@ import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/serv
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getDeploymentUrl } from '@/lib/env';
 
 const linkRequestSchema = z.object({
   childEmail: z.string().email(),
@@ -143,7 +144,12 @@ export async function POST(request: NextRequest) {
 
     // Send invitation email to child
     // Email should include link to accept/reject: /parent-child-link/accept?linkId={link.id}
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    let appUrl = getDeploymentUrl();
+    if (!process.env.NEXT_PUBLIC_SITE_URL || (process.env.NEXT_PUBLIC_SITE_URL.includes('localhost') || process.env.NEXT_PUBLIC_SITE_URL.includes('127.0.0.1'))) {
+      const host = request.headers.get('host');
+      const protocol = host?.includes('localhost') || host?.includes('127.0.0.1') ? 'http' : 'https';
+      appUrl = host ? `${protocol}://${host}` : appUrl;
+    }
     const inviteUrl = `${appUrl}/parent-child-link/accept?linkId=${linkId}`;
 
     try {
