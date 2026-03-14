@@ -520,6 +520,86 @@ export async function addStudentsToClass(
 }
 
 /**
+ * Search available students to add to a class
+ * Story 8.4: Teacher Class Creation & Student Management
+ */
+export async function searchAvailableStudents(
+  classId: string,
+  searchQuery: string
+): Promise<{ data: any[]; error: Error | null }> {
+  try {
+    if (!searchQuery || searchQuery.trim().length < 2) {
+      return { data: [], error: null }
+    }
+
+    const { data: roleData, error: roleError } = await supabase
+      .from('roles')
+      .select('id')
+      .eq('name', 'student')
+      .single()
+
+    if (roleError || !roleData) {
+      return { data: [], error: new Error('Student role not found') }
+    }
+
+    // Call a stored procedure or use a complex query
+    // Since we need to join profile_roles, profiles, and filter out existing students in class
+    // Due to Supabase RPC / Join limitations, we can do:
+    // 1. Get students matching search
+    // 2. Filter out those already in class
+    
+    // First get ID of students already in class
+    const { data: existingStudents } = await supabase
+      .from('teacher_class_students')
+      .select('student_id')
+      .eq('class_id', classId)
+      .is('deleted_at', null)
+
+    const existingIds = (existingStudents || []).map(s => s.student_id)
+
+    // Then search for users with student role matching search
+    let query = supabase
+      .from('profiles')
+      .select(`
+        id,
+        display_name,
+        email,
+        profile_roles!inner(role_id)
+      `)
+      .eq('profile_roles.role_id', roleData.id)
+      .is('deleted_at', null)
+      .is('profile_roles.deleted_at', null)
+      .limit(20)
+
+    if (searchQuery) {
+      query = query.or(`display_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%`)
+    }
+
+    const { data: profiles, error: searchError } = await query
+
+    if (searchError) {
+      return { data: [], error: new Error(searchError.message) }
+    }
+
+    // Filter out existing and format
+    const filteredProfiles = profiles
+      .filter((p: any) => !existingIds.includes(p.id))
+      .map((p: any) => ({
+        id: p.id,
+        name: p.display_name || 'Unknown',
+        email: p.email || '',
+      }))
+
+    return { data: filteredProfiles, error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
  * Remove student from class (soft delete)
  * Story 8.4: Teacher Class Creation & Student Management
  */

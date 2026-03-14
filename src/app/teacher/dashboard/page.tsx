@@ -136,7 +136,7 @@ export default function TeacherDashboardPage() {
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold">My Classes</h2>
             <Button variant="outline" size="sm" asChild>
-              <Link href="/teacher/lesson-plans">
+              <Link href="/teacher/classes">
                 View All <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
@@ -150,7 +150,9 @@ export default function TeacherDashboardPage() {
                 <p className="text-muted-foreground mb-6">
                   Create your first class to start managing students.
                 </p>
-                <Button>Create Class</Button>
+                <Button asChild>
+                  <Link href="/teacher/classes">Create Class</Link>
+                </Button>
               </CardContent>
             </Card>
           ) : (
@@ -278,9 +280,14 @@ export default function TeacherDashboardPage() {
                 Browse Lessons
               </Link>
             </Button>
-            <Button className="h-auto py-4 flex flex-col items-center gap-2">
-              <ArrowRight className="h-5 w-5" />
-              Share Course
+            <Button 
+              className="h-auto py-4 flex flex-col items-center gap-2"
+              asChild
+            >
+              <Link href="/teacher/classes">
+                <Users className="h-5 w-5" />
+                Manage Classes
+              </Link>
             </Button>
           </div>
         </div>
