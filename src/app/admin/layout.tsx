@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation'
 
 const NAV_ITEMS = [
     { name: 'Dashboard', href: '/admin/analytics', icon: LayoutDashboard },
-    { name: 'Moderation', href: '/admin/analytics/moderation', icon: Shield },
+    { name: 'Moderation', href: '/admin/moderation', icon: Shield },
     { name: 'Courses', href: '/admin/courses', icon: BookOpen },
     { name: 'Users', href: '/admin/users', icon: Users },
     { name: 'Certificates', href: '/admin/certificates', icon: Award },

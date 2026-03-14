@@ -14,19 +14,10 @@ import {
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-  Users,
-  TrendingUp,
-  Award,
-  AlertCircle,
-  FileText,
-  BarChart3,
-  Activity,
-  Server,
-  Download,
-  Loader2,
-} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Shield, Users, TrendingUp, Award, AlertCircle, FileText, BarChart3, Activity, Server, Download, Loader2, Clock as ClockIcon } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useModerationAnalytics } from '@/hooks/analytics/useModerationAnalytics';
 import Link from 'next/link';
 
 type DateRange = '7' | '30' | '90' | '365';
@@ -67,9 +58,9 @@ export function AdminDashboard() {
   } = useAdminAssessmentMetrics();
 
   const {
-    data: systemHealth,
-    isLoading: healthLoading,
-  } = useAdminSystemHealth();
+    data: moderationAnalytics,
+    isLoading: moderationLoading,
+  } = useModerationAnalytics();
 
   if (analyticsLoading) {
     return (
@@ -87,6 +78,8 @@ export function AdminDashboard() {
     );
   }
 
+  const pendingModerationCount = moderationAnalytics?.pendingApproval?.total || 0;
+
   return (
     <div className="space-y-8 pb-12">
       {/* Header */}
@@ -96,6 +89,12 @@ export function AdminDashboard() {
           <p className="text-slate-600">Monitor platform health, user engagement, and KPIs</p>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/admin/moderation">
+            <Button variant="outline" className="gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50">
+              <Shield className="w-4 h-4" />
+              Moderation Dashboard
+            </Button>
+          </Link>
           <Link href="/admin/analytics/dreyfus">
             <Button variant="outline" className="gap-2 border-blue-200 text-blue-700 hover:bg-blue-50">
               <TrendingUp className="w-4 h-4" />
@@ -120,7 +119,7 @@ export function AdminDashboard() {
       </div>
 
       {/* Section 1: Key Metrics Overview */}
-      <KeyMetricsOverview analytics={analytics!} />
+      <KeyMetricsOverview analytics={analytics!} pendingModeration={pendingModerationCount} />
 
       {/* Section 2: User Growth Trends */}
       <UserGrowthSection growthTrends={growthTrends} isLoading={growthLoading} />
@@ -143,9 +142,9 @@ export function AdminDashboard() {
   );
 }
 
-function KeyMetricsOverview({ analytics }: { analytics: any }) {
+function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; pendingModeration: number }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+    <div className="grid grid-cols-2 md:grid-cols-7 gap-4">
       <MetricCard
         label="Total Users"
         value={analytics?.total_users || 0}
@@ -157,7 +156,7 @@ function KeyMetricsOverview({ analytics }: { analytics: any }) {
         icon={TrendingUp}
       />
       <MetricCard
-        label="Courses Published"
+        label="Courses"
         value={analytics?.total_courses || 0}
         icon={BarChart3}
       />
@@ -174,8 +173,17 @@ function KeyMetricsOverview({ analytics }: { analytics: any }) {
       <MetricCard
         label="Avg Engagement"
         value={`${analytics?.average_engagement_hours || 0}h`}
-        icon={Clock}
+        icon={ClockIcon}
       />
+      <Link href="/admin/moderation" className="block">
+        <MetricCard
+          label="Pending Mod."
+          value={pendingModeration}
+          icon={Shield}
+          className={pendingModeration > 0 ? "border-amber-200 bg-amber-50/50" : ""}
+          valueClassName={pendingModeration > 0 ? "text-amber-600" : ""}
+        />
+      </Link>
     </div>
   );
 }
@@ -184,17 +192,21 @@ function MetricCard({
   label,
   value,
   icon: Icon,
+  className = "",
+  valueClassName = "",
 }: {
   label: string;
   value: number | string;
   icon: React.ComponentType<{ className?: string }>;
+  className?: string;
+  valueClassName?: string;
 }) {
   return (
-    <Card className="p-4">
+    <Card className={cn("p-4", className)}>
       <div className="flex items-start justify-between">
         <div>
           <p className="text-xs font-medium text-slate-600">{label}</p>
-          <p className="text-2xl font-bold text-slate-900 mt-2">{value}</p>
+          <p className={cn("text-2xl font-bold text-slate-900 mt-2", valueClassName)}>{value}</p>
         </div>
         <Icon className="w-6 h-6 text-blue-500" />
       </div>
@@ -497,21 +509,3 @@ function SkeletonCard() {
   return <Card className="p-6"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></Card>;
 }
 
-// Icon component that was missing
-const Clock: React.ComponentType<{ className?: string }> = ({ className }) => {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-      />
-    </svg>
-  );
-};
