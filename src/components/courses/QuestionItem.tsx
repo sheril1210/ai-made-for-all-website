@@ -13,6 +13,8 @@ import { formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
 import Link from 'next/link'
 
+import { truncateText, sanitizeHTML } from '@/lib/sanitization'
+
 interface QuestionWithProfile extends QAQuestion {
     user?: {
         id: string
@@ -31,9 +33,8 @@ interface QuestionItemProps {
 }
 
 export function QuestionItem({ question, courseSlug }: QuestionItemProps) {
-    const truncatedBody = question.body.length > 100
-        ? question.body.substring(0, 100) + '...'
-        : question.body
+    const truncatedBody = truncateText(question.body, 100)
+    const sanitizedTitle = sanitizeHTML(question.title)
 
     const username = question.user?.username || 'Anonymous'
     const avatarUrl = question.user?.avatar_url

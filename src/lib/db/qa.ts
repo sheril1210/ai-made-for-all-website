@@ -11,7 +11,8 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
-import { sanitizeQAContent } from '@/lib/sanitization';
+import { sanitizeQAContent, checkRateLimit } from '@/lib/sanitization';
+import { loggerWithSentry } from '@/lib/logger';
 import { 
   notifyQuestionReply, 
   notifyReplyHelpful, 
@@ -52,13 +53,13 @@ export async function createQuestion(
 ) {
   const supabase = getSupabaseClient();
 
+  // Story 7.10: Rate limiting
+  const rateLimit = checkRateLimit(userId, 'question');
+  if (!rateLimit.allowed) {
+    return { error: "You're posting too quickly. Please wait a moment." };
+  }
+
   // Validate and sanitize title
-  if (!title || title.trim().length === 0) {
-    return { error: 'Title cannot be empty' };
-  }
-  if (title.length > 200) {
-    return { error: 'Title must be 200 characters or less' };
-  }
 
   // Validate and sanitize body
   const sanitizationResult = sanitizeQAContent(body, userAge, 2000);
@@ -417,6 +418,12 @@ export async function createReply(
   body: string,
   userAge: number = 16
 ) {
+  // Story 7.10: Rate limiting
+  const rateLimit = checkRateLimit(userId, 'reply');
+  if (!rateLimit.allowed) {
+    return { error: "You're posting too quickly. Please wait a moment." };
+  }
+
   const supabase = getSupabaseClient();
 
   // Validate and sanitize
@@ -605,6 +612,12 @@ export async function updateReplyStatus(
   } catch (err) {
     console.error('Error sending moderation notification:', err);
   }
+
+  // Story 7.10: Monitoring (NFR24)
+  loggerWithSentry.info(
+    { replyId, status, moderatorId, event: 'content_moderation_reply' },
+    `Reply moderated: ${status}`
+  );
 
   return { success: true };
 }

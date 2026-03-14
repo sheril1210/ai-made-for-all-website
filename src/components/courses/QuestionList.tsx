@@ -1,7 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
-import { QAQuestion } from '@/types/qa'
+import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, Search, Loader2 } from 'lucide-react'
 import { QuestionItem } from './QuestionItem'
 import { AskQuestionModal } from './AskQuestionModal'
@@ -42,49 +41,35 @@ export function QuestionList({
 
     const debouncedSearch = useDebounce(search, 300)
 
-    const fetchQuestions = useCallback(async (pageNum: number, isInitial: boolean = false) => {
-        try {
-            if (isInitial) setLoading(true)
-            else setLoadingMore(true)
-
+    const {
+        data,
+        isLoading,
+        isFetching,
+        refetch
+    } = useQuery({
+        queryKey: ['questions', courseId, filter, sort, debouncedSearch, page],
+        queryFn: async () => {
             const result = await getQuestionsAction(courseId, {
-                page: pageNum,
+                page,
                 limit: 10,
                 filter,
                 sort,
                 search: debouncedSearch
             })
+            return result
+        },
+        staleTime: 60 * 1000,
+    })
 
-            if (result.questions) {
-                const newQuestions = result.questions as unknown as QuestionWithProfile[]
-                if (isInitial) {
-                    setQuestions(newQuestions)
-                } else {
-                    setQuestions(prev => [...prev, ...newQuestions])
-                }
-                setTotal(result.total || 0)
-                setHasMore((result.page || 1) < (result.pages || 1))
-            }
-        } catch (error) {
-            console.error('Error fetching questions:', error)
-        } finally {
-            setLoading(false)
-            setLoadingMore(false)
-        }
-    }, [courseId, filter, sort, debouncedSearch])
-
-    useEffect(() => {
-        setPage(1)
-        fetchQuestions(1, true)
-    }, [fetchQuestions])
+    const questions = (data?.questions || []) as unknown as QuestionWithProfile[]
+    const total = data?.total || 0
+    const hasMore = (data?.page || 1) < (data?.pages || 1)
 
     const handleLoadMore = () => {
-        const nextPage = page + 1
-        setPage(nextPage)
-        fetchQuestions(nextPage)
+        setPage(prev => prev + 1)
     }
 
-    if (loading) {
+    if (isLoading && page === 1) {
         return (
             <div className="space-y-8 pt-8">
                 <div className="h-6 w-48 bg-slate-100 animate-pulse rounded-lg" />
@@ -121,7 +106,7 @@ export function QuestionList({
                             Clear Search
                         </Button>
                     )}
-                    <AskQuestionModal courseId={courseId} onSuccess={() => fetchQuestions(1, true)} trigger={
+                    <AskQuestionModal courseId={courseId} onSuccess={() => refetch()} trigger={
                         <Button
                             className="h-14 px-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black shadow-lg shadow-indigo-200 transition-all gap-2"
                         >
@@ -162,10 +147,10 @@ export function QuestionList({
                         variant="outline"
                         size="lg"
                         onClick={handleLoadMore}
-                        disabled={loadingMore}
+                        disabled={isFetching}
                         className="min-w-[240px] h-16 rounded-[2rem] border-4 border-indigo-50 font-black text-indigo-600 hover:bg-indigo-50 hover:border-indigo-100 transition-all gap-3 text-lg shadow-sm"
                     >
-                        {loadingMore ? (
+                        {isFetching ? (
                             <Loader2 className="animate-spin" size={24} />
                         ) : (
                             'Load More Questions'

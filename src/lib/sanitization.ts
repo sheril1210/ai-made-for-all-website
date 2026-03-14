@@ -16,8 +16,8 @@ const profanityFilter = new Filter();
  */
 export function sanitizeHTML(rawContent: string): string {
   return serverSafeSanitize(rawContent, {
-    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'a', 'ul', 'ol', 'li', 'code', 'pre'],
-    ALLOWED_ATTR: ['href', 'rel', 'target'],
+    ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'a', 'ul', 'ol', 'li'],
+    ALLOWED_ATTR: ['href', 'rel'],
     ALLOWED_URI_REGEXP: /^https?:\/\//,
     KEEP_CONTENT: true,
   });
@@ -30,7 +30,7 @@ export function sanitizeHTML(rawContent: string): string {
 export function securifyLinks(content: string): string {
   return content.replace(
     /<a /g,
-    '<a rel="nofollow noopener noreferrer" target="_blank" '
+    '<a rel="nofollow noopener" '
   );
 }
 
@@ -78,7 +78,7 @@ export function sanitizeQAContent(
 
   // Check for profanity (age-appropriate)
   if (userAge < 14 && containsProfanity(content)) {
-    errors.push('Content contains inappropriate language. Please revise.');
+    errors.push('Your content contains inappropriate language. Please revise.');
   }
 
   // Sanitize HTML
