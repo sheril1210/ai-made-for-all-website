@@ -439,23 +439,35 @@ export async function getTeacherClassById(
       .is('deleted_at', null)
 
     const sharedCourseIds = (sharedCourses || []).map(sc => sc.course_id)
+    console.log(`Class ${classId} has ${sharedCourseIds.length} shared courses:`, sharedCourseIds)
 
     // Get enrollments for students in these shared courses
     const studentIds = (students || []).map((s: any) => s.student_id)
     
     let enrollments: any[] = []
     if (studentIds.length > 0 && sharedCourseIds.length > 0) {
-      const { data: enrollmentData } = await supabase
+      const { data: enrollmentData, error: enrollError } = await supabase
         .from('enrollments')
         .select('user_id, course_id, progress_percentage, last_accessed_at, status')
         .in('user_id', studentIds)
         .in('course_id', sharedCourseIds)
         .is('deleted_at', null)
+      
+      if (enrollError) {
+        console.error('Error fetching enrollments for progress:', enrollError)
+      }
+      
       enrollments = enrollmentData || []
+      console.log(`Fetched ${enrollments.length} enrollment records for ${studentIds.length} students.`)
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const studentsData = (students || []).map((s: any) => {
+      // Robustly handle profiles if it comes back as an array
+      const profileInfo = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles
+      const fullName = profileInfo?.full_name || 'Unknown'
+      const email = profileInfo?.email || ''
+
       const studentEnrollments = enrollments.filter(e => e.user_id === s.student_id)
       const enrolledCount = studentEnrollments.length
       const avgProgress = enrolledCount > 0 
@@ -471,8 +483,8 @@ export async function getTeacherClassById(
 
       return {
         id: s.student_id,
-        name: s.profiles?.full_name || 'Unknown',
-        email: s.profiles?.email || '',
+        name: fullName,
+        email: email,
         enrolled_courses: enrolledCount,
         average_progress: avgProgress,
         average_score: 0, // Placeholder - requires assessment data
