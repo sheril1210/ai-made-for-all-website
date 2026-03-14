@@ -562,7 +562,7 @@ export async function searchAvailableStudents(
       .from('profiles')
       .select(`
         id,
-        display_name,
+        full_name,
         email,
         profile_roles!inner(role_id)
       `)
@@ -572,7 +572,7 @@ export async function searchAvailableStudents(
       .limit(20)
 
     if (searchQuery) {
-      query = query.or(`display_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%`)
+      query = query.or(`full_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%`)
     }
 
     const { data: profiles, error: searchError } = await query
@@ -586,7 +586,7 @@ export async function searchAvailableStudents(
       .filter((p: any) => !existingIds.includes(p.id))
       .map((p: any) => ({
         id: p.id,
-        name: p.display_name || 'Unknown',
+        name: p.full_name || 'Unknown',
         email: p.email || '',
       }))
 

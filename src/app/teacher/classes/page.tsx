@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/auth'
-import { Plus } from 'lucide-react'
+import { Plus, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -26,6 +26,7 @@ export default function ClassesPage() {
   const [classes, setClasses] = useState<TeacherClass[]>([])
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
   const [formData, setFormData] = useState<CreateTeacherClassInput>({
     class_name: '',
     description: '',
@@ -66,6 +67,8 @@ export default function ClassesPage() {
         setClasses([data, ...classes])
         setFormData({ class_name: '', description: '', school_year: '' })
         setDialogOpen(false)
+        setSuccessMessage('Class created successfully')
+        setTimeout(() => setSuccessMessage(''), 3000)
       }
     } catch (err) {
       console.error('Error creating class:', err)
@@ -74,6 +77,14 @@ export default function ClassesPage() {
 
   return (
     <div className="container mx-auto p-6">
+      {/* Success Message overlay */}
+      {successMessage && (
+        <div className="fixed top-4 right-4 z-50 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded shadow-lg flex items-center gap-2">
+          <CheckCircle2 className="h-5 w-5" />
+          <span className="font-medium">{successMessage}</span>
+        </div>
+      )}
+
       <div className="flex justify-between items-center mb-8">
         <div>
           <h1 className="text-3xl font-bold mb-2">My Classes</h1>
