@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { getLessonPlanById, logResourceDownload } from '@/lib/db/teacher'
 import { supabase } from '@/lib/supabase/client'
 import type { LessonPlanWithResources, ResourceType } from '@/types/teacher'
@@ -247,18 +249,16 @@ export default function LessonPlanDetailPage() {
         </div>
 
         <div className="shrink-0">
-          {plan.file_url && (
-            <Button
-              onClick={downloadLessonPlan}
-              disabled={downloadingPlan}
-              size="lg"
-              className="w-full md:w-auto gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg hover:shadow-indigo-500/30 transition-all duration-300"
-              aria-label="Download lesson plan PDF"
-            >
-              <Download className={cn("h-5 w-5", downloadingPlan && "animate-bounce")} />
-              {downloadingPlan ? 'Preparing PDF...' : 'Download Lesson Plan PDF'}
-            </Button>
-          )}
+          <Button
+            onClick={downloadLessonPlan}
+            disabled={downloadingPlan || !plan.file_url}
+            size="lg"
+            className="w-full md:w-auto gap-2 bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg hover:shadow-indigo-500/30 transition-all duration-300"
+            aria-label="Download lesson plan PDF"
+          >
+            <Download className={cn("h-5 w-5", downloadingPlan && "animate-bounce")} />
+            {downloadingPlan ? 'Preparing PDF...' : 'Download Lesson Plan PDF'}
+          </Button>
         </div>
       </div>
 
@@ -294,12 +294,12 @@ export default function LessonPlanDetailPage() {
           </section>
 
           {/* Materials Needed */}
-          {plan.materials_needed && plan.materials_needed.length > 0 && (
-            <section className="space-y-6">
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <Layers className="h-6 w-6 text-indigo-600" />
-                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Materials Needed</h2>
-              </div>
+          <section className="space-y-6">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+              <Layers className="h-6 w-6 text-indigo-600" />
+              <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Materials Needed</h2>
+            </div>
+            {plan.materials_needed && plan.materials_needed.length > 0 ? (
               <ul className="space-y-4">
                 {plan.materials_needed.map((material, idx) => (
                   <li key={idx} className="flex gap-4 items-start group">
@@ -310,8 +310,10 @@ export default function LessonPlanDetailPage() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            ) : (
+              <p className="text-slate-500 italic">No specific materials listed.</p>
+            )}
+          </section>
         </div>
 
         {/* Procedure Section */}
@@ -328,32 +330,37 @@ export default function LessonPlanDetailPage() {
                 prose-p:text-slate-700 prose-p:leading-relaxed
                 prose-li:text-slate-700 prose-strong:text-slate-900
                 dark:prose-invert"
-                dangerouslySetInnerHTML={{ __html: plan.procedure }} 
-              />
+              >
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {plan.procedure}
+                </ReactMarkdown>
+              </div>
             </CardContent>
           </Card>
         </section>
 
         {/* Assessment Ideas */}
-        {plan.assessment_ideas && (
-          <section className="space-y-6">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <GraduationCap className="h-6 w-6 text-indigo-600" />
-              <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Assessment Ideas</h2>
-            </div>
+        <section className="space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+            <GraduationCap className="h-6 w-6 text-indigo-600" />
+            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Assessment Ideas</h2>
+          </div>
+          {plan.assessment_ideas ? (
             <div className="bg-white border rounded-xl p-6 md:p-8 shadow-sm border-slate-100 text-lg leading-relaxed text-slate-700">
               {plan.assessment_ideas}
             </div>
-          </section>
-        )}
+          ) : (
+            <p className="text-slate-500 italic">No assessment ideas provided.</p>
+          )}
+        </section>
 
         {/* Downloadable Resources */}
-        {plan.resources && plan.resources.length > 0 && (
-          <section className="space-y-6">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <Download className="h-6 w-6 text-indigo-600" />
-              <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Downloadable Resources</h2>
-            </div>
+        <section className="space-y-6">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+            <Download className="h-6 w-6 text-indigo-600" />
+            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Downloadable Resources</h2>
+          </div>
+          {plan.resources && plan.resources.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {plan.resources.map((resource) => {
                 const sizeInMB = (resource.file_size_bytes / (1024 * 1024)).toFixed(2)
@@ -392,8 +399,10 @@ export default function LessonPlanDetailPage() {
                 )
               })}
             </div>
-          </section>
-        )}
+          ) : (
+            <p className="text-slate-500 italic">No resources attached to this lesson plan.</p>
+          )}
+        </section>
       </div>
 
       {/* Footer message */}
