@@ -347,7 +347,7 @@ export function QuestionDetail({
                     <div className="flex items-center gap-4">
                         <div className="h-10 w-3 bg-gradient-to-b from-indigo-600 to-purple-600 rounded-full shadow-lg" />
                         <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
-                            {replies.length} REPLIES
+                            {replies.length + myReplies.length} {replies.length + myReplies.length === 1 ? 'REPLY' : 'REPLIES'}
                         </h2>
                     </div>
                 </div>
@@ -450,7 +450,7 @@ export function QuestionDetail({
                                 </div>
                             )
                         })
-                    ) : (
+                    ) : myReplies.length > 0 ? null : (
                         <div className="flex flex-col items-center justify-center py-32 px-10 rounded-[4rem] border-4 border-dashed border-slate-100 bg-white/40 backdrop-blur-sm text-center">
                             <div className="mb-10 flex h-28 w-28 items-center justify-center rounded-[2.5rem] bg-indigo-50 text-indigo-500 shadow-xl shadow-indigo-100/50 group-hover:scale-110 transition-transform duration-700">
                                 <MessageSquare size={48} className="animate-float" />
@@ -459,6 +459,7 @@ export function QuestionDetail({
                             <p className="text-xl text-slate-500 font-medium max-w-sm">Be the first to help answer this question and earn a "Teacher's Choice" badge!</p>
                         </div>
                     )}
+
                 </div>
             </div>
 
