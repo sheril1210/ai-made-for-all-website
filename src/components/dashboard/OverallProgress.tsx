@@ -130,13 +130,22 @@ export function OverallProgress({ userId }: { userId: string }) {
                         <Trophy className="w-5 h-5 text-amber-500" />
                         Overall Statistics
                     </h3>
-                    <Link
-                        href="/my-learning/certificates"
-                        className="text-xs font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest flex items-center gap-1 group"
-                    >
-                        View Certificates
-                        <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
+                    <div className="flex gap-4">
+                        <Link
+                            href="/my-learning/analytics"
+                            className="text-xs font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest flex items-center gap-1 group"
+                        >
+                            Analytics
+                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                        <Link
+                            href="/my-learning/certificates"
+                            className="text-xs font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest flex items-center gap-1 group"
+                        >
+                            Certificates
+                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                        </Link>
+                    </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center gap-8">

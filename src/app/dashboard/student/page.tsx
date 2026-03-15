@@ -95,9 +95,19 @@ export default function StudentDashboard() {
             )}
 
             <main className="max-w-7xl mx-auto py-12 px-6">
-                <div className="mb-8">
-                    <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
-                    <p className="text-slate-500 font-medium text-lg">Continue your journey and track your progress.</p>
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+                    <div>
+                        <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
+                        <p className="text-slate-500 font-medium text-lg">Continue your journey and track your progress.</p>
+                    </div>
+                    <Button 
+                        onClick={() => router.push('/my-learning/analytics')}
+                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-12 px-6 rounded-xl shadow-lg shadow-indigo-200 flex items-center gap-2 group transition-all"
+                    >
+                        <TrendingUp className="w-5 h-5" />
+                        View Analytics
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                    </Button>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
