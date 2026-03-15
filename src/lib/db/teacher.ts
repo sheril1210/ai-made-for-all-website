@@ -47,27 +47,47 @@ export async function createLessonPlan(
   input: CreateLessonPlanInput
 ): Promise<{ data: LessonPlan | null; error: Error | null }> {
   try {
+    const { file, ...insertData } = input
+
+    // 1. Insert base record
     const { data, error } = await supabase
       .from('lesson_plans')
       .insert({
-        title: input.title,
-        description: input.description || null,
-        subject: input.subject,
-        age_group: input.age_group,
-        dreyfus_stage: input.dreyfus_stage,
-        duration_minutes: input.duration_minutes || null,
-        learning_objectives: input.learning_objectives,
-        materials_needed: input.materials_needed || null,
-        procedure: input.procedure,
-        assessment_ideas: input.assessment_ideas || null,
-        status: input.status || 'draft',
-        file_url: null, // Will be updated after file upload
+        title: insertData.title,
+        description: insertData.description || null,
+        subject: insertData.subject,
+        age_group: insertData.age_group,
+        dreyfus_stage: insertData.dreyfus_stage,
+        duration_minutes: insertData.duration_minutes || null,
+        learning_objectives: insertData.learning_objectives,
+        materials_needed: insertData.materials_needed || null,
+        procedure: insertData.procedure,
+        assessment_ideas: insertData.assessment_ideas || null,
+        status: insertData.status || 'draft',
+        file_url: null,
       })
       .select()
       .single()
 
     if (error) {
       return { data: null, error: new Error(error.message) }
+    }
+
+    // 2. Upload file if provided
+    if (file && data) {
+      const { url, error: uploadError } = await uploadLessonPlanFile(file, data.id)
+      if (uploadError) {
+        console.error('Error uploading lesson plan PDF:', uploadError)
+        // We continue anyway, as the record is created. User can retry edit.
+      } else {
+        // Update URL
+        await supabase
+          .from('lesson_plans')
+          .update({ file_url: url })
+          .eq('id', data.id)
+        
+        data.file_url = url
+      }
     }
 
     return { data, error: null }
@@ -87,11 +107,24 @@ export async function updateLessonPlan(
   input: UpdateLessonPlanInput
 ): Promise<{ data: LessonPlan | null; error: Error | null }> {
   try {
-    const { id, ...updates } = input
+    const { id, file, ...updates } = input
+
+    // Handle file upload if present
+    let fileUrl = updates.file_url
+    if (file) {
+      const { url, error: uploadError } = await uploadLessonPlanFile(file, id)
+      if (uploadError) {
+        return { data: null, error: new Error(`File upload failed: ${uploadError.message}`) }
+      }
+      fileUrl = url
+    }
 
     const { data, error } = await supabase
       .from('lesson_plans')
-      .update(updates)
+      .update({
+        ...updates,
+        file_url: fileUrl,
+      })
       .eq('id', id)
       .select()
       .single()
@@ -114,16 +147,21 @@ export async function updateLessonPlan(
  * Story 8.3: Lesson Plan Detail View & Download
  */
 export async function getLessonPlanById(
-  lessonPlanId: string
+  lessonPlanId: string,
+  isAdmin: boolean = false
 ): Promise<{ data: LessonPlanWithResources | null; error: Error | null }> {
   try {
-    const { data: lessonPlan, error: lessonPlanError } = await supabase
+    let query = supabase
       .from('lesson_plans')
       .select('*')
       .eq('id', lessonPlanId)
-      .eq('status', 'published')
       .is('deleted_at', null)
-      .single()
+
+    if (!isAdmin) {
+      query = query.eq('status', 'published')
+    }
+
+    const { data: lessonPlan, error: lessonPlanError } = await query.single()
 
     if (lessonPlanError || !lessonPlan) {
       return { data: null, error: new Error('Lesson plan not found') }
@@ -234,19 +272,28 @@ export async function listLessonPlans(
 export async function addLessonPlanResource(
   lessonPlanId: string,
   title: string,
-  resourceType: string,
-  fileUrl: string,
-  fileSizeBytes: number
+  resourceType: ResourceType,
+  file: File
 ): Promise<{ data: LessonPlanResource | null; error: Error | null }> {
   try {
+    const resourceId = crypto.randomUUID()
+    
+    // 1. Upload file
+    const { url, size, error: uploadError } = await uploadLessonResource(file, lessonPlanId, resourceId)
+    if (uploadError) {
+      return { data: null, error: uploadError }
+    }
+
+    // 2. Insert record
     const { data, error } = await supabase
       .from('lesson_plan_resources')
       .insert({
+        id: resourceId,
         lesson_plan_id: lessonPlanId,
         title,
         resource_type: resourceType,
-        file_url: fileUrl,
-        file_size_bytes: fileSizeBytes,
+        file_url: url,
+        file_size_bytes: size,
       })
       .select()
       .single()
@@ -261,6 +308,76 @@ export async function addLessonPlanResource(
       data: null,
       error: err instanceof Error ? err : new Error('Unknown error'),
     }
+  }
+}
+
+/**
+ * Upload lesson plan PDF
+ */
+export async function uploadLessonPlanFile(
+  file: File,
+  lessonPlanId: string
+): Promise<{ url: string; error?: Error }> {
+  try {
+    const path = `${lessonPlanId}/lesson_plan.pdf`
+    const { error } = await supabase.storage
+      .from('lesson-plans')
+      .upload(path, file, { upsert: true, cacheControl: '3600' })
+
+    if (error) throw error
+    return { url: path }
+  } catch (err) {
+    return { url: '', error: err instanceof Error ? err : new Error('Upload failed') }
+  }
+}
+
+/**
+ * Upload supplemental resource
+ */
+export async function uploadLessonResource(
+  file: File,
+  lessonPlanId: string,
+  resourceId: string
+): Promise<{ url: string; size: number; error?: Error }> {
+  try {
+    const path = `${lessonPlanId}/${resourceId}/${file.name}`
+    const { error } = await supabase.storage
+      .from('lesson-resources')
+      .upload(path, file, { upsert: true, cacheControl: '3600' })
+
+    if (error) throw error
+    return { url: path, size: file.size }
+  } catch (err) {
+    return { url: '', size: 0, error: err instanceof Error ? err : new Error('Upload failed') }
+  }
+}
+
+/**
+ * Delete lesson plan resource
+ */
+export async function deleteLessonPlanResource(
+  resource: LessonPlanResource
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    // 1. Delete from storage
+    const { error: storageError } = await supabase.storage
+      .from('lesson-resources')
+      .remove([resource.file_url])
+
+    if (storageError) {
+      console.warn('Storage delete fail:', storageError)
+    }
+
+    // 2. Soft delete record
+    const { error } = await supabase
+      .from('lesson_plan_resources')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', resource.id)
+
+    if (error) throw error
+    return { success: true, error: null }
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err : new Error('Delete failed') }
   }
 }
 
