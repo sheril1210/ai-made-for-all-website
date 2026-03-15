@@ -12,7 +12,7 @@ import { MyCoursesList } from '@/components/dashboard/MyCoursesList';
 import { SharedCoursesList } from '@/components/dashboard/SharedCoursesList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
-import { Trophy, Clock, ArrowRight } from 'lucide-react';
+import { Trophy, Clock, ArrowRight, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DreyfusProgressionTracker } from '@/components/dreyfus/DreyfusProgressionTracker';
 import { CertificateCelebrationModal } from '@/components/dashboard/CertificateCelebrationModal';
