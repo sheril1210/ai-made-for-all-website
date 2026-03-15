@@ -62,6 +62,11 @@ export function AdminDashboard() {
     isLoading: moderationLoading,
   } = useModerationAnalytics();
 
+  const {
+    data: systemHealth,
+    isLoading: healthLoading,
+  } = useAdminSystemHealth();
+
   if (analyticsLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
