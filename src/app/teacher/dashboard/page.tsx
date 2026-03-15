@@ -62,7 +62,7 @@ export default function TeacherDashboardPage() {
 
   const { data: activityData, isLoading: activityLoading } = useQuery({
     queryKey: ['teacher-activity', user?.id],
-    queryFn: () => getRecentStudentActivity(user!.id),
+    queryFn: () => getRecentStudentActivity(user!.id, 10),
     enabled: !!user?.id,
     refetchInterval: 60000,
   })

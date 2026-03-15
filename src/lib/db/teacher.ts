@@ -1069,6 +1069,10 @@ export async function getClassProgress(
       if (studentEnrolls.length === 0) return false // No courses yet
       
       const avgP = studentEnrolls.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / studentEnrolls.length
+      
+      // If student is at 100% progress, they are not "at risk" regardless of inactivity
+      if (avgP >= 100) return false
+
       const lastActive = studentEnrolls.reduce((latest: Date | null, curr) => {
         if (!curr.last_accessed_at) return latest
         const d = new Date(curr.last_accessed_at)
@@ -1819,7 +1823,7 @@ export async function getRecentStudentActivity(
       }))
     ]
 
-    // 5. Sort by timestamp descending and limit
+    // 5. Sort by timestamp descending and apply final limit
     const sortedActivities = activities
       .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
       .slice(0, limit)
