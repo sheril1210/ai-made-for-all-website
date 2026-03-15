@@ -1605,10 +1605,47 @@ export async function getTeacherDashboardStats(
       qaPendingCount = (pendingQuestions || 0) + pendingRepliesCount
     }
 
+    // Get pending grading count for teacher's classes
+    let pendingGradingCount = 0
+    if (classIdList.length > 0) {
+      // Find shared courses for these classes
+      const { data: sharedCourses } = await supabase
+        .from('teacher_shared_courses')
+        .select('course_id')
+        .in('class_id', classIdList)
+        .is('deleted_at', null)
+
+      const sharedCourseIds = Array.from(new Set((sharedCourses || []).map(sc => sc.course_id)))
+
+      if (sharedCourseIds.length > 0) {
+        // Find assessment attempts in those courses that are submitted but not graded
+        const { count: pendingGrading } = await supabase
+          .from('student_assessment_attempts')
+          .select('*', { count: 'exact', head: true })
+          .eq('status', 'submitted')
+          .in('assessment_id', (
+            await supabase
+              .from('assessments')
+              .select('id')
+              .in('module_id', (
+                await supabase
+                  .from('modules')
+                  .select('id')
+                  .in('course_id', sharedCourseIds)
+                  .is('deleted_at', null)
+              ).data?.map(m => m.id) || [])
+              .is('deleted_at', null)
+          ).data?.map(a => a.id) || [])
+          .is('deleted_at', null)
+        
+        pendingGradingCount = pendingGrading || 0
+      }
+    }
+
     const stats: TeacherDashboardStats = {
       total_classes: totalClasses || 0,
       total_students: totalStudents || 0,
-      pending_grading: 0, // Will be implemented with assessments
+      pending_grading: pendingGradingCount,
       qa_pending_moderation: qaPendingCount,
     }
 
@@ -1640,7 +1677,7 @@ export async function getClassCardsForTeacher(
       return { data: [], error: new Error(error.message) }
     }
 
-    // Get student counts for each class
+    // Get student counts, progress, and at-risk count for each class
     const classCards: ClassCard[] = await Promise.all(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (classes || []).map(async (c: any) => {
@@ -1650,12 +1687,15 @@ export async function getClassCardsForTeacher(
           .eq('class_id', c.id)
           .is('deleted_at', null)
 
+        // Get class progress data
+        const { data: progress } = await getClassProgress(c.id)
+
         return {
           id: c.id,
           class_name: c.class_name,
           student_count: studentCount || 0,
-          average_progress: 0, // Placeholder
-          students_at_risk: 0, // Placeholder
+          average_progress: progress?.average_completion_rate || 0,
+          students_at_risk: progress?.students_at_risk || 0,
         }
       })
     )
@@ -1678,8 +1718,113 @@ export async function getRecentStudentActivity(
   limit: number = 10
 ): Promise<{ data: StudentActivity[]; error: Error | null }> {
   try {
-    // Placeholder - requires joins with enrollments, assessments, certificates
-    return { data: [], error: null }
+    // 1. Get class IDs for this teacher
+    const { data: classes } = await supabase
+      .from('teacher_classes')
+      .select('id')
+      .eq('teacher_id', teacherId)
+      .is('deleted_at', null)
+
+    const classIds = (classes || []).map(c => c.id)
+    if (classIds.length === 0) return { data: [], error: null }
+
+    // 2. Get student IDs in these classes
+    const { data: classStudents } = await supabase
+      .from('teacher_class_students')
+      .select('student_id')
+      .in('class_id', classIds)
+      .is('deleted_at', null)
+
+    const studentIds = Array.from(new Set((classStudents || []).map(s => s.student_id)))
+    if (studentIds.length === 0) return { data: [], error: null }
+
+    // 3. Fetch activities from multiple sources
+    // Source A: Course Completions
+    const { data: courseCompletions } = await supabase
+      .from('enrollments')
+      .select(`
+        user_id,
+        updated_at,
+        courses(title),
+        profiles(full_name)
+      `)
+      .in('user_id', studentIds)
+      .eq('status', 'completed')
+      .is('deleted_at', null)
+      .order('updated_at', { ascending: false })
+      .limit(limit)
+
+    // Source B: Passed Assessments
+    const { data: assessmentPasses } = await supabase
+      .from('student_assessment_attempts')
+      .select(`
+        id,
+        user_id,
+        submitted_at,
+        passed,
+        assessments(title),
+        profiles(full_name)
+      `)
+      .in('user_id', studentIds)
+      .eq('passed', true)
+      .eq('status', 'graded')
+      .is('deleted_at', null)
+      .order('submitted_at', { ascending: false })
+      .limit(limit)
+
+    // Source C: Certificates Earned
+    const { data: certificates } = await supabase
+      .from('certificates')
+      .select(`
+        id,
+        user_id,
+        created_at,
+        course_id,
+        courses(title),
+        profiles(full_name)
+      `)
+      .in('user_id', studentIds)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+
+    // 4. Transform and Merge
+    const activities: StudentActivity[] = [
+      ...(courseCompletions || []).map((c: any) => ({
+        id: `course-${c.user_id}-${c.updated_at}`,
+        student_id: c.user_id,
+        student_name: c.profiles?.full_name || 'Student',
+        activity_type: 'course_completed' as const,
+        activity_description: `completed "${c.courses?.title}"`,
+        timestamp: c.updated_at,
+        course_title: c.courses?.title,
+      })),
+      ...(assessmentPasses || []).map((a: any) => ({
+        id: a.id,
+        student_id: a.user_id,
+        student_name: a.profiles?.full_name || 'Student',
+        activity_type: 'assessment_passed' as const,
+        activity_description: `passed "${a.assessments?.title}"`,
+        timestamp: a.submitted_at,
+        assessment_title: a.assessments?.title,
+      })),
+      ...(certificates || []).map((cert: any) => ({
+        id: cert.id,
+        student_id: cert.user_id,
+        student_name: cert.profiles?.full_name || 'Student',
+        activity_type: 'certificate_earned' as const,
+        activity_description: `earned a certificate for "${cert.courses?.title}"`,
+        timestamp: cert.created_at,
+        course_title: cert.courses?.title,
+      }))
+    ]
+
+    // 5. Sort by timestamp descending and limit
+    const sortedActivities = activities
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, limit)
+
+    return { data: sortedActivities, error: null }
   } catch (err) {
     return {
       data: [],
@@ -1688,45 +1833,79 @@ export async function getRecentStudentActivity(
   }
 }
 
-// ============================================================================
-// Resource Downloads (Story 8.10)
-// ============================================================================
-
 /**
- * Log resource download
- * Story 8.10: Teacher Resource Download Analytics (Optional)
+ * Get lesson plan recommendations based on student activity
+ * Story 8.9: Teacher Dashboard Overview with Class Widgets
  */
-export async function logResourceDownload(
-  userId: string,
-  resourceType: 'lesson_plan' | 'lesson_resource',
-  resourceId: string
-): Promise<{ success: boolean; error: Error | null }> {
+export async function getLessonPlanRecommendations(
+  teacherId: string,
+  limit: number = 3
+): Promise<{ data: LessonPlan[]; contextMessage: string; error: Error | null }> {
   try {
-    // Table doesn't exist yet - this is optional
-    // Implement when resource_downloads table is created
-    return { success: true, error: null }
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err : new Error('Unknown error'),
+    // 1. Get class IDs for this teacher
+    const { data: classes } = await supabase
+      .from('teacher_classes')
+      .select('id')
+      .eq('teacher_id', teacherId)
+      .is('deleted_at', null)
+
+    const classIds = (classes || []).map(c => c.id)
+    if (classIds.length === 0) {
+      const { data } = await listLessonPlans({}, 1, limit)
+      return { data: data || [], contextMessage: "Check out our top lesson plans:", error: null }
     }
-  }
-}
 
-/**
- * Get lesson plan download analytics
- * Story 8.10: Teacher Resource Download Analytics (Optional)
- */
-export async function getLessonPlanDownloadAnalytics(): Promise<{
-  data: LessonPlanDownloadAnalytics[]
-  error: Error | null
-}> {
-  try {
-    // Placeholder - requires resource_downloads table
-    return { data: [], error: null }
+    // 2. Get student IDs in these classes
+    const { data: classStudents } = await supabase
+      .from('teacher_class_students')
+      .select('student_id')
+      .in('class_id', classIds)
+      .is('deleted_at', null)
+
+    const studentIds = Array.from(new Set((classStudents || []).map(s => s.student_id)))
+    if (studentIds.length === 0) {
+      const { data } = await listLessonPlans({}, 1, limit)
+      return { data: data || [], contextMessage: "Check out our top lesson plans:", error: null }
+    }
+
+    // 3. Get most popular subjects among students' enrollments
+    const { data: enrollments } = await supabase
+      .from('enrollments')
+      .select('courses(subject)')
+      .in('user_id', studentIds)
+      .is('deleted_at', null)
+
+    const subjects = (enrollments || [])
+      .map((e: any) => e.courses?.subject)
+      .filter(Boolean)
+
+    const subjectCounts = subjects.reduce((acc: any, s) => {
+      acc[s] = (acc[s] || 0) + 1
+      return acc
+    }, {})
+
+    const topSubject = Object.entries(subjectCounts)
+      .sort(([, a]: any, [, b]: any) => b - a)[0]?.[0]
+
+    // 4. Get lesson plans for that subject
+    if (topSubject) {
+      const { data: recommendations } = await listLessonPlans({ subject: topSubject }, 1, limit)
+      if (recommendations && recommendations.length > 0) {
+        return {
+          data: recommendations,
+          contextMessage: `Your students are learning ${topSubject}. Check out these lesson plans:`,
+          error: null
+        }
+      }
+    }
+
+    // Fallback to general list
+    const { data: fallback } = await listLessonPlans({}, 1, limit)
+    return { data: fallback || [], contextMessage: "Check out our top lesson plans:", error: null }
   } catch (err) {
     return {
       data: [],
+      contextMessage: "Check out our top lesson plans:",
       error: err instanceof Error ? err : new Error('Unknown error'),
     }
   }
