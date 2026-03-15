@@ -70,8 +70,12 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
     }
 
     // Group courses by teacher name
-    const groupedByTeacher = sharedCourses.reduce((acc: any, sc: any) => {
-        const teacherName = sc.teacher_classes?.profiles?.full_name || 'Teacher';
+    const groupedByTeacher = (sharedCourses || []).reduce((acc: any, sc: any) => {
+        // Robustly handle joined data which might be returned as an array or object
+        const teacherClasses = Array.isArray(sc.teacher_classes) ? sc.teacher_classes[0] : sc.teacher_classes;
+        const profiles = Array.isArray(teacherClasses?.profiles) ? teacherClasses.profiles[0] : teacherClasses?.profiles;
+        const teacherName = profiles?.full_name || 'Teacher';
+        
         if (!acc[teacherName]) {
             acc[teacherName] = [];
         }
@@ -81,6 +85,7 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
         }
         return acc;
     }, {});
+
 
     return (
         <div className="space-y-16 mt-12">
