@@ -63,6 +63,7 @@ export function useParentChildSummary(parentId: string, childId: string) {
         .select('id')
         .eq('parent_id', parentId)
         .eq('child_id', childId)
+        .eq('status', 'active')
         .is('deleted_at', null)
         .single();
 
@@ -140,6 +141,7 @@ export function useParentLinkedChildren(parentId: string) {
         .from('parent_child_links')
         .select('child_id, profiles:child_id(full_name)')
         .eq('parent_id', parentId)
+        .eq('status', 'active')
         .is('deleted_at', null);
 
       if (error) throw new Error(`Failed to fetch linked children: ${error.message}`);

@@ -175,33 +175,30 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
   return (
     <div className="space-y-8 max-w-7xl mx-auto px-4 py-8">
       {/* Page Title & Select Child */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-1">
-          <Badge className="bg-indigo-100 text-indigo-700 hover:bg-indigo-100 border-none px-3 py-1 font-black text-[10px] uppercase tracking-[0.2em] mb-2">
-            Parent Dashboard
-          </Badge>
-          <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight">
-            {isLoading ? 'Learning Journey' : `${data?.childName}'s Journey`}
-          </h1>
           <p className="text-slate-500 font-medium text-lg">Monitor progress, celebrate big wins, and guide their AI adventure.</p>
         </div>
 
-        {/* Child Selector Tabs (Desktop) */}
-        <div className="flex flex-wrap items-center gap-2 bg-slate-100/50 p-1.5 rounded-3xl border border-slate-200/60 backdrop-blur-sm self-start md:self-auto">
-          {linkedChildren?.map((child) => (
-            <button
-              key={child.id}
-              onClick={() => setSelectedChildId(child.id)}
-              className={`px-6 py-3 rounded-2xl font-black text-sm uppercase tracking-widest transition-all duration-300 ${
-                selectedChildId === child.id
-                  ? 'bg-white text-slate-900 shadow-xl shadow-slate-200 border-none'
-                  : 'text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              {child.name}
-            </button>
-          ))}
-        </div>
+        {/* Child Selector - Visible if multiple children exist (AC Section 1) */}
+        {linkedChildren && linkedChildren.length > 1 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Switch Child</span>
+            <div className="flex flex-wrap items-center gap-2 bg-slate-100/50 p-1.5 rounded-3xl border border-slate-200/60 backdrop-blur-sm shadow-sm">
+              {linkedChildren.map((child) => (
+                <button
+                  key={child.id}
+                  onClick={() => setSelectedChildId(child.id)}
+                  className={`px-6 py-2.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all duration-300 ${
+                    selectedChildId === child.id
+                      ? 'bg-white text-slate-900 shadow-lg border-none scale-105'
+                      : 'text-slate-400 hover:text-slate-600 hover:bg-white/50'
+                  }`}
+                >
+                  {child.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => {
@@ -423,11 +420,29 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                 {[1, 2, 3].map(i => <Skeleton className="h-64 rounded-[3rem]" />)}
               </div>
-            ) : data && data.certificates.length > 0 ? (
+            ) : (data && data.certificates.length > 0) || (data && data.aggregates.some(a => a.current_progress_percentage === 100)) ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                {/* Real Certificates */}
                 {data.certificates.map((cert) => (
                   <CertificateCard key={cert.id} cert={cert} childName={data.childName} />
                 ))}
+                
+                {/* Ghost Certificates (when course is 100% but record hasn't appeared yet) */}
+                {data.aggregates
+                  .filter(a => a.current_progress_percentage === 100 && !data.certificates.some(c => c.course_id === a.course_id))
+                  .map((course, idx) => (
+                    <CertificateCard 
+                      key={`ghost-${idx}`} 
+                      cert={{
+                        id: `pending-${idx}`,
+                        course_title: course.courses?.title || 'Course Completion',
+                        issued_date: course.updated_at || new Date().toISOString(),
+                        is_pending: true
+                      }} 
+                      childName={data.childName} 
+                    />
+                  ))
+                }
               </div>
             ) : (
               <div className="text-center py-24 bg-white rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-100/50">
@@ -545,20 +560,28 @@ function CertificateCard({ cert, childName }: any) {
         </p>
 
         <div className="flex gap-2.5 mt-auto">
-          <Button
-            variant="outline"
-            className="flex-1 rounded-2xl h-12 border-2 border-slate-50 font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm"
-            onClick={() => window.open(cert.verification_url, '_blank')}
-          >
-            <ExternalLink className="w-4 h-4 mr-2" /> Verify
-          </Button>
-          {cert.pdf_url && (
-            <Button
-              className="w-12 h-12 rounded-2xl p-0 h-12 flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex-shrink-0"
-              onClick={() => window.open(cert.pdf_url, '_blank')}
-            >
-              <Download className="w-5 h-5 text-white" />
-            </Button>
+          {cert.is_pending ? (
+            <div className="w-full p-4 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-center">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Processing Record...</span>
+            </div>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                className="flex-1 rounded-2xl h-12 border-2 border-slate-50 font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm"
+                onClick={() => window.open(cert.verification_url, '_blank')}
+              >
+                <ExternalLink className="w-4 h-4 mr-2" /> Verify
+              </Button>
+              {cert.pdf_url && (
+                <Button
+                  className="w-12 h-12 rounded-2xl p-0 flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex-shrink-0"
+                  onClick={() => window.open(cert.pdf_url, '_blank')}
+                >
+                  <Download className="w-5 h-5 text-white" />
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -586,8 +609,8 @@ function formatRelativeTime(date: Date): string {
 
   if (diffMins < 1) return 'Just now';
   if (diffMins < 60) return `${diffMins} min ago`;
-  if (diffHours < 24) return `${diffHours} hr ago`;
-  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffHours < 24) return `${diffHours} ${diffHours === 1 ? 'hr' : 'hrs'} ago`;
+  if (diffDays < 7) return `${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
