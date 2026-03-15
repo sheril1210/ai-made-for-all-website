@@ -18,6 +18,7 @@ import type {
   ClassProgress,
   CourseProgressInClass,
   StudentProgressInClass,
+  StudentDetailedAnalytics,
   CreateLessonPlanInput,
   UpdateLessonPlanInput,
   CreateTeacherClassInput,
@@ -1032,10 +1033,14 @@ export async function getCourseProgressForClass(
       .eq('status', 'graded')
       .is('deleted_at', null)
 
-    const gradedAttempts = (assessmentAttempts || []).map((a: any) => ({
-      score: a.score,
-      course_id: a.assessments?.modules?.course_id
-    }))
+    const gradedAttempts = (assessmentAttempts || []).map((a: any) => {
+      const mods = a.assessments?.modules
+      const cid = Array.isArray(mods) ? mods[0]?.course_id : mods?.course_id
+      return {
+        score: a.score,
+        course_id: cid
+      }
+    })
 
     const courseProgress: CourseProgressInClass[] = sharedCourses.map(sc => {
       const courseEnrolls = enrollmentList.filter(e => e.course_id === sc.course_id)
@@ -1238,6 +1243,149 @@ export async function getStudentProgressInClass(
   } catch (err) {
     return {
       data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Fetches detailed analytics for a single student across all their enrollments.
+ */
+export async function getStudentDetailedAnalytics(
+  studentId: string
+): Promise<{ data: StudentDetailedAnalytics | null; error: Error | null }> {
+  try {
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('full_name, email')
+      .eq('id', studentId)
+      .single()
+
+    if (profileError) throw profileError
+
+    const { data: enrollments, error: enrollError } = await supabase
+      .from('enrollments')
+      .select(`
+        course_id,
+        progress_percentage,
+        last_accessed_at,
+        status,
+        courses(title)
+      `)
+      .eq('user_id', studentId)
+      .is('deleted_at', null)
+
+    if (enrollError) throw enrollError
+
+    const enrollmentList = enrollments || []
+    if (enrollmentList.length === 0) {
+      return {
+        data: {
+          student_id: studentId,
+          student_name: profile.full_name,
+          email: profile.email,
+          average_progress: 0,
+          average_assessment_score: 0,
+          last_activity_date: null,
+          course_breakdown: []
+        },
+        error: null
+      }
+    }
+
+    // Assessment attempts
+    const { data: attempts } = await supabase
+      .from('student_assessment_attempts')
+      .select('score, assessment_id, passed, assessments!inner(module_id, modules!inner(course_id))')
+      .eq('user_id', studentId)
+      .eq('status', 'graded')
+      .is('deleted_at', null)
+
+    const gradedAttempts = attempts || []
+
+    // Module progress
+    const { data: modProgress } = await supabase
+      .from('module_progress')
+      .select('module_id, course_id, status')
+      .eq('user_id', studentId)
+      .eq('status', 'completed')
+
+    const completedMods = modProgress || []
+
+    // Get total modules and assessments per course
+    const courseIds = enrollmentList.map(e => e.course_id)
+    const { data: modules } = await supabase
+      .from('modules')
+      .select('course_id, id')
+      .in('course_id', courseIds)
+      .is('deleted_at', null)
+
+    const { data: assessments } = await supabase
+      .from('assessments')
+      .select('id, modules!inner(course_id)')
+      .in('modules.course_id', courseIds)
+      .is('deleted_at', null)
+
+    const courseModuleCount = (modules || []).reduce((acc: any, m) => {
+      acc[m.course_id] = (acc[m.course_id] || 0) + 1
+      return acc
+    }, {})
+
+    const courseAssessCount = (assessments || []).reduce((acc: any, a: any) => {
+      const cid = a.modules?.course_id
+      if (cid) acc[cid] = (acc[cid] || 0) + 1
+      return acc
+    }, {})
+
+    const courseBreakdown = enrollmentList.map((e: any) => {
+      const courseAttempts = gradedAttempts.filter((a: any) => {
+        const mods = a.assessments?.modules
+        const cid = Array.isArray(mods) ? mods[0]?.course_id : mods?.course_id
+        return cid === e.course_id
+      })
+      const avgScore = courseAttempts.length > 0
+        ? Math.round(courseAttempts.reduce((acc, curr) => acc + (curr.score || 0), 0) / courseAttempts.length)
+        : 0
+      
+      const passedCount = courseAttempts.filter(a => a.passed).length
+      const compModCount = completedMods.filter(m => m.course_id === e.course_id).length
+
+      return {
+        course_id: e.course_id,
+        course_title: e.courses?.title || 'Unknown',
+        progress_percentage: e.progress_percentage || 0,
+        assessment_score: avgScore,
+        status: e.status,
+        modules_completed: `${compModCount} / ${courseModuleCount[e.course_id] || 0}`,
+        assessments_passed: `${passedCount} / ${courseAssessCount[e.course_id] || 0}`,
+      }
+    })
+
+    const avgProgress = Math.round(enrollmentList.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / enrollmentList.length)
+    const totalAvgScore = gradedAttempts.length > 0
+      ? Math.round(gradedAttempts.reduce((acc, curr) => acc + (curr.score || 0), 0) / gradedAttempts.length)
+      : 0
+    const lastActivity = enrollmentList.reduce((latest: string | null, curr) => {
+      if (!curr.last_accessed_at) return latest
+      if (!latest) return curr.last_accessed_at
+      return new Date(curr.last_accessed_at) > new Date(latest) ? curr.last_accessed_at : latest
+    }, null)
+
+    return {
+      data: {
+        student_id: studentId,
+        student_name: profile.full_name,
+        email: profile.email,
+        average_progress: avgProgress,
+        average_assessment_score: totalAvgScore,
+        last_activity_date: lastActivity,
+        course_breakdown: courseBreakdown
+      },
+      error: null
+    }
+  } catch (err) {
+    return {
+      data: null,
       error: err instanceof Error ? err : new Error('Unknown error'),
     }
   }

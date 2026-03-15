@@ -138,6 +138,24 @@ export interface StudentProgressInClass {
   status: 'on_track' | 'at_risk' | 'completed'
 }
 
+export interface StudentDetailedAnalytics {
+  student_id: string
+  student_name: string
+  email?: string
+  average_progress: number
+  average_assessment_score: number
+  last_activity_date: string | null
+  course_breakdown: {
+    course_id: string
+    course_title: string
+    progress_percentage: number
+    assessment_score: number
+    status: string
+    modules_completed: string
+    assessments_passed: string
+  }[]
+}
+
 // ============================================================================
 // Teacher Dashboard (Story 8.9)
 // ============================================================================
