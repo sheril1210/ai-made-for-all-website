@@ -1,0 +1,3 @@
+Buckets: ["course-thumbnails","course-videos","course-documents","module-images","avatars","assessment-submissions","certificates","lesson-plans","lesson-resources"]
+Files in lesson-plans: ["II_MCA_Project_Joining_Report_Template (3).sheril (1).pdf"]
+Files in lesson-resources: []

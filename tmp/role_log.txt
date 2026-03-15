@@ -1,0 +1,4 @@
+Checking user: sherilaimadeforall@gmail.com
+User found: {"id":"c7f6dccb-fdb6-4a0f-a1f3-6037d0ba2ebf","full_name":"sherilaimadeforall"}
+User roles: ["professional","admin"]
+Admin role ID in DB: c36fc405-d32a-4141-881a-da49731571aa
