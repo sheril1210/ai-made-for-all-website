@@ -22,6 +22,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { getChildRecentActivity, getChildCourseModules } from '@/lib/db/parent';
 
 export interface ChildAnalytics {
   id: string;
@@ -266,5 +267,65 @@ export function useParentChildQAActivity(parentId: string, childId: string) {
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,
     enabled: !!parentId && !!childId,
+  });
+}
+
+/**
+ * Story 9.3: Fetch granular 7-day activity for a child (parent view)
+ */
+export function useParentChildRecentActivity(parentId: string, childId: string) {
+  return useQuery({
+    queryKey: ['parent-child-recent-activity', parentId, childId],
+    queryFn: async () => {
+      // Verify parent-child link exists
+      const { data: linkData, error: linkError } = await supabase
+        .from('parent_child_links')
+        .select('id')
+        .eq('parent_id', parentId)
+        .eq('child_id', childId)
+        .is('deleted_at', null)
+        .single();
+
+      if (linkError || !linkData) {
+        throw new Error('Unauthorized: Child not linked to parent account');
+      }
+
+      const { data, error } = await getChildRecentActivity(childId);
+      if (error) throw error;
+      return data || [];
+    },
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    enabled: !!parentId && !!childId,
+  });
+}
+
+/**
+ * Story 9.3: Fetch module-level progress for a specific course
+ */
+export function useParentChildCourseModules(parentId: string, childId: string, courseId: string) {
+  return useQuery({
+    queryKey: ['parent-child-course-modules', parentId, childId, courseId],
+    queryFn: async () => {
+      // Verify parent-child link exists
+      const { data: linkData, error: linkError } = await supabase
+        .from('parent_child_links')
+        .select('id')
+        .eq('parent_id', parentId)
+        .eq('child_id', childId)
+        .is('deleted_at', null)
+        .single();
+
+      if (linkError || !linkData) {
+        throw new Error('Unauthorized: Child not linked to parent account');
+      }
+
+      const { data, error } = await getChildCourseModules(childId, courseId);
+      if (error) throw error;
+      return data || [];
+    },
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    enabled: !!parentId && !!childId && !!courseId,
   });
 }

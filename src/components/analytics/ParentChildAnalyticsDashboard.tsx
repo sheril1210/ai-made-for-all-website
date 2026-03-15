@@ -1,16 +1,18 @@
 import React, { useState, useMemo } from 'react';
-import { useParentLinkedChildren, useParentChildSummary } from '@/hooks/analytics/useParentAnalytics';
+import { useParentLinkedChildren, useParentChildSummary, useParentChildRecentActivity, useParentChildCourseModules } from '@/hooks/analytics/useParentAnalytics';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Download, ExternalLink, GraduationCap, Award, BookOpen, Clock, ArrowRight, CheckCircle, MessageSquare, BarChart3 } from 'lucide-react';
+import { Download, ExternalLink, GraduationCap, Award, BookOpen, Clock, ArrowRight, CheckCircle, MessageSquare, BarChart3, Info, AlertTriangle, PartyPopper, Lightbulb, PlayCircle, Trophy } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ParentChildQAActivity } from './ParentChildQAActivity';
+import { CourseModuleProgress } from './CourseModuleProgress';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 interface ParentChildAnalyticsDashboardProps {
   parentId: string;
@@ -18,15 +20,15 @@ interface ParentChildAnalyticsDashboardProps {
 }
 
 /**
- * Parent Child Progress Dashboard
+ * Parent Child Progress Dashboard (Story 9.3)
  *
  * Displays REAL child learning analytics:
  * - Child selector for multiple children
  * - Overview metrics (courses, certificates, Dreyfus stage)
- * - Recent activity timeline (real-time aggregates & certificates)
- * - Course progress visualization with actual titles
- * - Certificates earned (real records)
- * - Parent guidance tips
+ * - Recent activity timeline (7-day granular tracker)
+ * - Course progress visualization with module drill-down
+ * - Certificates earned (grid view with download)
+ * - Parent guidance tips (dynamic insights)
  */
 export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: ParentChildAnalyticsDashboardProps) {
   const router = useRouter();
@@ -36,6 +38,7 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
   const { data: linkedChildren, isLoading: childrenLoading } = useParentLinkedChildren(parentId);
   const [selectedChildId, setSelectedChildId] = useState<string>(initialChildId || '');
   const [activeTab, setActiveTab] = useState<string>(defaultTab);
+  const [drilldownCourseId, setDrilldownCourseId] = useState<string | null>(null);
 
   // Sync active tab with search params
   React.useEffect(() => {
@@ -61,22 +64,32 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
     selectedChildId,
   );
 
+  const { data: recentActivity, isLoading: activityLoading } = useParentChildRecentActivity(
+    parentId,
+    selectedChildId
+  );
+
   const isLoading = childrenLoading || analyticsLoading;
 
   // No children linked
   if (!childrenLoading && (!linkedChildren || linkedChildren.length === 0)) {
     return (
-      <div className="p-6 md:p-8">
-        <div className="text-center space-y-4">
-          <h1 className="text-2xl font-bold">My Children's Progress</h1>
-          <div className="text-4xl mt-8">👨‍👩‍👧‍👦</div>
-          <p className="text-gray-600">No children linked to your account</p>
-          <p className="text-sm text-gray-500">
-            Link your child's account to monitor their learning journey.
-          </p>
-          <Button className="mt-6" onClick={() => router.push('/dashboard/parent')}>
-            Link Child Account
-          </Button>
+      <div className="p-6 md:p-12 max-w-4xl mx-auto">
+        <div className="text-center space-y-8 bg-white p-12 rounded-[3rem] shadow-2xl shadow-slate-200/50 border border-slate-100">
+           <div className="text-7xl mb-6">👨‍👩‍👧‍👦</div>
+           <div className="space-y-2">
+             <h1 className="text-3xl font-black text-slate-900 tracking-tight">No children linked to your account</h1>
+             <p className="text-slate-500 font-medium text-lg">
+               Link your child's account to monitor their learning journey and celebrate their achievements.
+             </p>
+           </div>
+           <Button
+             size="lg"
+             className="rounded-2xl h-14 px-8 font-black text-lg shadow-xl shadow-indigo-200 bg-indigo-600 hover:bg-indigo-700 transition-all hover:scale-105 active:scale-95"
+             onClick={() => router.push('/dashboard/parent')}
+           >
+             Link Child Account
+           </Button>
         </div>
       </div>
     );
@@ -90,6 +103,8 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
         totalCertificates: 0,
         currentDreyfusStage: 'Novice',
         lastActivityTime: 'Never',
+        isInactive: false,
+        hasFailedAssessment: false,
       };
     }
 
@@ -100,349 +115,373 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
       ? Math.max(...aggregates.map(a => new Date(a.last_activity_at).getTime()))
       : null;
 
+    const isInactive = latestTimestamp ? (Date.now() - latestTimestamp) > (7 * 24 * 60 * 60 * 1000) : false;
+    const hasFailedAssessment = recentActivity?.some(a => a.type === 'assessment_taken' && a.passed === false) || false;
+
     return {
       totalCoursesEnrolled: aggregates.length,
       totalCoursesCompleted: aggregates.filter((a) => a.current_progress_percentage === 100).length,
       totalCertificates: certificates.length,
       currentDreyfusStage: progression?.current_stage || 'Novice',
       lastActivityTime: latestTimestamp ? formatRelativeTime(new Date(latestTimestamp)) : 'Never',
+      isInactive,
+      hasFailedAssessment,
     };
-  }, [data]);
+  }, [data, recentActivity]);
 
-  // Derive recent activity from aggregates and certificates
-  const recentActivities = useMemo(() => {
-    if (!data) return [];
+  const parentGuidanceTips = useMemo(() => {
+    const tips = [];
+    const name = data?.childName || 'Your child';
 
-    const activities: { date: Date; type: string; title: string; detail?: string }[] = [];
-
-    // Add course progress updates
-    data.aggregates.forEach(agg => {
-      activities.push({
-        date: new Date(agg.last_activity_at),
-        type: 'course',
-        title: agg.courses?.title || 'Unknown Course',
-        detail: `Progress: ${agg.current_progress_percentage}% (${agg.modules_completed} modules completed)`
+    if (metrics.isInactive) {
+      tips.push({
+        icon: <Lightbulb className="w-6 h-6 text-amber-500" />,
+        message: `Encourage ${name} to continue!`,
+        description: `It's been over a week since ${name}'s last session. A gentle nudge might help them stay on track!`,
+        variant: 'warning' as const
       });
-    });
+    }
 
-    // Add certificate issuances
-    data.certificates.forEach(cert => {
-      activities.push({
-        date: new Date(cert.issued_date),
-        type: 'certificate',
-        title: cert.course_title,
-        detail: 'Earned Certificate'
+    if (metrics.hasFailedAssessment) {
+      tips.push({
+        icon: <Info className="w-6 h-6 text-blue-500" />,
+        message: `${name} might need a review`,
+        description: `${name} recently found an assessment challenging. Encouraging them to review the module material could boost their confidence before retrying.`,
+        variant: 'info' as const
       });
-    });
+    }
 
-    // Sort by date descending and take top 5
-    return activities
-      .sort((a, b) => b.date.getTime() - a.date.getTime())
-      .slice(0, 5);
-  }, [data]);
+    if (metrics.totalCertificates > 0) {
+      tips.push({
+         icon: <Trophy className="w-6 h-6 text-emerald-500" />,
+         message: `Celebrate Achievements!`,
+         description: `${name} has earned ${metrics.totalCertificates} certificate(s). Recognition boosts motivation and reinforces a love for learning.`,
+         variant: 'success' as const
+      });
+    }
 
-  const parentGuidanceTips = [
-    {
-      icon: '🎉',
-      message: `Celebrate Your Child's Achievement!`,
-      description: metrics.totalCertificates > 0
-        ? `Your child has earned ${metrics.totalCertificates} certificate(s). Recognition boosts motivation and reinforces learning.`
-        : 'Encourage your child to complete their first course and earn a certificate!',
-    },
-    {
-      icon: '✅',
-      message: `Keeping Consistent`,
-      description: metrics.lastActivityTime !== 'Never'
-        ? `Recent activity shows they were active ${metrics.lastActivityTime}. Consistency is key to mastering new AI skills.`
-        : 'It looks like there hasn\'t been much activity lately. Maybe a quick learning session together would help?',
-    },
-  ];
+    if (metrics.totalCoursesEnrolled > 0 && !metrics.isInactive) {
+      tips.push({
+        icon: <CheckCircle className="w-6 h-6 text-indigo-500" />,
+        message: `${name} is doing great!`,
+        description: `Consistent activity is showing. Keep supporting their curiosity and passion for AI.`,
+        variant: 'success' as const
+      });
+    }
+
+    return tips.slice(0, 2); // Show top 2 relevant tips
+  }, [metrics, data]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 max-w-7xl mx-auto px-4 py-8">
       {/* Page Title & Select Child */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
-        <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="space-y-1">
+          <Badge className="bg-indigo-100 text-indigo-700 hover:bg-indigo-100 border-none px-3 py-1 font-black text-[10px] uppercase tracking-[0.2em] mb-2">
+            Parent Dashboard
+          </Badge>
+          <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight">
             {isLoading ? 'Learning Journey' : `${data?.childName}'s Journey`}
           </h1>
-          <p className="text-slate-500 font-medium">Monitor progress and celebrate achievements</p>
+          <p className="text-slate-500 font-medium text-lg">Monitor progress, celebrate big wins, and guide their AI adventure.</p>
         </div>
 
-        {/* Child Selector */}
-        {(linkedChildren?.length || 0) > 1 && (
-          <div className="flex items-center gap-3 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
-            <Select value={selectedChildId} onValueChange={setSelectedChildId}>
-              <SelectTrigger className="w-48 border-none shadow-none font-bold text-slate-700 h-10">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl border-slate-100 shadow-xl">
-                {linkedChildren?.map((child) => (
-                  <SelectItem key={child.id} value={child.id} className="font-bold">
-                    {child.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
+        {/* Child Selector Tabs (Desktop) */}
+        <div className="flex flex-wrap items-center gap-2 bg-slate-100/50 p-1.5 rounded-3xl border border-slate-200/60 backdrop-blur-sm self-start md:self-auto">
+          {linkedChildren?.map((child) => (
+            <button
+              key={child.id}
+              onClick={() => setSelectedChildId(child.id)}
+              className={`px-6 py-3 rounded-2xl font-black text-sm uppercase tracking-widest transition-all duration-300 ${
+                selectedChildId === child.id
+                  ? 'bg-white text-slate-900 shadow-xl shadow-slate-200 border-none'
+                  : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              {child.name}
+            </button>
+          ))}
+        </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => {
         setActiveTab(v);
-        // Optional: Update URL without refresh
         const url = new URL(window.location.href);
         url.searchParams.set('tab', v);
         window.history.pushState({}, '', url);
-      }} className="space-y-8">
-        <TabsList className="bg-white p-1 rounded-2xl border border-slate-200 shadow-sm h-14">
-          <TabsTrigger value="overview" className="rounded-xl px-8 font-black text-sm uppercase tracking-widest data-[state=active]:bg-slate-900 data-[state=active]:text-white h-12">
+      }} className="space-y-10">
+        <TabsList className="bg-white p-2 rounded-[2rem] border border-slate-200/60 shadow-xl shadow-slate-100/50 h-16 w-full md:w-auto">
+          <TabsTrigger value="overview" className="rounded-2xl px-12 font-black text-xs uppercase tracking-[0.15em] data-[state=active]:bg-slate-900 data-[state=active]:text-white h-12 transition-all">
             <BarChart3 className="w-4 h-4 mr-2" /> Overview
           </TabsTrigger>
-          <TabsTrigger value="qa" className="rounded-xl px-8 font-black text-sm uppercase tracking-widest data-[state=active]:bg-slate-900 data-[state=active]:text-white h-12">
-            <MessageSquare className="w-4 h-4 mr-2" /> Q&A Activity
+          <TabsTrigger value="qa" className="rounded-2xl px-12 font-black text-xs uppercase tracking-[0.15em] data-[state=active]:bg-slate-900 data-[state=active]:text-white h-12 transition-all">
+            <MessageSquare className="w-4 h-4 mr-2" /> Discussions
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-8 animate-in fade-in duration-500">
-          {/* Overview Metrics */}
-          {isLoading ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-28 rounded-2xl" />
-              ))}
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
-                  <div className="h-2 bg-indigo-500 w-full" />
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                      <BookOpen className="w-4 h-4" /> Courses
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-3xl font-black text-slate-900">{metrics.totalCoursesEnrolled}</div>
-                    <p className="text-xs text-slate-400 font-bold mt-1">{metrics.totalCoursesCompleted} Completed</p>
-                  </CardContent>
-                </Card>
+        <TabsContent value="overview" className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          {/* Section 2: Overview Metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+            <MetricCard
+              label="Enrolled"
+              value={metrics.totalCoursesEnrolled}
+              secondary={`${metrics.totalCoursesCompleted} Completed`}
+              icon={<BookOpen className="w-6 h-6" />}
+              color="indigo"
+              loading={isLoading}
+            />
+            <MetricCard
+              label="Completed"
+              value={metrics.totalCoursesCompleted}
+              secondary="Finalized courses"
+              icon={<CheckCircle className="w-6 h-6" />}
+              color="emerald"
+              loading={isLoading}
+            />
+            <MetricCard
+              label="Certificates"
+              value={metrics.totalCertificates}
+              secondary="Global recognition"
+              icon={<GraduationCap className="w-6 h-6" />}
+              color="blue"
+              loading={isLoading}
+            />
+            <MetricCard
+              label="Dreyfus Stage"
+              value={metrics.currentDreyfusStage}
+              secondary="Skill level"
+              icon={<Trophy className="w-6 h-6" />}
+              color="amber"
+              loading={isLoading}
+              isBadge
+            />
+          </div>
 
-                <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
-                  <div className="h-2 bg-green-500 w-full" />
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                      <CheckCircle className="w-4 h-4" /> Completed
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-3xl font-black text-green-600">{metrics.totalCoursesCompleted}</div>
-                    <p className="text-xs text-slate-400 font-bold mt-1">Courses finished</p>
-                  </CardContent>
-                </Card>
+          <div className="flex items-center gap-3 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm w-fit">
+            <div className={`w-3 h-3 rounded-full ${metrics.isInactive ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} />
+            <span className="text-sm font-bold text-slate-500">
+              Last activity recorded <span className="text-slate-900 font-black">{metrics.lastActivityTime}</span>
+            </span>
+          </div>
 
-                <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
-                  <div className="h-2 bg-blue-500 w-full" />
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                      <GraduationCap className="w-4 h-4" /> Certificates
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-3xl font-black text-blue-600">{metrics.totalCertificates}</div>
-                    <p className="text-xs text-slate-400 font-bold mt-1">Earned so far</p>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-xl shadow-slate-200/50 overflow-hidden">
-                  <div className="h-2 bg-amber-500 w-full" />
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                      <Award className="w-4 h-4" /> Current Stage
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xl">🌱</span>
-                      <div className="text-xl font-black text-slate-900 capitalize">{metrics.currentDreyfusStage}</div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-400">
-                <Clock className="w-4 h-4" /> Last Activity: {metrics.lastActivityTime}
-              </div>
-            </>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Recent Activity */}
-            <Card className="border-none shadow-xl shadow-slate-200/50">
-              <CardHeader>
-                <CardTitle className="text-xl font-black text-slate-900">Recent Activity</CardTitle>
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-10">
+            {/* Section 3: Recent Activity Summary (7-day timeline) */}
+            <Card className="xl:col-span-1 border-none shadow-2xl shadow-slate-200/50 rounded-[3rem] overflow-hidden bg-white">
+              <CardHeader className="p-8 pb-4">
+                <CardTitle className="text-2xl font-black text-slate-900 flex items-center justify-between">
+                  Activity Timeline
+                  <Badge variant="outline" className="rounded-full border-slate-100 text-slate-400 font-bold uppercase tracking-widest text-[10px]">Last 7 Days</Badge>
+                </CardTitle>
               </CardHeader>
-              <CardContent>
-                {isLoading ? (
-                  <div className="space-y-4">
-                    {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}
-                  </div>
-                ) : recentActivities.length > 0 ? (
+              <CardContent className="p-8 pt-4">
+                {activityLoading ? (
                   <div className="space-y-6">
-                    {recentActivities.map((activity, idx) => (
-                      <div key={idx} className="flex gap-4 group">
-                        <div className="flex flex-col items-center">
-                          <div className={`w-3 h-3 rounded-full mt-2 ${activity.type === 'certificate' ? 'bg-blue-600 shadow-lg shadow-blue-200' : 'bg-indigo-600'}`} />
-                          {idx !== recentActivities.length - 1 && <div className="w-0.5 h-full bg-slate-100 mt-2" />}
+                    {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-16 w-full rounded-2xl" />)}
+                  </div>
+                ) : recentActivity && recentActivity.length > 0 ? (
+                  <div className="space-y-8 relative">
+                    <div className="absolute left-[19px] top-2 bottom-6 w-0.5 bg-slate-100" />
+                    {recentActivity.slice(0, 6).map((activity, idx) => (
+                      <div key={idx} className="flex gap-6 relative group">
+                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0 z-10 transition-transform group-hover:scale-110 ${
+                          getActivityColor(activity.type).bg
+                        }`}>
+                          {getActivityIcon(activity.type)}
                         </div>
-                        <div className="pb-4">
-                          <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mb-1">{formatRelativeTime(activity.date)}</p>
-                          <h4 className="font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">{activity.title}</h4>
-                          <p className="text-sm text-slate-500 font-medium mt-1">{activity.detail}</p>
+                        <div className="space-y-1">
+                          <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest">{formatRelativeTime(new Date(activity.date))}</p>
+                          <h4 className="font-bold text-slate-900 group-hover:text-indigo-600 transition-colors leading-tight">{activity.title}</h4>
+                          <div className="flex items-center gap-2">
+                            {activity.type === 'assessment_taken' && (
+                              <Badge className={`px-2 py-0.5 rounded-lg font-black text-[10px] border-none ${
+                                activity.passed ? 'bg-green-100 text-green-700' : 'bg-rose-100 text-rose-700'
+                              }`}>
+                                {activity.score}% {activity.passed ? '✓' : '✗'}
+                              </Badge>
+                            )}
+                            <p className="text-sm text-slate-500 font-medium">{activity.detail || getActivityLabel(activity.type)}</p>
+                          </div>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-4xl mb-4">💤</div>
-                    <p className="text-slate-400 font-bold">No recent learning activity.</p>
+                  <div className="text-center py-16 bg-slate-50/50 rounded-3xl border border-dashed border-slate-200">
+                    <div className="text-5xl mb-4">💤</div>
+                    <p className="text-slate-400 font-bold">No activity in the last 7 days.</p>
                   </div>
                 )}
               </CardContent>
             </Card>
 
-            {/* Course Progress */}
-            <Card className="border-none shadow-xl shadow-slate-200/50">
-              <CardHeader>
-                <CardTitle className="text-xl font-black text-slate-900">Current Courses</CardTitle>
+            {/* Section 4: Progress Visualization */}
+            <Card className="xl:col-span-2 border-none shadow-2xl shadow-slate-200/50 rounded-[3rem] overflow-hidden bg-white">
+              <CardHeader className="p-8">
+                <CardTitle className="text-2xl font-black text-slate-900">Course Progress</CardTitle>
+                <CardDescription className="text-slate-500 font-medium">Tracking completion and engagement for each enrolled course.</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-8 pt-4">
                 {isLoading ? (
-                  <div className="space-y-6">
-                    {[1, 2].map(i => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-32 w-full rounded-[2rem]" />)}
                   </div>
                 ) : data && data.aggregates.length > 0 ? (
-                  <div className="space-y-8">
-                    {data.aggregates.slice(0, 4).map((course, idx) => (
-                      <div key={idx} className="space-y-3">
-                        <div className="flex justify-between items-center">
-                          <h4 className="font-bold text-slate-900">{course.courses?.title || 'Unknown Course'}</h4>
-                          <span className="text-xs font-black bg-slate-50 text-slate-400 px-2 py-1 rounded-lg">{course.current_progress_percentage}%</span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {data.aggregates.map((course, idx) => (
+                      <div key={idx} className="group p-6 rounded-[2rem] border border-slate-100 bg-slate-50/30 hover:bg-white hover:shadow-2xl hover:shadow-indigo-100/30 transition-all duration-300">
+                        <div className="flex justify-between items-start mb-4">
+                          <h4 className="font-black text-slate-900 text-lg leading-tight group-hover:text-indigo-600 transition-colors uppercase tracking-tight">{course.courses?.title || 'Unknown Course'}</h4>
+                          <span className={`text-[10px] font-black px-2 py-1 rounded-lg uppercase tracking-widest ${
+                            course.current_progress_percentage === 100 ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-indigo-600 shadow-sm'
+                          }`}>
+                            {course.current_progress_percentage}%
+                          </span>
                         </div>
-                        <Progress value={course.current_progress_percentage} className="h-3 bg-slate-100" />
-                        <div className="flex justify-between text-xs text-slate-400 font-bold">
-                          <span>{course.modules_completed} Modules completed</span>
-                          <span className="text-indigo-600 hover:underline cursor-pointer">Details</span>
+                        <Progress value={course.current_progress_percentage} className={`h-3 rounded-full mb-6 ${
+                          course.current_progress_percentage === 100 ? 'bg-emerald-100' : 'bg-slate-200/50'
+                        }`}>
+                          <div className={`h-full transition-all duration-500 ${
+                            course.current_progress_percentage === 100 ? 'bg-emerald-500' : 'bg-indigo-600'
+                          }`} />
+                        </Progress>
+                        <div className="flex items-center justify-between">
+                           <div className="flex flex-col">
+                             <span className="text-xs text-slate-400 font-black uppercase tracking-[0.1em]">{course.modules_completed} Modules completed</span>
+                             {course.current_progress_percentage === 100 ? (
+                               <Badge variant="success" className="w-fit mt-1 rounded-md text-[10px] h-5">Certificate Ready</Badge>
+                             ) : (
+                               <span className="text-[10px] text-slate-400 font-bold mt-1">Last accessed {formatRelativeTime(new Date(course.last_activity_at))}</span>
+                             )}
+                           </div>
+
+                           <Dialog>
+                             <DialogTrigger asChild>
+                               <Button
+                                 variant="outline"
+                                 size="sm"
+                                 className="rounded-xl border-2 border-slate-100 font-bold hover:bg-indigo-600 hover:text-white hover:border-indigo-600 text-indigo-600 px-4 transition-all"
+                                 onClick={() => setDrilldownCourseId(course.course_id)}
+                               >
+                                 View Details
+                               </Button>
+                             </DialogTrigger>
+                             <DialogContent className="max-w-2xl rounded-[3rem] p-10 gap-8">
+                               <DialogHeader className="mb-4">
+                                 <DialogTitle className="text-3xl font-black text-slate-900 leading-tight">
+                                   Detailed Progress: {course.courses?.title}
+                                 </DialogTitle>
+                                 <DialogDescription className="text-slate-500 font-medium text-lg">
+                                   Monitoring every step for {data.childName}.
+                                 </DialogDescription>
+                               </DialogHeader>
+                               <div className="overflow-y-auto max-h-[60vh] pr-4 custom-scrollbar">
+                                 <DrilldownContent
+                                   parentId={parentId}
+                                   childId={selectedChildId}
+                                   courseId={course.course_id}
+                                   childName={data.childName}
+                                 />
+                               </div>
+                             </DialogContent>
+                           </Dialog>
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="text-4xl mb-4">📖</div>
-                    <p className="text-slate-400 font-bold">No courses started yet.</p>
+                  <div className="text-center py-20 bg-slate-50/50 rounded-[3rem] border border-dashed border-slate-200">
+                    <div className="text-6xl mb-6">📖</div>
+                    <p className="text-slate-400 font-black text-xl">No courses started yet.</p>
+                    <p className="text-slate-500 font-medium mt-2">The learning journey begins with the first module!</p>
                   </div>
                 )}
               </CardContent>
             </Card>
           </div>
 
-          {/* Certificates */}
-          <Card className="border-none shadow-xl shadow-slate-200/50">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-xl font-black text-slate-900">Earned Certificates</CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-indigo-600 font-bold"
-                onClick={() => router.push(`/parent/children/${selectedChildId}/certificates`)}
-              >
-                View Gallery <ArrowRight className="w-4 h-4 ml-1" />
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {[1, 2].map(i => <Skeleton key={i} className="h-48 rounded-2xl" />)}
+          {/* Section 5: Certificates Earned */}
+          <section className="space-y-8">
+            <div className="flex items-center justify-between">
+              <h2 className="text-2xl font-black text-slate-900 flex items-center gap-3">
+                <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white">
+                  <GraduationCap className="w-6 h-6" />
                 </div>
-              ) : data && data.certificates.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {data.certificates.map((cert, idx) => (
-                    <div key={idx} className="group border border-slate-100 rounded-2xl p-6 bg-slate-50/50 hover:bg-white hover:shadow-xl hover:shadow-indigo-100 transition-all duration-300">
-                      <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                        <GraduationCap className="text-indigo-600 w-6 h-6" />
-                      </div>
-                      <h4 className="font-black text-slate-900 mb-1 leading-tight">{cert.course_title}</h4>
-                      <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mb-4">Earned {new Date(cert.issued_date).toLocaleDateString()}</p>
-
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="flex-1 rounded-xl border-slate-200 font-bold hover:bg-white hover:text-indigo-600"
-                          onClick={() => {
-                            const url = cert.verification_url;
-                            if (url.startsWith('http')) {
-                              try {
-                                const urlObj = new URL(url);
-                                if (urlObj.hostname === 'ai-made-for-all.com' || urlObj.hostname === 'www.ai-made-for-all.com') {
-                                  window.open(urlObj.pathname, '_blank');
-                                  return;
-                                }
-                              } catch (e) {
-                                // fallback
-                              }
-                            }
-                            window.open(url, '_blank');
-                          }}
-                        >
-                          <ExternalLink className="w-4 h-4 mr-2" /> Verify
-                        </Button>
-                        {cert.pdf_url && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="flex-1 rounded-xl border-slate-200 font-bold hover:bg-white hover:text-green-600"
-                            onClick={() => window.open(cert.pdf_url!, '_blank')}
-                          >
-                            <Download className="w-4 h-4 mr-2" /> PDF
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-16 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-                  <GraduationCap className="w-12 h-12 text-slate-200 mx-auto mb-4" />
-                  <h4 className="text-slate-400 font-black">No certificates earned yet</h4>
-                  <p className="text-slate-500 font-medium text-sm mt-1">Keep learning to unlock official certificates!</p>
-                </div>
+                Certificates Earned
+              </h2>
+              {data && data.certificates.length > 0 && (
+                <Button
+                  variant="ghost"
+                  className="font-black text-indigo-600 uppercase tracking-widest text-xs h-12 px-6 rounded-2xl hover:bg-indigo-50"
+                  onClick={() => router.push(`/parent/children/${selectedChildId}/certificates`)}
+                >
+                  Gallery <ArrowRight className="w-4 h-4 ml-2" />
+                </Button>
               )}
-            </CardContent>
-          </Card>
+            </div>
 
-          {/* Parent Guidance Tips */}
-          <Card className="border-none bg-indigo-600 shadow-xl shadow-indigo-200 text-white mt-8">
-            <CardHeader>
-              <CardTitle className="text-xl font-black">Supportive Parenting Tips</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {parentGuidanceTips.map((tip, idx) => (
-                <div key={idx} className="flex gap-4 bg-indigo-500/50 p-4 rounded-xl backdrop-blur-sm">
-                  <span className="text-3xl flex-shrink-0">{tip.icon}</span>
-                  <div>
-                    <p className="font-black text-lg">{tip.message}</p>
-                    <p className="text-indigo-100 font-medium mt-1">{tip.description}</p>
-                  </div>
+            {isLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                {[1, 2, 3].map(i => <Skeleton className="h-64 rounded-[3rem]" />)}
+              </div>
+            ) : data && data.certificates.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                {data.certificates.map((cert) => (
+                  <CertificateCard key={cert.id} cert={cert} childName={data.childName} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-24 bg-white rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-100/50">
+                <div className="w-24 h-24 bg-slate-50 rounded-[2rem] flex items-center justify-center mx-auto mb-8 border-2 border-dashed border-slate-200 opacity-60">
+                  <Award className="w-12 h-12 text-slate-300" />
                 </div>
-              ))}
-            </CardContent>
-          </Card>
+                <h4 className="text-slate-400 font-black text-2xl">No certificates earned yet</h4>
+                <p className="text-slate-500 font-medium text-lg mt-2 max-w-sm mx-auto">
+                    Certificates will appear here once {data?.childName || 'your child'} completes a full course.
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Section 6: Parent Guidance Tips */}
+          {parentGuidanceTips.length > 0 && (
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8">
+               {parentGuidanceTips.map((tip, idx) => (
+                 <Alert
+                   key={idx}
+                   className={`rounded-[3rem] p-10 border-none relative overflow-hidden group shadow-2xl hover:-translate-y-2 transition-all duration-500 ${
+                     tip.variant === 'warning' ? 'bg-amber-100/50 shadow-amber-100' :
+                     tip.variant === 'success' ? 'bg-emerald-100/50 shadow-emerald-100' :
+                     'bg-blue-100/50 shadow-blue-100'
+                   }`}
+                 >
+                   <div className="flex gap-8 items-start relative z-10">
+                     <div className={`w-16 h-16 rounded-[1.5rem] flex items-center justify-center flex-shrink-0 bg-white shadow-xl transition-all duration-500 group-hover:rotate-12 group-hover:scale-110`}>
+                       {tip.icon}
+                     </div>
+                     <div className="space-y-2">
+                       <AlertTitle className={`text-2xl font-black transition-colors ${
+                         tip.variant === 'warning' ? 'text-amber-900' :
+                         tip.variant === 'success' ? 'text-emerald-900' :
+                         'text-blue-900'
+                       }`}>
+                         {tip.message}
+                       </AlertTitle>
+                       <AlertDescription className={`text-lg font-medium leading-relaxed opacity-90 ${
+                         tip.variant === 'warning' ? 'text-amber-700' :
+                         tip.variant === 'success' ? 'text-emerald-700' :
+                         'text-blue-700'
+                       }`}>
+                         {tip.description}
+                       </AlertDescription>
+                     </div>
+                   </div>
+                 </Alert>
+               ))}
+             </div>
+          )}
         </TabsContent>
 
-        <TabsContent value="qa" className="animate-in slide-in-from-bottom-2 duration-500">
+        <TabsContent value="qa" className="animate-in slide-in-from-bottom-4 duration-700">
           <ParentChildQAActivity
             parentId={parentId}
             childId={selectedChildId}
@@ -454,6 +493,90 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
   );
 }
 
+// --- Subcomponents ---
+
+function MetricCard({ label, value, secondary, icon, color, loading, isBadge }: any) {
+  const colorMap: any = {
+    indigo: 'from-indigo-500 to-indigo-600 text-indigo-100 shadow-indigo-200 bg-indigo-100/10',
+    emerald: 'from-emerald-500 to-emerald-600 text-emerald-100 shadow-emerald-200 bg-emerald-100/10',
+    blue: 'from-blue-500 to-blue-600 text-blue-100 shadow-blue-200 bg-blue-100/10',
+    amber: 'from-amber-500 to-amber-600 text-amber-100 shadow-amber-200 bg-amber-100/10',
+  };
+
+  if (loading) return <Skeleton className="h-36 rounded-[2.5rem]" />;
+
+  return (
+    <Card className="border-none shadow-2xl shadow-slate-200/40 rounded-[2.5rem] overflow-hidden group hover:-translate-y-2 transition-all duration-500 bg-white">
+      <div className={`h-2.5 w-full bg-gradient-to-r ${colorMap[color].split(' shadow')[0]}`} />
+      <CardContent className="p-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className={`p-4 rounded-[1.25rem] transition-all duration-500 group-hover:scale-110 group-hover:rotate-6 bg-slate-50 group-hover:bg-white group-hover:shadow-lg`}>
+             {React.cloneElement(icon, { className: `w-6 h-6 ${color === 'indigo' ? 'text-indigo-600' : color === 'emerald' ? 'text-emerald-600' : color === 'blue' ? 'text-blue-600' : 'text-amber-600'}` })}
+          </div>
+        </div>
+        <div className="flex items-baseline gap-2">
+            <div className={`text-4xl font-black text-slate-900 tracking-tight transition-transform group-hover:scale-105 ${isBadge ? 'capitalize text-3xl' : ''}`}>{value}</div>
+            {isBadge && <span className="text-2xl">🌱</span>}
+        </div>
+        <div className="flex flex-col mt-2">
+           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-normal mb-0.5">{label}</span>
+           <p className="text-sm text-slate-500 font-bold whitespace-nowrap">{secondary}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CertificateCard({ cert, childName }: any) {
+  return (
+    <div className="group relative border-none rounded-[3rem] p-8 bg-white shadow-2xl shadow-slate-200/50 hover:shadow-indigo-200/50 hover:-translate-y-3 transition-all duration-700 overflow-hidden ring-1 ring-slate-100">
+      <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-50/50 rounded-full -translate-y-12 translate-x-12 group-hover:scale-150 transition-transform duration-700" />
+
+      <div className="relative z-10 h-full flex flex-col">
+        <div className="w-16 h-16 bg-slate-50 rounded-[1.5rem] flex items-center justify-center mb-6 group-hover:rotate-12 group-hover:scale-110 transition-all duration-500 bg-white shadow-lg shadow-indigo-50">
+          <Trophy className="text-indigo-600 w-8 h-8" />
+        </div>
+
+        <h4 className="font-black text-slate-900 text-xl mb-1 leading-tight uppercase tracking-tight line-clamp-2 min-h-[3.5rem] group-hover:text-indigo-600 transition-colors">
+          {cert.course_title}
+        </h4>
+        <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-8">
+           Earned {new Date(cert.issued_date).toLocaleDateString()}
+        </p>
+
+        <div className="flex gap-2.5 mt-auto">
+          <Button
+            variant="outline"
+            className="flex-1 rounded-2xl h-12 border-2 border-slate-50 font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm"
+            onClick={() => window.open(cert.verification_url, '_blank')}
+          >
+            <ExternalLink className="w-4 h-4 mr-2" /> Verify
+          </Button>
+          {cert.pdf_url && (
+            <Button
+              className="w-12 h-12 rounded-2xl p-0 h-12 flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex-shrink-0"
+              onClick={() => window.open(cert.pdf_url, '_blank')}
+            >
+              <Download className="w-5 h-5 text-white" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DrilldownContent({ parentId, childId, courseId, childName }: any) {
+  const { data: modules, isLoading, error } = useParentChildCourseModules(parentId, childId, courseId);
+
+  if (isLoading) return <div className="space-y-4">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 w-full rounded-2xl" />)}</div>;
+  if (error) return <div className="text-rose-500 font-bold p-6 bg-rose-50 rounded-2xl border border-rose-100">Failed to load module details.</div>;
+
+  return <CourseModuleProgress modules={modules || []} childName={childName} />;
+}
+
+// --- Helpers ---
+
 function formatRelativeTime(date: Date): string {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -462,8 +585,38 @@ function formatRelativeTime(date: Date): string {
   const diffDays = Math.floor(diffHours / 24);
 
   if (diffMins < 1) return 'Just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString();
+  if (diffMins < 60) return `${diffMins} min ago`;
+  if (diffHours < 24) return `${diffHours} hr ago`;
+  if (diffDays < 7) return `${diffDays} days ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function getActivityIcon(type: string) {
+  switch (type) {
+    case 'module_completed': return <CheckCircle className="w-5 h-5 text-emerald-600" />;
+    case 'course_accessed': return <PlayCircle className="w-5 h-5 text-indigo-600" />;
+    case 'assessment_taken': return <GraduationCap className="w-5 h-5 text-amber-600" />;
+    case 'certificate_earned': return <Trophy className="w-5 h-5 text-blue-600" />;
+    default: return <Clock className="w-5 h-5 text-slate-400" />;
+  }
+}
+
+function getActivityColor(type: string) {
+    switch (type) {
+      case 'module_completed': return { bg: 'bg-emerald-100', text: 'text-emerald-700' };
+      case 'course_accessed': return { bg: 'bg-indigo-100', text: 'text-indigo-700' };
+      case 'assessment_taken': return { bg: 'bg-amber-100', text: 'text-amber-700' };
+      case 'certificate_earned': return { bg: 'bg-blue-100', text: 'text-blue-700' };
+      default: return { bg: 'bg-slate-100', text: 'text-slate-700' };
+    }
+}
+
+function getActivityLabel(type: string) {
+  switch (type) {
+    case 'module_completed': return 'Module Completed';
+    case 'course_accessed': return 'Activity Recorded';
+    case 'assessment_taken': return 'Assessment Attempt';
+    case 'certificate_earned': return 'High Achievement';
+    default: return 'Learning Session';
+  }
 }
