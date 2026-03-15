@@ -14,6 +14,8 @@ import { ParentChildQAActivity } from './ParentChildQAActivity';
 import { CourseModuleProgress } from './CourseModuleProgress';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { manualTriggerChildCertificateAction } from '@/lib/actions/certificates';
+import { CertificateDetailModal } from '@/components/certificates/CertificateDetailModal';
+import type { Certificate } from '@/types/dreyfus';
 import { toast } from 'sonner';
 
 interface ParentChildAnalyticsDashboardProps {
@@ -41,6 +43,12 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
   const [selectedChildId, setSelectedChildId] = useState<string>(initialChildId || '');
   const [activeTab, setActiveTab] = useState<string>(defaultTab);
   const [drilldownCourseId, setDrilldownCourseId] = useState<string | null>(null);
+  const [selectedCertificate, setSelectedCertificate] = useState<Certificate | null>(null);
+
+  const handleViewCertificate = (cert: any) => {
+    if (cert.is_pending) return;
+    setSelectedCertificate(cert as Certificate);
+  };
 
   // Sync active tab with search params
   React.useEffect(() => {
@@ -437,7 +445,13 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
                 {/* Real Certificates */}
                 {data.certificates.map((cert) => (
-                  <CertificateCard key={cert.id} cert={cert} childName={data.childName} childId={selectedChildId} />
+                  <CertificateCard 
+                    key={cert.id} 
+                    cert={cert} 
+                    childName={data.childName} 
+                    childId={selectedChildId} 
+                    onView={() => handleViewCertificate(cert)}
+                  />
                 ))}
                 
                 {/* Ghost Certificates (when course is 100% but record hasn't appeared yet) */}
@@ -519,6 +533,14 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
           />
         </TabsContent>
       </Tabs>
+
+      {/* Certificate detail modal */}
+      {selectedCertificate && (
+        <CertificateDetailModal
+          certificate={selectedCertificate}
+          onClose={() => setSelectedCertificate(null)}
+        />
+      )}
     </div>
   );
 }
@@ -557,7 +579,7 @@ function MetricCard({ label, value, secondary, icon, color, loading, isBadge }: 
   );
 }
 
-function CertificateCard({ cert, childName, childId }: any) {
+function CertificateCard({ cert, childName, childId, onView }: any) {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handleManualTrigger = async () => {
@@ -579,7 +601,10 @@ function CertificateCard({ cert, childName, childId }: any) {
   };
 
   return (
-    <div className="group relative border-none rounded-[3rem] p-8 bg-white shadow-2xl shadow-slate-200/50 hover:shadow-indigo-200/50 hover:-translate-y-3 transition-all duration-700 overflow-hidden ring-1 ring-slate-100">
+    <div 
+      className={`group relative border-none rounded-[3rem] p-8 bg-white shadow-2xl shadow-slate-200/50 hover:shadow-indigo-200/50 hover:-translate-y-3 transition-all duration-700 overflow-hidden ring-1 ring-slate-100 ${!cert.is_pending ? 'cursor-pointer' : ''}`}
+      onClick={() => !cert.is_pending && onView?.()}
+    >
       <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-50/50 rounded-full -translate-y-12 translate-x-12 group-hover:scale-150 transition-transform duration-700" />
 
       <div className="relative z-10 h-full flex flex-col">
@@ -623,14 +648,20 @@ function CertificateCard({ cert, childName, childId }: any) {
               <Button
                 variant="outline"
                 className="flex-1 rounded-2xl h-12 border-2 border-slate-50 font-black text-xs uppercase tracking-widest hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm"
-                onClick={() => window.open(cert.verification_url, '_blank')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onView?.();
+                }}
               >
-                <ExternalLink className="w-4 h-4 mr-2" /> Verify
+                <ExternalLink className="w-4 h-4 mr-2" /> View
               </Button>
               {cert.pdf_url && (
                 <Button
                   className="w-12 h-12 rounded-2xl p-0 flex items-center justify-center bg-indigo-600 hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex-shrink-0"
-                  onClick={() => window.open(cert.pdf_url, '_blank')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    window.open(cert.pdf_url, '_blank');
+                  }}
                 >
                   <Download className="w-5 h-5 text-white" />
                 </Button>

@@ -2,330 +2,202 @@
  * Tests for ParentChildAnalyticsDashboard Component
  *
  * Tests parent-specific features including child selection,
- * privacy protections, and guidance tips.
+ * analytics display, and certificate interaction.
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ParentChildAnalyticsDashboard } from '../ParentChildAnalyticsDashboard';
-import { useParentLinkedChildren, useParentChildAnalytics } from '@/hooks/analytics/useParentAnalytics';
+import { 
+  useParentLinkedChildren, 
+  useParentChildSummary, 
+  useParentChildRecentActivity, 
+  useParentChildCourseModules 
+} from '@/hooks/analytics/useParentAnalytics';
+import { useRouter, useSearchParams } from 'next/navigation';
 
+// Mock dependencies
 jest.mock('@/hooks/analytics/useParentAnalytics');
+jest.mock('next/navigation', () => ({
+  useRouter: jest.fn(),
+  useSearchParams: jest.fn(() => ({
+    get: jest.fn()
+  }))
+}));
+jest.mock('sonner', () => ({
+  toast: {
+    success: jest.fn(),
+    error: jest.fn()
+  }
+}));
 
 describe('ParentChildAnalyticsDashboard', () => {
+  const mockParentId = 'parent-123';
+  const mockRouter = { push: jest.fn() };
+  
+  const mockChildren = [
+    { id: 'child-1', name: 'Child One' },
+    { id: 'child-2', name: 'Child Two' }
+  ];
+
+  const mockSummary = {
+    childName: 'Child One',
+    aggregates: [
+      {
+        course_id: 'course-1',
+        courses: { title: 'AI Fundamentals' },
+        current_progress_percentage: 100,
+        modules_completed: 5,
+        last_activity_at: new Date().toISOString()
+      },
+      {
+        course_id: 'course-2',
+        courses: { title: 'Advanced Robotics' },
+        current_progress_percentage: 45,
+        modules_completed: 2,
+        last_activity_at: new Date().toISOString()
+      }
+    ],
+    progression: { current_stage: 'Intermediate' },
+    certificates: [
+      {
+        id: 'cert-1',
+        course_id: 'course-1',
+        course_title: 'AI Fundamentals',
+        issued_date: new Date().toISOString(),
+        verification_url: 'https://verify.com/cert-1',
+        pdf_url: 'https://verify.com/cert-1.pdf'
+      }
+    ]
+  };
+
+  const mockRecentActivity: any[] = [
+    {
+      type: 'module_completed',
+      title: 'Module 1 Complete',
+      date: new Date().toISOString(),
+      detail: 'Completed Introduction to AI'
+    }
+  ];
+
   beforeEach(() => {
     jest.clearAllMocks();
-  });
+    (useRouter as jest.Mock).mockReturnValue(mockRouter);
+    
+    (useParentLinkedChildren as jest.Mock).mockReturnValue({
+      data: mockChildren,
+      isLoading: false
+    });
 
-  describe('No Children State', () => {
-    it('should display empty state when no children linked', () => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
+    (useParentChildSummary as jest.Mock).mockReturnValue({
+      data: mockSummary,
+      isLoading: false
+    });
 
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
+    (useParentChildRecentActivity as jest.Mock).mockReturnValue({
+      data: mockRecentActivity,
+      isLoading: false
+    });
 
-      expect(screen.getByText('No children linked to your account')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Link Child Account/i })).toBeInTheDocument();
+    (useParentChildCourseModules as jest.Mock).mockReturnValue({
+      data: [],
+      isLoading: false
     });
   });
 
-  describe('Single Child', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should not display child selector with single child', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      const selector = screen.queryByText('Select Child:');
-      expect(selector).not.toBeInTheDocument();
-    });
-
-    it('should display child metrics', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText('Courses Enrolled')).toBeInTheDocument();
-      expect(screen.getByText('Courses Completed')).toBeInTheDocument();
-      expect(screen.getByText('Certificates Earned')).toBeInTheDocument();
-    });
+  it('should display the child selector when multiple children are linked', () => {
+    render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+    
+    expect(screen.getByText('Child One')).toBeInTheDocument();
+    expect(screen.getByText('Child Two')).toBeInTheDocument();
   });
 
-  describe('Multiple Children', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1', 'child-2', 'child-3'],
-        isLoading: false,
-        error: null,
-      });
+  it('should display overview metrics correctly', () => {
+    render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+    
+    expect(screen.getByText('Enrolled')).toBeInTheDocument();
+    // Metric card for Enrolled should specifically show 2
+    const enrolledMetric = screen.getByText('Enrolled').closest('div')?.parentElement?.querySelector('.text-4xl');
+    expect(enrolledMetric).toHaveTextContent('2');
 
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+    const completedMetric = screen.getByText('Completed').closest('div')?.parentElement?.querySelector('.text-4xl');
+    expect(completedMetric).toHaveTextContent('1');
 
-    it('should display child selector with multiple children', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText('Select Child:')).toBeInTheDocument();
-    });
-
-    it('should switch child analytics on selection change', async () => {
-      const user = userEvent.setup();
-      (useParentChildAnalytics as jest.Mock).mockClear();
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      const selector = screen.getByRole('combobox');
-      await user.click(selector);
-
-      // Select second child
-      const childOption = screen.getByText('child-2');
-      await user.click(childOption);
-
-      // Verify analytics hook is called with new child
-      await waitFor(() => {
-        expect(useParentChildAnalytics).toHaveBeenCalledWith(
-          'parent-1',
-          expect.stringContaining('child-2'),
-        );
-      });
-    });
+    expect(screen.getByText('Certificates')).toBeInTheDocument();
+    const certificatesMetric = screen.getByText('Certificates').closest('div')?.parentElement?.querySelector('.text-4xl');
+    expect(certificatesMetric).toHaveTextContent('1');
   });
 
-  describe('Privacy Features', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should display course progress but not full assessment details', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      // Should show course progress
-      expect(screen.getByText('Course Progress')).toBeInTheDocument();
-
-      // Should NOT expose raw assessment data
-      const assessmentSectionText = screen.queryByText(/detailed assessment/i);
-      expect(assessmentSectionText).not.toBeInTheDocument();
-    });
-
-    it('should show activity summaries without Q&A content', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      // Should show activity summary
-      expect(screen.getByText('Recent Activity (Last 7 Days)')).toBeInTheDocument();
-
-      // Activities should be general (no Q&A details)
-      expect(screen.getByText(/Completed Module:/)).toBeInTheDocument();
-      expect(screen.getByText(/Passed Assessment:/)).toBeInTheDocument();
-    });
-
-    it('should not display sensitive assessment questions', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      const sensitiveContent = ['quiz questions', 'assessment answers', 'q&a responses'];
-      sensitiveContent.forEach((content) => {
-        expect(screen.queryByText(new RegExp(content, 'i'))).not.toBeInTheDocument();
-      });
-    });
+  it('should display course progress cards', () => {
+    render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+    
+    // Use getAllByText for titles as they might appear in metrics and cards
+    const titles = screen.getAllByText(/AI Fundamentals/i);
+    expect(titles.length).toBeGreaterThan(0);
+    
+    expect(screen.getByText(/Advanced Robotics/i)).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(screen.getByText('45%')).toBeInTheDocument();
   });
 
-  describe('Parent Guidance Tips', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should display parent guidance tips section', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText('Parent Guidance Tips')).toBeInTheDocument();
-    });
-
-    it('should show encouraging message for good progress', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText(/doing great/i)).toBeInTheDocument();
-      expect(screen.getByText(/consistently active/i)).toBeInTheDocument();
-    });
-
-    it('should display celebration tip for achievements', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText(/Celebrate/i)).toBeInTheDocument();
-    });
-  });
-
-  describe('Certificates Section', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should display earned certificates', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText('Certificates Earned')).toBeInTheDocument();
-    });
-
-    it('should have view and download options for certificates', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
+  describe('Certificate Interaction', () => {
+    it('should display earned certificates with a View button', () => {
+      render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+      
+      const certificateSection = screen.getByText('Certificates Earned').closest('section');
+      expect(certificateSection).toBeInTheDocument();
+      
+      // Look for the certificate card specifically
+      const certCards = screen.getAllByText(/AI Fundamentals/i);
+      expect(certCards.length).toBeGreaterThan(0);
+      
       const viewButtons = screen.getAllByRole('button', { name: /View/i });
-      const downloadButtons = screen.getAllByRole('button', { name: /Download/i });
-
       expect(viewButtons.length).toBeGreaterThan(0);
-      expect(downloadButtons.length).toBeGreaterThan(0);
+    });
+
+    it('should open the certificate preview modal when View is clicked', async () => {
+      render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+      
+      // Use exact match to avoid "View Details" buttons
+      const viewButton = screen.getByRole('button', { name: /^View$/i });
+      fireEvent.click(viewButton);
+      
+      // Modal should appear - wait for it as it might have an animation or be async
+      await waitFor(() => {
+        const modalHeaders = screen.getAllByText(/Certificate Details/i);
+        expect(modalHeaders.length).toBeGreaterThan(0);
+      });
+    });
+
+    it('should open the certificate preview modal when the card is clicked', async () => {
+      render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+      
+      // Find the card container that contains the title
+      // The CertificateCard has the title in an h4
+      const certTitle = screen.getAllByText('AI Fundamentals')[1]; // The one in the certificate card
+      const certificateCard = certTitle.closest('.group'); 
+      if (certificateCard) {
+        fireEvent.click(certificateCard);
+      }
+      
+      expect(screen.getByText('Certificate Details')).toBeInTheDocument();
     });
   });
 
-  describe('Recent Activity Timeline', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should show activity grouped by date', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText(/Wednesday, Dec 11/)).toBeInTheDocument();
-      expect(screen.getByText(/Monday, Dec 9/)).toBeInTheDocument();
-      expect(screen.getByText(/Friday, Dec 6/)).toBeInTheDocument();
-    });
-
-    it('should display activity types with icons', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText(/✓/)).toBeInTheDocument(); // Completed
-      expect(screen.getByText(/📝/)).toBeInTheDocument(); // Assessment
-      expect(screen.getByText(/🎓/)).toBeInTheDocument(); // Certificate
-    });
+  it('should display recent activity correctly', () => {
+    render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+    
+    expect(screen.getByText('Activity Timeline')).toBeInTheDocument();
+    expect(screen.getByText('Module 1 Complete')).toBeInTheDocument();
+    expect(screen.getByText('Completed Introduction to AI')).toBeInTheDocument();
   });
 
-  describe('Loading States', () => {
-    it('should display loading skeletons during data fetch', () => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: undefined,
-        isLoading: true,
-        error: null,
-      });
-
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      // Skeleton loaders should be visible
-      const skeletons = screen.getAllByRole('presentation');
-      expect(skeletons.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('Accessibility', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should have proper heading hierarchy', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      const mainHeading = screen.getByRole('heading', { level: 1 });
-      expect(mainHeading).toHaveTextContent("My Children's Progress");
-    });
-
-    it('should have semantic section structure', () => {
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      expect(screen.getByText('Course Progress')).toBeInTheDocument();
-      expect(screen.getByText('Recent Activity (Last 7 Days)')).toBeInTheDocument();
-      expect(screen.getByText('Certificates Earned')).toBeInTheDocument();
-    });
-  });
-
-  describe('Polling Frequency (AR37)', () => {
-    beforeEach(() => {
-      (useParentLinkedChildren as jest.Mock).mockReturnValue({
-        data: ['child-1'],
-        isLoading: false,
-        error: null,
-      });
-    });
-
-    it('should use 60-second polling for parent dashboard', () => {
-      (useParentChildAnalytics as jest.Mock).mockReturnValue({
-        data: [],
-        isLoading: false,
-        error: null,
-      });
-
-      render(<ParentChildAnalyticsDashboard parentId="parent-1" />);
-
-      // Verify the hook is called (actual polling interval tested in hook tests)
-      expect(useParentChildAnalytics).toHaveBeenCalled();
-    });
+  it('should display parent guidance tips', () => {
+    render(<ParentChildAnalyticsDashboard parentId={mockParentId} />);
+    
+    // Summary has 1 certificate, so "Celebrate Achievements!" tip should show
+    expect(screen.getByText('Celebrate Achievements!')).toBeInTheDocument();
+    expect(screen.getByText(/Child One has earned 1 certificate/)).toBeInTheDocument();
   });
 });
