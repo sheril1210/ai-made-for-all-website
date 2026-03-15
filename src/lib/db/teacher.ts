@@ -1914,3 +1914,65 @@ export async function getLessonPlanRecommendations(
     }
   }
 }
+
+// ============================================================================
+// Resource Download Analytics (Story 8.10)
+// ============================================================================
+
+/**
+ * Log a resource download event
+ * Story 8.10: Teacher Resource Download Analytics
+ */
+export async function logResourceDownload(
+  userId: string,
+  resourceType: 'lesson_plan' | 'lesson_resource',
+  resourceId: string
+): Promise<{ success: boolean; error: Error | null }> {
+  try {
+    const { error } = await supabase
+      .from('resource_downloads')
+      .insert({
+        user_id: userId,
+        resource_type: resourceType,
+        resource_id: resourceId,
+      })
+
+    if (error) {
+      return { success: false, error: new Error(error.message) }
+    }
+
+    return { success: true, error: null }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}
+
+/**
+ * Get aggregated download analytics for all lesson plans (Admin only)
+ * Story 8.10: Teacher Resource Download Analytics
+ */
+export async function getLessonPlanDownloadAnalytics(): Promise<{
+  data: LessonPlanDownloadAnalytics[]
+  error: Error | null
+}> {
+  try {
+    const { data, error } = await supabase
+      .from('lesson_plan_download_stats')
+      .select('*')
+      .order('total_downloads', { ascending: false })
+
+    if (error) {
+      return { data: [], error: new Error(error.message) }
+    }
+
+    return { data: data || [], error: null }
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err : new Error('Unknown error'),
+    }
+  }
+}

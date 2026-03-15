@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, useRef } from 'react'
-import { Plus, Edit2, Trash2, Archive, X, Upload, ExternalLink, Eye, ChevronRight } from 'lucide-react'
+import { Plus, Edit2, Trash2, Archive, X, Upload, ExternalLink, Eye, ChevronRight, BarChart3 } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -233,6 +233,12 @@ export default function AdminLessonPlansPage() {
               Create Lesson Plan
             </Button>
           </DialogTrigger>
+          <Link href="/admin/lesson-plans/analytics">
+            <Button variant="outline" className="gap-2 shadow-sm">
+              <BarChart3 className="h-4 w-4 text-indigo-600" />
+              View Analytics
+            </Button>
+          </Link>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-2xl font-bold">
