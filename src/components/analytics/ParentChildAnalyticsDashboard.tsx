@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ParentChildQAActivity } from './ParentChildQAActivity';
 import { CourseModuleProgress } from './CourseModuleProgress';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { manualTriggerChildCertificateAction } from '@/lib/actions/certificates';
+import { toast } from 'sonner';
 
 interface ParentChildAnalyticsDashboardProps {
   parentId: string;
@@ -118,10 +120,13 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
     const isInactive = latestTimestamp ? (Date.now() - latestTimestamp) > (7 * 24 * 60 * 60 * 1000) : false;
     const hasFailedAssessment = recentActivity?.some(a => a.type === 'assessment_taken' && a.passed === false) || false;
 
+    const totalCoursesCompleted = aggregates.filter((a) => a.current_progress_percentage === 100).length;
+    const pendingCertificatesCount = aggregates.filter(a => a.current_progress_percentage === 100 && !certificates.some(c => c.course_id === a.course_id)).length;
+
     return {
       totalCoursesEnrolled: aggregates.length,
-      totalCoursesCompleted: aggregates.filter((a) => a.current_progress_percentage === 100).length,
-      totalCertificates: certificates.length,
+      totalCoursesCompleted,
+      totalCertificates: certificates.length + pendingCertificatesCount,
       currentDreyfusStage: progression?.current_stage || 'Novice',
       lastActivityTime: latestTimestamp ? formatRelativeTime(new Date(latestTimestamp)) : 'Never',
       isInactive,
@@ -432,7 +437,7 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
                 {/* Real Certificates */}
                 {data.certificates.map((cert) => (
-                  <CertificateCard key={cert.id} cert={cert} childName={data.childName} />
+                  <CertificateCard key={cert.id} cert={cert} childName={data.childName} childId={selectedChildId} />
                 ))}
                 
                 {/* Ghost Certificates (when course is 100% but record hasn't appeared yet) */}
@@ -443,11 +448,13 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
                       key={`ghost-${idx}`} 
                       cert={{
                         id: `pending-${idx}`,
+                        course_id: course.course_id,
                         course_title: course.courses?.title || 'Course Completion',
                         issued_date: course.updated_at || new Date().toISOString(),
                         is_pending: true
                       }} 
                       childName={data.childName} 
+                      childId={selectedChildId}
                     />
                   ))
                 }
@@ -550,7 +557,27 @@ function MetricCard({ label, value, secondary, icon, color, loading, isBadge }: 
   );
 }
 
-function CertificateCard({ cert, childName }: any) {
+function CertificateCard({ cert, childName, childId }: any) {
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleManualTrigger = async () => {
+    if (!childId || !cert.course_id) return;
+    
+    setIsGenerating(true);
+    try {
+      const result = await manualTriggerChildCertificateAction(childId, cert.course_id);
+      if (result.success) {
+        toast.success('Certificate generated successfully!');
+      } else {
+        toast.error(result.error || 'Failed to generate certificate');
+      }
+    } catch (error) {
+      toast.error('An unexpected error occurred');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
     <div className="group relative border-none rounded-[3rem] p-8 bg-white shadow-2xl shadow-slate-200/50 hover:shadow-indigo-200/50 hover:-translate-y-3 transition-all duration-700 overflow-hidden ring-1 ring-slate-100">
       <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-50/50 rounded-full -translate-y-12 translate-x-12 group-hover:scale-150 transition-transform duration-700" />
@@ -569,8 +596,27 @@ function CertificateCard({ cert, childName }: any) {
 
         <div className="flex gap-2.5 mt-auto">
           {cert.is_pending ? (
-            <div className="w-full p-4 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 text-center">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Processing Record...</span>
+            <div className="w-full space-y-3">
+              <Button
+                className="w-full rounded-2xl h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs uppercase tracking-widest transition-all shadow-lg shadow-indigo-100"
+                onClick={handleManualTrigger}
+                disabled={isGenerating}
+              >
+                {isGenerating ? (
+                   <span className="flex items-center gap-2">
+                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                     Generating...
+                   </span>
+                ) : (
+                  <>
+                    <GraduationCap className="w-4 h-4 mr-2" />
+                    Generate Certificate
+                  </>
+                )}
+              </Button>
+              <div className="w-full p-2 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Awaiting record...</span>
+              </div>
             </div>
           ) : (
             <>

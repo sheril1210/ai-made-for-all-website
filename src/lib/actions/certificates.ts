@@ -85,3 +85,67 @@ export async function markCertificateCelebratedAction(certificateId: string): Pr
         return { success: false, error: error.message || 'An unexpected error occurred' }
     }
 }
+/**
+ * Manual trigger for a child's certificate generation (Parent action)
+ * Story 9.3: Allows parents to trigger missing certificates for their children
+ */
+export async function manualTriggerChildCertificateAction(
+    childId: string,
+    courseId: string
+): Promise<{ success: boolean; certificateId?: string; error?: string; assessmentsPending?: boolean }> {
+    try {
+        const supabase = createSessionClient()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        if (!user) {
+            return { success: false, error: 'Unauthorized' }
+        }
+
+        // 1. Verify parent-child link exists
+        const { data: linkData, error: linkError } = await supabase
+            .from('parent_child_links')
+            .select('id')
+            .eq('parent_id', user.id)
+            .eq('child_id', childId)
+            .eq('status', 'active')
+            .is('deleted_at', null)
+            .single();
+
+        if (linkError || !linkData) {
+            return { success: false, error: 'Unauthorized: Child not linked to your account' }
+        }
+
+        // 2. Get child's enrollment to check completion status
+        // We use admin client to ensure we can read child's enrollment data if RLS is restrictive
+        const adminClient = createAdminClient()
+        const { data: enrollment, error: enrollmentError } = await adminClient
+            .from('enrollments')
+            .select('status, progress_percentage, completed_at')
+            .eq('user_id', childId)
+            .eq('course_id', courseId)
+            .maybeSingle()
+
+        if (enrollmentError || !enrollment) {
+            return { success: false, error: 'Child enrollment not found' }
+        }
+
+        if (enrollment.status !== 'completed' && enrollment.progress_percentage < 100) {
+            return { success: false, error: 'Course must be 100% completed to generate a certificate' }
+        }
+
+        // 3. Trigger generation
+        const result = await triggerCertificateGeneration(
+            childId,
+            courseId,
+            enrollment.completed_at || new Date().toISOString()
+        )
+
+        revalidatePath(`/parent/children/${childId}/activity`)
+        revalidatePath(`/parent/children/${childId}/certificates`)
+
+        return result
+    } catch (error: any) {
+        console.error('Error in manualTriggerChildCertificateAction:', error)
+        return { success: false, error: error.message || 'An unexpected error occurred' }
+    }
+}
