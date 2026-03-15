@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +9,7 @@ import { MoreHorizontal, MessageSquare, ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import type { StudentProgressInClass } from '@/types/teacher'
 import { cn } from '@/lib/utils'
+import { SendMessageModal } from '@/components/teacher/SendMessageModal'
 
 interface StudentProgressTableProps {
   students: StudentProgressInClass[]
@@ -15,6 +17,8 @@ interface StudentProgressTableProps {
 }
 
 export function StudentProgressTable({ students, isCourseSpecific }: StudentProgressTableProps) {
+  const [messagingStudent, setMessagingStudent] = useState<{ id: string, name: string } | null>(null)
+
   const getStatusBadge = (status: StudentProgressInClass['status']) => {
     switch (status) {
       case 'on_track':
@@ -123,6 +127,7 @@ export function StudentProgressTable({ students, isCourseSpecific }: StudentProg
                       variant="outline" 
                       size="sm" 
                       className="h-8 gap-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+                      onClick={() => setMessagingStudent({ id: student.student_id, name: student.student_name })}
                     >
                       <MessageSquare className="h-4 w-4" />
                       Send Message
@@ -151,6 +156,15 @@ export function StudentProgressTable({ students, isCourseSpecific }: StudentProg
           )}
         </TableBody>
       </Table>
+
+      {messagingStudent && (
+        <SendMessageModal 
+          isOpen={!!messagingStudent} 
+          onClose={() => setMessagingStudent(null)} 
+          studentId={messagingStudent.id} 
+          studentName={messagingStudent.name} 
+        />
+      )}
     </div>
   )
 }

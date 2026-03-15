@@ -764,6 +764,32 @@ export async function notifyContentFlagged(
   );
 }
 
+/**
+ * Create notification for teacher message (Student FR107)
+ * 
+ * @param studentId - Student user ID
+ * @param teacherName - Name of the teacher sending the message
+ * @param subject - Message subject
+ * @param message - Message body
+ * @param linkUrl - Optional link to conversation/inbox
+ */
+export async function sendTeacherMessage(
+  studentId: string,
+  teacherName: string,
+  subject: string,
+  message: string,
+  linkUrl?: string
+): Promise<string | null> {
+  return createNotification({
+    userId: studentId,
+    type: 'teacher_message',
+    title: subject,
+    body: message,
+    linkUrl: linkUrl || undefined,
+    sendEmail: true, // Teachers messages usually high priority
+  });
+}
+
 function truncateText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength).trim() + '...';

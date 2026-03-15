@@ -13,18 +13,22 @@ import {
   Clock,
   ExternalLink,
   Search,
-  CheckCircle2
+  CheckCircle2,
+  MessageSquare
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { getStudentDetailedAnalytics } from '@/lib/db/teacher'
 import { Progress } from '@/components/ui/progress'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { useState } from 'react'
+import { SendMessageModal } from '@/components/teacher/SendMessageModal'
 
 export default function StudentAnalyticsPage() {
   const params = useParams()
   const router = useRouter()
   const studentId = params.id as string
+  const [isMessageModalOpen, setIsMessageModalOpen] = useState(false)
 
   const { data: analytics, isLoading, error } = useQuery({
     queryKey: ['student-detailed-analytics', studentId],
@@ -89,6 +93,14 @@ export default function StudentAnalyticsPage() {
             </div>
           </div>
           <div className="flex gap-3">
+             <Button 
+                variant="outline" 
+                className="gap-2"
+                onClick={() => setIsMessageModalOpen(true)}
+             >
+                <MessageSquare className="h-4 w-4" />
+                Send Message
+             </Button>
              <Button variant="outline" className="gap-2">
                 <Search className="h-4 w-4" />
                 View Full Profile
@@ -247,12 +259,18 @@ export default function StudentAnalyticsPage() {
           </CardContent>
         </Card>
       </div>
-
       <div className="mt-12 text-center">
         <Button onClick={() => router.push('/teacher/dashboard')} variant="outline">
           Return to Teacher Dashboard
         </Button>
       </div>
+
+      <SendMessageModal
+        isOpen={isMessageModalOpen}
+        onClose={() => setIsMessageModalOpen(false)}
+        studentId={studentId}
+        studentName={data.student_name}
+      />
     </div>
   )
 }
