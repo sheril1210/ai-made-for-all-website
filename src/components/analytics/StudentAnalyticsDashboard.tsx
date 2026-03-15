@@ -123,13 +123,14 @@ export function StudentAnalyticsDashboard({ userId }: StudentAnalyticsDashboardP
                   {summary.totalCoursesCompleted} of {summary.totalCoursesEnrolled} courses completed
                 </p>
               </div>
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+              <div className="pt-4 border-t border-slate-100 grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <p className="text-xs text-slate-500 uppercase tracking-wider font-bold">Average Assessment Score</p>
-                  <p className="text-3xl font-black text-slate-900">{summary.averageScore}%</p>
+                  <p className="text-xs text-slate-500 uppercase tracking-wider font-bold">Avg. Assessment Score</p>
+                  <p className="text-2xl font-black text-slate-900">{summary.averageScore}%</p>
                 </div>
-                <div className="h-12 w-12 rounded-full border-4 border-blue-500 flex items-center justify-center text-blue-600 font-bold text-xs">
-                  {summary.averageScore >= 80 ? 'EXCEL' : 'GOOD'}
+                <div className="space-y-1 text-right">
+                  <p className="text-xs text-slate-500 uppercase tracking-wider font-bold">Total Learning Time</p>
+                  <p className="text-2xl font-black text-slate-900">{summary.totalLearningHours} hrs</p>
                 </div>
               </div>
             </CardContent>
@@ -142,7 +143,11 @@ export function StudentAnalyticsDashboard({ userId }: StudentAnalyticsDashboardP
                 <Clock className="w-5 h-5 text-blue-600" />
                 Learning Activity (Last 8 Weeks)
               </CardTitle>
-              <CardDescription>Stay consistent to master AI concepts effectively</CardDescription>
+              <CardDescription>
+                {activityHistory.every(h => h.hours === 0) 
+                  ? "No recent activity recorded. Start a lesson to see your progress here!" 
+                  : "Stay consistent to master AI concepts effectively"}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="h-[300px] w-full">
@@ -228,28 +233,48 @@ export function StudentAnalyticsDashboard({ userId }: StudentAnalyticsDashboardP
         {/* Right Column (1/3 width) */}
         <div className="space-y-8">
           {/* Continue Learning CTA */}
-          <Card className="border-none shadow-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden">
-            <CardContent className="p-6 space-y-4">
-              <div className="space-y-1">
-                <p className="text-blue-100 text-sm font-bold uppercase tracking-wider">Ready to dive back in?</p>
-                <h3 className="text-2xl font-black">Machine Learning Basics</h3>
-                <p className="text-blue-100/80 text-sm">Module 4: Neural Networks</p>
-              </div>
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs">
-                  <span>Progress</span>
-                  <span>67%</span>
-                </div>
-                <Progress value={67} className="h-1.5 bg-white/20" />
-              </div>
-              <Button asChild className="w-full bg-white text-blue-600 hover:bg-blue-50 font-bold py-6 group" variant="secondary">
-                <Link href="/courses">
-                  Resume Learning
-                  <ChevronRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
+          {courseProgress.length > 0 && (
+            <Card className="border-none shadow-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden">
+              <CardContent className="p-6 space-y-4">
+                {courseProgress[0].current_progress_percentage < 100 ? (
+                  <>
+                    <div className="space-y-1">
+                      <p className="text-blue-100 text-sm font-bold uppercase tracking-wider">Ready to dive back in?</p>
+                      <h3 className="text-2xl font-black truncate">{courseProgress[0].courses?.title || 'Your Course'}</h3>
+                      <p className="text-blue-100/80 text-sm">{courseProgress[0].modules?.title || 'Continuing your journey'}</p>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-xs">
+                        <span>Progress</span>
+                        <span>{courseProgress[0].current_progress_percentage}%</span>
+                      </div>
+                      <Progress value={courseProgress[0].current_progress_percentage} className="h-1.5 bg-white/20" />
+                    </div>
+                    <Button asChild className="w-full bg-white text-blue-600 hover:bg-blue-50 font-bold py-6 group" variant="secondary">
+                      <Link href={`/courses/${courseProgress[0].course_id}/learn`}>
+                        Resume Learning
+                        <ChevronRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
+                      </Link>
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1">
+                      <p className="text-blue-100 text-sm font-bold uppercase tracking-wider">Goal Reached!</p>
+                      <h3 className="text-2xl font-black">All Caught Up</h3>
+                      <p className="text-blue-100/80 text-sm">You've completed your latest course. Ready for a new challenge?</p>
+                    </div>
+                    <Button asChild className="w-full bg-white text-blue-600 hover:bg-blue-50 font-bold py-6 group" variant="secondary">
+                      <Link href="/courses">
+                        Explore New Courses
+                        <ChevronRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
+                      </Link>
+                    </Button>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Section 6: Dreyfus Progression Widget */}
           <Card className="border-none shadow-xl">

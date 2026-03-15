@@ -29,6 +29,7 @@ export interface StudentDashboardData {
     totalCertificates: number;
     currentStage: string;
     averageScore: number;
+    totalLearningHours: number;
   };
   courseProgress: StudentAnalytics[];
   activityHistory: {
@@ -226,7 +227,8 @@ export function useStudentAnalytics(userId: string) {
           totalCoursesCompleted: aggregates?.filter(a => a.current_progress_percentage === 100).length || 0,
           totalCertificates: certificates?.length || 0,
           currentStage: currentStage.charAt(0).toUpperCase() + currentStage.slice(1),
-          averageScore: avgScore
+          averageScore: avgScore,
+          totalLearningHours: Math.round((aggregates?.reduce((sum, a) => sum + (a.seconds_spent || 0), 0) || 0) / 3600)
         },
         courseProgress: aggregates || [],
         activityHistory,
