@@ -19,7 +19,9 @@ import {
   SelectValue 
 } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Download, Users, BookOpen, RefreshCw } from 'lucide-react'
+import { useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import type { ClassProgressFilters } from '@/types/teacher'
 
@@ -28,6 +30,7 @@ interface ProgressDashboardProps {
 }
 
 export function ProgressDashboard({ classId }: ProgressDashboardProps) {
+  const studentTableRef = useRef<HTMLElement>(null)
   const [filters, setFilters] = useState<ClassProgressFilters>({
     course_id: 'all',
     status: 'all'
@@ -107,6 +110,11 @@ export function ProgressDashboard({ classId }: ProgressDashboardProps) {
     refetchStudents()
   }
 
+  const handleViewCourseDetails = (courseId: string) => {
+    setFilters(prev => ({ ...prev, course_id: courseId }))
+    studentTableRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   return (
     <div className="space-y-8 animate-in fade-in-50 duration-500">
       {/* Overview Section */}
@@ -116,10 +124,19 @@ export function ProgressDashboard({ classId }: ProgressDashboardProps) {
             <Users className="h-5 w-5 text-primary" />
             Class Overview
           </h2>
-          <Button variant="ghost" size="sm" onClick={handleRefresh} className="gap-2 text-muted-foreground">
-            <RefreshCw className={`h-4 w-4 ${loadingOverview || loadingCourses || loadingStudents ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-3">
+            <Badge variant="outline" className="gap-1.5 py-1 px-3 bg-green-50 text-green-700 border-green-200 font-normal">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+              </span>
+              Live: 60s
+            </Badge>
+            <Button variant="ghost" size="sm" onClick={handleRefresh} className="gap-2 text-muted-foreground hover:text-primary transition-colors">
+              <RefreshCw className={`h-4 w-4 ${loadingOverview || loadingCourses || loadingStudents ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
         </div>
         <ProgressOverviewCards 
           progress={progressOverview?.data || null} 
@@ -135,12 +152,12 @@ export function ProgressDashboard({ classId }: ProgressDashboardProps) {
         </h2>
         <CourseProgressTable 
           courses={courseProgress?.data || []} 
-          onViewDetails={(courseId) => setFilters(prev => ({ ...prev, course_id: courseId }))}
+          onViewDetails={handleViewCourseDetails}
         />
       </section>
 
       {/* Student Progress Section */}
-      <section>
+      <section ref={studentTableRef}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
           <h2 className="text-xl font-bold">Individual Student Progress</h2>
           

@@ -1209,15 +1209,16 @@ export async function getStudentProgressInClass(
         return new Date(curr.last_accessed_at) > new Date(latest) ? curr.last_accessed_at : latest
       }, null)
 
-      // Status logic: On Track (>=50%, active 7d), At Risk (<50% OR inactive 7d), Completed (100%)
+      // Status logic: On Track (>=50%, active 7d, score >=50), At Risk (<50% OR inactive 7d OR score <50), Completed (100%)
       let status: 'on_track' | 'at_risk' | 'completed' = 'on_track'
       const sevenDaysAgo = new Date()
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
       const isInactive = !lastActivity || new Date(lastActivity) < sevenDaysAgo
+      const isLowScore = studentAttempts.length > 0 && avgScore < 50
 
       if (avgProgress === 100) {
         status = 'completed'
-      } else if (avgProgress < 50 || isInactive) {
+      } else if (avgProgress < 50 || isInactive || isLowScore) {
         status = 'at_risk'
       }
 

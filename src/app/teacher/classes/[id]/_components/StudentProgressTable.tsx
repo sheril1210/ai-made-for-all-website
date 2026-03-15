@@ -119,12 +119,23 @@ export function StudentProgressTable({ students, isCourseSpecific }: StudentProg
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" title="Send Message">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-8 gap-1.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+                    >
                       <MessageSquare className="h-4 w-4" />
+                      Send Message
                     </Button>
-                    <Button variant="outline" size="sm" asChild className="h-8 gap-1">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      asChild 
+                      className="h-8 gap-1.5"
+                    >
                       <Link href={`/teacher/students/${student.student_id}/analytics`}>
-                        View <ExternalLink className="h-3 w-3" />
+                        <ExternalLink className="h-4 w-4" />
+                        View Profile
                       </Link>
                     </Button>
                   </div>
