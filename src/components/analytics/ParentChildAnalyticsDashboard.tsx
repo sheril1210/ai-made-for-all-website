@@ -175,6 +175,14 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
   return (
     <div className="space-y-8 max-w-7xl mx-auto px-4 py-8">
       {/* Page Title & Select Child */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="space-y-1">
+          <Badge className="bg-indigo-100 text-indigo-700 hover:bg-indigo-100 border-none px-3 py-1 font-black text-[10px] uppercase tracking-[0.2em] mb-2">
+            Parent Dashboard
+          </Badge>
+          <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight">
+            {isLoading ? 'Learning Journey' : `${data?.childName}'s Journey`}
+          </h1>
           <p className="text-slate-500 font-medium text-lg">Monitor progress, celebrate big wins, and guide their AI adventure.</p>
         </div>
 
