@@ -253,7 +253,7 @@ export async function notifyChildCourseCompleted(
     userId: parentUserId,
     type: 'child_activity',
     title: 'Course Completed',
-    body: `Your child ${childName} completed ${courseTitle}!`,
+    body: `🎉 ${childName} has completed the "${courseTitle}" course.`,
     linkUrl,
     sendEmail: true,
   });
@@ -278,7 +278,7 @@ export async function notifyChildCertificateEarned(
     userId: parentUserId,
     type: 'certificate_earned',
     title: 'Child Certificate Earned',
-    body: `Your child ${childName} earned a certificate for ${courseTitle}!`,
+    body: `🏆 ${childName} earned the "${courseTitle}" certificate.`,
     linkUrl,
     sendEmail: true,
   });
@@ -303,7 +303,7 @@ export async function notifyChildStageAdvanced(
     userId: parentUserId,
     type: 'child_activity',
     title: 'Child Stage Advanced',
-    body: `Your child ${childName} advanced to ${newStage}!`,
+    body: `🚀 ${childName} has advanced to the ${newStage} skill stage.`,
     linkUrl,
     sendEmail: true,
   });

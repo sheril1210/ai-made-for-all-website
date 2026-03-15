@@ -71,6 +71,55 @@ export async function syncCompletionState(userId: string, courseId: string) {
             } else {
                 console.warn(`[Completion Sync] Certificate generation skipped/failed: ${certResult.error}`);
             }
+
+            // Story 9.3: Notify Parent of Course Completion
+            try {
+                const { notifyChildCourseCompleted } = await import('@/lib/services/notificationService');
+
+                // Fetch student and course data for notification
+                const { data: student } = await adminSupabase
+                    .from('profiles')
+                    .select('full_name')
+                    .eq('id', userId)
+                    .single();
+
+                const { data: course } = await adminSupabase
+                    .from('courses')
+                    .select('title')
+                    .eq('id', courseId)
+                    .single();
+
+                if (student && course) {
+                    // Check if student is < 18 and has linked parents
+                    const { data: studentData } = await adminSupabase
+                        .from('students')
+                        .select('age_group')
+                        .eq('id', userId)
+                        .single();
+
+                    if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
+                        const { data: parentLinks } = await adminSupabase
+                            .from('parent_child_links')
+                            .select('parent_id')
+                            .eq('child_id', userId)
+                            .eq('status', 'active')
+                            .is('deleted_at', null);
+
+                        if (parentLinks && parentLinks.length > 0) {
+                            for (const link of parentLinks) {
+                                await notifyChildCourseCompleted(
+                                    link.parent_id,
+                                    student.full_name || 'Student',
+                                    course.title,
+                                    `/dashboard/parent?childId=${userId}` // Direct to child's dashboard
+                                );
+                            }
+                        }
+                    }
+                }
+            } catch (notifyError) {
+                console.error('[Completion Sync] Failed to trigger parent course completion notification:', notifyError);
+            }
         }
 
         // 5. Revalidate paths to update UI
