@@ -416,9 +416,9 @@ export default function AdminLessonPlansPage() {
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <Upload className="h-4 w-4 text-primary" />
-                      {selectedFile ? selectedFile.name : 'Upload Lesson Document (PDF only)'}
+                      {selectedFile ? selectedFile.name : (editingPlan?.file_url ? editingPlan.file_url.split('/').pop() : 'Upload Lesson Document (PDF only)')}
                     </Button>
-                    {selectedFile && (
+                    {(selectedFile || editingPlan?.file_url) && (
                       <Button 
                         type="button" 
                         variant="secondary" 

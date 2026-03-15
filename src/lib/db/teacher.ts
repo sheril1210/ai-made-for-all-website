@@ -81,12 +81,13 @@ export async function createLessonPlan(
         // We continue anyway, as the record is created. User can retry edit.
       } else {
         // Update URL
+        const fullUrl = `${data.id}/${url}`
         await supabase
           .from('lesson_plans')
-          .update({ file_url: url })
+          .update({ file_url: fullUrl })
           .eq('id', data.id)
         
-        data.file_url = url
+        data.file_url = fullUrl
       }
     }
 
@@ -116,7 +117,7 @@ export async function updateLessonPlan(
       if (uploadError) {
         return { data: null, error: new Error(`File upload failed: ${uploadError.message}`) }
       }
-      fileUrl = url
+      fileUrl = `${id}/${url}`
     }
 
     const { data, error } = await supabase
@@ -319,13 +320,14 @@ export async function uploadLessonPlanFile(
   lessonPlanId: string
 ): Promise<{ url: string; error?: Error }> {
   try {
-    const path = `${lessonPlanId}/lesson_plan.pdf`
+    const filename = file.name
+    const path = `${lessonPlanId}/${filename}`
     const { error } = await supabase.storage
       .from('lesson-plans')
       .upload(path, file, { upsert: true, cacheControl: '3600' })
 
     if (error) throw error
-    return { url: path }
+    return { url: filename }
   } catch (err) {
     return { url: '', error: err instanceof Error ? err : new Error('Upload failed') }
   }
