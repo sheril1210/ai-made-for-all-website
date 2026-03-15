@@ -237,7 +237,7 @@ export async function endLearningSession(
                 duration_seconds: durationSeconds
             })
             .eq('id', sessionId)
-            .select('user_id, module_id, course_id')
+            .select('user_id, module_id')
             .single()
 
         if (sessionError || !session) {

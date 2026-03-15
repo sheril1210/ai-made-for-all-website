@@ -130,7 +130,10 @@ export function StudentAnalyticsDashboard({ userId }: StudentAnalyticsDashboardP
                 </div>
                 <div className="space-y-1 text-right">
                   <p className="text-xs text-slate-500 uppercase tracking-wider font-bold">Total Learning Time</p>
-                  <p className="text-2xl font-black text-slate-900">{summary.totalLearningHours} hrs</p>
+                  <p className="text-2xl font-black text-slate-900">
+                    {summary.totalLearningHours > 0 ? `${summary.totalLearningHours}h ` : ''}
+                    {summary.totalLearningMinutes}m
+                  </p>
                 </div>
               </div>
             </CardContent>
