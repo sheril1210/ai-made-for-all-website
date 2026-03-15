@@ -9,6 +9,7 @@ import { Navbar } from '@/components/layout/Navbar';
 import { ContinueLearningWidget } from '@/components/dashboard/ContinueLearningWidget';
 import { OverallProgress } from '@/components/dashboard/OverallProgress';
 import { MyCoursesList } from '@/components/dashboard/MyCoursesList';
+import { SharedCoursesList } from '@/components/dashboard/SharedCoursesList';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
 import { Trophy, Clock, ArrowRight } from 'lucide-react';
@@ -150,6 +151,11 @@ export default function StudentDashboard() {
                 {/* My Courses Section */}
                 <div className="mb-12">
                     <MyCoursesList userId={userId} />
+                </div>
+
+                {/* Shared Courses Section */}
+                <div className="mb-12">
+                    <SharedCoursesList userId={userId} />
                 </div>
 
 

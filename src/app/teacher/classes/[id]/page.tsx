@@ -72,6 +72,10 @@ export default function ClassDetailPage() {
   const [studentToRemove, setStudentToRemove] = useState<{id: string, name: string} | null>(null)
   const [selectedCourse, setSelectedCourse] = useState<string>('')
   
+  // Share course filters
+  const [courseSearchQuery, setCourseSearchQuery] = useState('')
+  const [stageFilter, setStageFilter] = useState<string>('all')
+  
   // Edit class state
   const [editFormData, setEditFormData] = useState({
     class_name: '',
@@ -621,42 +625,106 @@ export default function ClassDetailPage() {
                     Share Course
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="max-w-2xl">
                   <DialogHeader>
                     <DialogTitle>Share Course with Class</DialogTitle>
                   </DialogHeader>
-                  <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="course-select">Select Course</Label>
-                      <select
-                        id="course-select"
-                        className="w-full p-2 border rounded-md"
-                        value={selectedCourse}
-                        onChange={(e) => setSelectedCourse(e.target.value)}
-                      >
-                        <option value="">Choose a course...</option>
-                        {availableCourses
-                          // Filter out already shared courses
-                          .filter(c => !sharedCourses.find(sc => sc.course_id === c.id))
-                          .map((course) => (
-                          <option key={course.id} value={course.id}>
-                            {course.title} ({course.dreyfus_stage})
-                          </option>
-                        ))}
-                      </select>
-                      {availableCourses.length === 0 && (
-                        <p className="text-sm text-destructive">No published courses available to share.</p>
+                  <div className="space-y-6 py-4">
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      <div className="flex-1 relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                          placeholder="Search courses..."
+                          value={courseSearchQuery}
+                          onChange={(e) => setCourseSearchQuery(e.target.value)}
+                          className="pl-9"
+                        />
+                      </div>
+                      <div className="w-full sm:w-[180px]">
+                        <select
+                          className="w-full p-2 border rounded-md text-sm"
+                          value={stageFilter}
+                          onChange={(e) => setStageFilter(e.target.value)}
+                        >
+                          <option value="all">All Stages</option>
+                          <option value="beginner">Beginner</option>
+                          <option value="intermediate">Intermediate</option>
+                          <option value="advanced">Advanced</option>
+                          <option value="competent">Competent</option>
+                          <option value="proficient">Proficient</option>
+                          <option value="expert">Expert</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="border rounded-lg max-h-[400px] overflow-y-auto bg-muted/5">
+                      {availableCourses
+                        .filter(c => !sharedCourses.find(sc => sc.course_id === c.id))
+                        .filter(c => {
+                          const matchesSearch = c.title.toLowerCase().includes(courseSearchQuery.toLowerCase())
+                          const matchesStage = stageFilter === 'all' || c.dreyfus_stage.toLowerCase() === stageFilter.toLowerCase()
+                          return matchesSearch && matchesStage
+                        })
+                        .length > 0 ? (
+                        <div className="divide-y">
+                          {availableCourses
+                            .filter(c => !sharedCourses.find(sc => sc.course_id === c.id))
+                            .filter(c => {
+                              const matchesSearch = c.title.toLowerCase().includes(courseSearchQuery.toLowerCase())
+                              const matchesStage = stageFilter === 'all' || c.dreyfus_stage.toLowerCase() === stageFilter.toLowerCase()
+                              return matchesSearch && matchesStage
+                            })
+                            .map((course) => (
+                              <div key={course.id} className="p-4 flex items-center justify-between hover:bg-muted/50 transition-colors">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <h4 className="font-semibold text-sm">{course.title}</h4>
+                                    <Badge variant="outline" className="text-[10px] h-4 px-1.5 font-medium uppercase tracking-wider">
+                                      {course.dreyfus_stage}
+                                    </Badge>
+                                  </div>
+                                  <p className="text-xs text-muted-foreground line-clamp-1">{course.short_description || 'No description available'}</p>
+                                </div>
+                                <Button 
+                                  size="sm" 
+                                  className="shrink-0 ml-4"
+                                  onClick={async () => {
+                                    try {
+                                      const { data, error } = await shareCourseWithClass(
+                                        classData?.teacher_id || '',
+                                        {
+                                          class_id: classId,
+                                          course_id: course.id,
+                                        }
+                                      )
+                                      if (error) throw error
+                                      if (data) {
+                                        setShareCoursesOpen(false)
+                                        await loadClassData()
+                                        showSuccess('Course shared successfully')
+                                      }
+                                    } catch (err) {
+                                      console.error('Error sharing course:', err)
+                                    }
+                                  }}
+                                >
+                                  Share
+                                </Button>
+                              </div>
+                            ))}
+                        </div>
+                      ) : (
+                        <div className="p-12 text-center text-muted-foreground bg-muted/20">
+                          <p className="text-sm">No courses found matching your criteria.</p>
+                        </div>
                       )}
                     </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setShareCoursesOpen(false)}>
-                        Cancel
-                      </Button>
-                      <Button onClick={handleShareCourse} disabled={!selectedCourse}>
-                        Share Course
-                      </Button>
-                    </DialogFooter>
                   </div>
+                  <DialogFooter className="bg-muted/30 p-4 -mx-6 -mb-6 rounded-b-lg border-t">
+                    <Button variant="ghost" onClick={() => setShareCoursesOpen(false)}>
+                      Close
+                    </Button>
+                  </DialogFooter>
                 </DialogContent>
               </Dialog>
             </CardHeader>

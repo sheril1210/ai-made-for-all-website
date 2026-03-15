@@ -856,7 +856,7 @@ export async function getSharedCoursesForStudent(
         teacher_classes!teacher_shared_courses_class_id_fkey(
           teacher_id,
           profiles!teacher_classes_teacher_id_fkey(
-            display_name
+            full_name
           )
         )
       `)
