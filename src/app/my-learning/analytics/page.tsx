@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createServerComponentClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { ProfessionalDashboard } from '@/components/analytics/ProfessionalDashboard';
+import { StudentAnalyticsDashboard } from '@/components/analytics/StudentAnalyticsDashboard';
 
 /**
  * Story 9.5: Professional Skill Tracking Dashboard
@@ -23,7 +24,7 @@ export const metadata = {
   description: 'Track your professional development, skill progress, and achievements',
 };
 
-export default async function ProfessionalDashboardPage() {
+export default async function AnalyticsDashboardPage() {
   const supabase = createServerComponentClient(cookies());
 
   // Get current user
@@ -35,7 +36,7 @@ export default async function ProfessionalDashboardPage() {
     redirect('/login');
   }
 
-  // Verify user is a professional
+  // Verify user roles
   const { data: roleData } = await supabase
     .from('profile_roles')
     .select('roles(name)')
@@ -44,17 +45,28 @@ export default async function ProfessionalDashboardPage() {
 
   const roles = roleData?.map((r: any) => r.roles?.name) || [];
   const isProfessional = roles.includes('professional');
+  const isStudent = roles.includes('student');
 
-  if (!isProfessional) {
-    console.error(`User ${user.id} does not have professional role. Roles found:`, roles);
-    redirect('/');
+  if (isProfessional) {
+    return (
+      <main className="min-h-screen bg-slate-50">
+        <div className="container mx-auto px-4 py-8">
+          <ProfessionalDashboard />
+        </div>
+      </main>
+    );
   }
 
-  return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="container mx-auto px-4 py-8">
-        <ProfessionalDashboard />
-      </div>
-    </main>
-  );
+  if (isStudent) {
+    return (
+      <main className="min-h-screen bg-slate-50">
+        <div className="container mx-auto px-4 py-8">
+          <StudentAnalyticsDashboard userId={user.id} />
+        </div>
+      </main>
+    );
+  }
+
+  console.error(`User ${user.id} does not have recognized dashboard role. Roles found:`, roles);
+  redirect('/');
 }
