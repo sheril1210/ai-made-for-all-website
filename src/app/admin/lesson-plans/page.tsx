@@ -48,6 +48,10 @@ export default function AdminLessonPlansPage() {
     status: 'draft'
   })
 
+  // Local state for list-based textareas
+  const [objectivesText, setObjectivesText] = useState('')
+  const [materialsText, setMaterialsText] = useState('')
+
   useEffect(() => {
     loadLessonPlans()
   }, [filterStatus])
@@ -79,6 +83,17 @@ export default function AdminLessonPlansPage() {
   async function handleSavePlan(e: React.FormEvent) {
     e.preventDefault()
     
+    // Process textareas into arrays
+    const learning_objectives = objectivesText
+      .split('\n')
+      .map(s => s.trim().replace(/^[•\-\*]\s*/, ''))
+      .filter(Boolean)
+    
+    const materials_needed = materialsText
+      .split('\n')
+      .map(s => s.trim().replace(/^[•\-\*]\s*/, ''))
+      .filter(Boolean)
+
     // Manual Validation
     if (!formData.title.trim()) {
       toast.error('Title is required')
@@ -92,7 +107,7 @@ export default function AdminLessonPlansPage() {
       toast.error('Please select at least one Age Group')
       return
     }
-    if (formData.learning_objectives.length === 0) {
+    if (learning_objectives.length === 0) {
       toast.error('Please add at least one Learning Objective')
       return
     }
@@ -109,6 +124,8 @@ export default function AdminLessonPlansPage() {
     try {
       const payload = {
         ...formData,
+        learning_objectives,
+        materials_needed,
         file: selectedFile || undefined
       }
 
@@ -159,6 +176,8 @@ export default function AdminLessonPlansPage() {
       assessment_ideas: '',
       status: 'draft'
     })
+    setObjectivesText('')
+    setMaterialsText('')
     setSelectedFile(null)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -178,6 +197,8 @@ export default function AdminLessonPlansPage() {
       assessment_ideas: plan.assessment_ideas || '',
       status: plan.status
     })
+    setObjectivesText((plan.learning_objectives || []).map(o => `• ${o}`).join('\n'))
+    setMaterialsText((plan.materials_needed || []).map(m => `• ${m}`).join('\n'))
     setSelectedFile(null)
     setDialogOpen(true)
   }
@@ -188,21 +209,6 @@ export default function AdminLessonPlansPage() {
       age_group: prev.age_group.includes(group)
         ? prev.age_group.filter(g => g !== group)
         : [...prev.age_group, group]
-    }))
-  }
-
-  const handleListAddItem = (field: 'learning_objectives' | 'materials_needed', value: string) => {
-    if (!value.trim()) return
-    setFormData(prev => ({
-      ...prev,
-      [field]: [...(prev[field] || []), value.trim()]
-    }))
-  }
-
-  const handleListRemoveItem = (field: 'learning_objectives' | 'materials_needed', index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: (prev[field] || []).filter((_, i) => i !== index)
     }))
   }
 
@@ -336,72 +342,28 @@ export default function AdminLessonPlansPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-4">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Learning Objectives *</Label>
-                  <div className="flex gap-2">
-                    <Input 
-                      placeholder="Add an objective and press Enter..." 
-                      className="h-10"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          handleListAddItem('learning_objectives', (e.target as HTMLInputElement).value)
-                          ;(e.target as HTMLInputElement).value = ''
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-2 min-h-[50px]">
-                    {(formData.learning_objectives || []).map((obj, i) => (
-                      <div key={i} className="flex items-center justify-between bg-secondary/30 group px-4 py-2 rounded-lg border border-transparent hover:border-primary/10 transition-all">
-                        <span className="text-sm font-medium">{obj}</span>
-                        <Button 
-                          type="button" 
-                          variant="ghost" 
-                          size="sm" 
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity" 
-                          onClick={() => handleListRemoveItem('learning_objectives', i)}
-                        >
-                          <X className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    ))}
-                    {formData.learning_objectives.length === 0 && (
-                      <p className="text-sm text-muted-foreground/60 italic px-2">No objectives added yet.</p>
-                    )}
-                  </div>
+                  <Label htmlFor="objectives" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Learning Objectives *</Label>
+                  <Textarea
+                    id="objectives"
+                    value={objectivesText}
+                    onChange={(e) => setObjectivesText(e.target.value)}
+                    placeholder="Enter one objective per line. You can use bullets if you want."
+                    rows={4}
+                    className="resize-y"
+                  />
+                  <p className="text-[10px] text-muted-foreground">Support multiple lines. Bullets (•, -, *) are ignored during processing.</p>
                 </div>
 
                 <div className="space-y-4">
-                  <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Materials Needed</Label>
-                  <div className="flex gap-2">
-                    <Input 
-                      placeholder="Add a material and press Enter..." 
-                      className="h-10"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          handleListAddItem('materials_needed', (e.target as HTMLInputElement).value)
-                          ;(e.target as HTMLInputElement).value = ''
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="space-y-2 min-h-[50px]">
-                    {(formData.materials_needed || []).map((mat, i) => (
-                      <div key={i} className="flex items-center justify-between bg-secondary/30 group px-4 py-2 rounded-lg border border-transparent hover:border-primary/10 transition-all">
-                        <span className="text-sm font-medium">{mat}</span>
-                        <Button 
-                          type="button" 
-                          variant="ghost" 
-                          size="sm" 
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity" 
-                          onClick={() => handleListRemoveItem('materials_needed', i)}
-                        >
-                          <X className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
+                  <Label htmlFor="materials" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Materials Needed</Label>
+                  <Textarea
+                    id="materials"
+                    value={materialsText}
+                    onChange={(e) => setMaterialsText(e.target.value)}
+                    placeholder="Enter one material per line..."
+                    rows={4}
+                    className="resize-y"
+                  />
                 </div>
               </div>
 
