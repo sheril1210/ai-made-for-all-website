@@ -285,8 +285,10 @@ export async function middleware(request: NextRequest) {
       }
 
       if (pathname.startsWith('/my-learning/analytics')) {
-        if (!roles.includes('professional')) {
-          console.log('[DEBUG] Redirecting non-professional from /my-learning/analytics');
+        const allowedAnalyticsRoles = ['professional', 'student'];
+        const hasAccess = allowedAnalyticsRoles.some(role => roles.includes(role));
+        if (!hasAccess) {
+          console.log('[DEBUG] Redirecting unauthorized user from /my-learning/analytics');
           return redirect(new URL('/dashboard', request.url))
         }
       }
