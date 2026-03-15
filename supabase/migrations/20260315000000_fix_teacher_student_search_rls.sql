@@ -51,5 +51,31 @@ CREATE POLICY "Teachers can see student roles"
     OR is_admin()
   );
 
+-- 5. Update enrollments policy
+DROP POLICY IF EXISTS "Teachers can read enrollments for their courses" ON enrollments;
+CREATE POLICY "Teachers can read enrollments for their students"
+  ON enrollments FOR SELECT
+  USING (
+    is_teacher()
+    OR auth.uid() = user_id
+    OR is_admin()
+  );
+
+-- 6. Update module_progress policy
+DROP POLICY IF EXISTS "Teachers can read module_progress for their courses" ON module_progress;
+CREATE POLICY "Teachers can read module_progress for their students"
+  ON module_progress FOR SELECT
+  USING (
+    is_teacher()
+    OR auth.uid() = user_id
+    OR is_admin()
+  );
+
+-- 7. Ensure roles are readable by teachers as well
+DROP POLICY IF EXISTS "Anyone can read roles" ON roles;
+CREATE POLICY "Anyone can read roles"
+  ON roles FOR SELECT
+  USING (auth.role() = 'authenticated');
+
 COMMENT ON FUNCTION is_teacher IS 'Returns true if the current user has the teacher role';
 COMMENT ON FUNCTION has_student_role IS 'Returns true if the target user has the student role';

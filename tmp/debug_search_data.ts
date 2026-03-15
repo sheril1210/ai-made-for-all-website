@@ -51,6 +51,22 @@ async function debugSearch() {
     console.error('Search query failed for adminClient:', searchError)
   } else {
     console.log('Admin search found profiles:', profiles?.map(p => ({ id: p.id, name: p.full_name })))
+  // 4. Check enrollments for these profiles
+  if (profiles && profiles.length > 0) {
+    const ids = profiles.map(p => p.id)
+    const { data: enrollments, error: enrollError } = await adminClient
+      .from('enrollments')
+      .select('*')
+      .in('user_id', ids)
+    
+    if (enrollError) {
+      console.error('Enrollment check failed:', enrollError)
+    } else {
+      console.log(`Found ${enrollments?.length || 0} enrollment records for these students.`)
+      if (enrollments && enrollments.length > 0) {
+        console.log('Sample enrollment:', enrollments[0])
+      }
+    }
   }
 
   console.log('--- End Debug ---')
