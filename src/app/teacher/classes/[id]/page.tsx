@@ -44,6 +44,7 @@ import {
 import { listCourses } from '@/lib/db/courses'
 import type { TeacherClassWithStudents, SharedCourseWithDetails } from '@/types/teacher'
 import type { Course } from '@/types/course'
+import { ProgressDashboard } from './_components/ProgressDashboard'
 
 export default function ClassDetailPage() {
   const params = useParams()
@@ -778,46 +779,7 @@ export default function ClassDetailPage() {
 
         {/* Progress Tab */}
         <TabsContent value="progress" className="animate-in fade-in-50">
-          <Card>
-            <CardHeader className="border-b mb-6">
-              <CardTitle>Class Progress Dashboard</CardTitle>
-              <CardDescription>Overview of student progress and engagement (Coming Soon)</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <Card className="bg-primary/5 border-none">
-                  <CardContent className="p-6 text-center">
-                    <p className="text-4xl font-bold tracking-tight text-primary">0%</p>
-                    <p className="text-sm font-medium text-muted-foreground mt-2">Avg Completion</p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-primary/5 border-none">
-                  <CardContent className="p-6 text-center">
-                    <p className="text-4xl font-bold tracking-tight text-primary">0%</p>
-                    <p className="text-sm font-medium text-muted-foreground mt-2">Avg Score</p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-primary/5 border-none">
-                  <CardContent className="p-6 text-center">
-                    <p className="text-4xl font-bold tracking-tight text-primary">{sharedCourses.length}</p>
-                    <p className="text-sm font-medium text-muted-foreground mt-2">Courses Enrolled</p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-orange-50 border-none dark:bg-orange-950/20">
-                  <CardContent className="p-6 text-center">
-                    <p className="text-4xl font-bold tracking-tight text-orange-600 dark:text-orange-500">0</p>
-                    <p className="text-sm font-medium text-orange-600/80 dark:text-orange-400 mt-2">At Risk</p>
-                  </CardContent>
-                </Card>
-              </div>
-              <div className="bg-muted px-6 py-8 rounded-lg text-center border border-dashed border-border">
-                <p className="text-lg font-medium">Detailed Analytics Coming Soon</p>
-                <p className="text-muted-foreground mt-2">
-                  Progress data will be calculated dynamically from student enrollments and assessments.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <ProgressDashboard classId={classId} />
         </TabsContent>
       </Tabs>
     </div>

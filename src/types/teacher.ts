@@ -132,6 +132,8 @@ export interface StudentProgressInClass {
   courses_enrolled: number
   average_progress: number
   average_assessment_score: number
+  modules_completed?: string // e.g. "5 / 8"
+  assessments_passed?: string // e.g. "3 / 4"
   last_activity_date: string | null
   status: 'on_track' | 'at_risk' | 'completed'
 }
