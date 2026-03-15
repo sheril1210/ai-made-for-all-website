@@ -92,6 +92,9 @@ FOR EACH ROW
 EXECUTE FUNCTION update_realtime_aggregates();
 
 -- Update assessments_passed in real_time_aggregates when an assessment is passed
+DROP TRIGGER IF EXISTS trg_update_rta_assessments ON student_assessment_attempts;
+DROP FUNCTION IF EXISTS update_rta_assessments_passed();
+
 CREATE OR REPLACE FUNCTION update_rta_assessments_passed()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -157,9 +160,24 @@ USING (auth.jwt() ->> 'role' = 'service_role');
 -- LAYER 2: Materialized Views (5-minute refresh for teachers/admins)
 -- ============================================================================
 
--- Table 1: user_analytics_snapshot
+-- Drop existing wrapper views FIRST
+DROP VIEW IF EXISTS user_analytics_snapshot;
+DROP VIEW IF EXISTS course_analytics_snapshot;
+DROP VIEW IF EXISTS class_analytics_snapshot;
+DROP VIEW IF EXISTS platform_analytics_snapshot;
+
+-- Drop underlying Materialized Views
+DROP MATERIALIZED VIEW IF EXISTS user_analytics_snapshot_data;
 DROP MATERIALIZED VIEW IF EXISTS user_analytics_snapshot;
-CREATE MATERIALIZED VIEW user_analytics_snapshot AS
+DROP MATERIALIZED VIEW IF EXISTS course_analytics_snapshot_data;
+DROP MATERIALIZED VIEW IF EXISTS course_analytics_snapshot;
+DROP MATERIALIZED VIEW IF EXISTS class_analytics_snapshot_data;
+DROP MATERIALIZED VIEW IF EXISTS class_analytics_snapshot;
+DROP MATERIALIZED VIEW IF EXISTS platform_analytics_snapshot_data;
+DROP MATERIALIZED VIEW IF EXISTS platform_analytics_snapshot;
+
+-- Table: user_analytics_snapshot_data
+CREATE MATERIALIZED VIEW user_analytics_snapshot_data AS
 SELECT
   p.id AS user_id,
   COUNT(DISTINCT e.id) FILTER (WHERE e.deleted_at IS NULL) AS total_courses_enrolled,
@@ -181,11 +199,10 @@ LEFT JOIN certificates cert ON cert.user_id = p.id
 WHERE p.deleted_at IS NULL
 GROUP BY p.id;
 
-CREATE UNIQUE INDEX idx_uas_user_id ON user_analytics_snapshot(user_id);
+CREATE UNIQUE INDEX idx_uas_user_id ON user_analytics_snapshot_data(user_id);
 
--- Table 2: course_analytics_snapshot
-DROP MATERIALIZED VIEW IF EXISTS course_analytics_snapshot;
-CREATE MATERIALIZED VIEW course_analytics_snapshot AS
+-- Table: course_analytics_snapshot_data
+CREATE MATERIALIZED VIEW course_analytics_snapshot_data AS
 SELECT
   c.id AS course_id,
   COUNT(DISTINCT e.user_id) FILTER (WHERE e.deleted_at IS NULL) AS total_enrollments,
@@ -213,11 +230,10 @@ LEFT JOIN certificates cert ON cert.course_id = c.id
 WHERE c.deleted_at IS NULL
 GROUP BY c.id;
 
-CREATE UNIQUE INDEX idx_cas_course_id ON course_analytics_snapshot(course_id);
+CREATE UNIQUE INDEX idx_cas_course_id ON course_analytics_snapshot_data(course_id);
 
--- Table 3: class_analytics_snapshot
-DROP MATERIALIZED VIEW IF EXISTS class_analytics_snapshot;
-CREATE MATERIALIZED VIEW class_analytics_snapshot AS
+-- Table: class_analytics_snapshot_data
+CREATE MATERIALIZED VIEW class_analytics_snapshot_data AS
 SELECT
   tc.teacher_id,
   tc.id AS class_id,
@@ -239,11 +255,10 @@ LEFT JOIN real_time_aggregates rta ON rta.user_id = tcs.student_id AND rta.cours
 WHERE tc.deleted_at IS NULL
 GROUP BY tc.teacher_id, tc.id;
 
-CREATE UNIQUE INDEX idx_clnas_class_id ON class_analytics_snapshot(class_id);
+CREATE UNIQUE INDEX idx_clnas_class_id ON class_analytics_snapshot_data(class_id);
 
--- Table 4: platform_analytics_snapshot
-DROP MATERIALIZED VIEW IF EXISTS platform_analytics_snapshot;
-CREATE MATERIALIZED VIEW platform_analytics_snapshot AS
+-- Table: platform_analytics_snapshot_data
+CREATE MATERIALIZED VIEW platform_analytics_snapshot_data AS
 SELECT
   now() AS snapshot_date,
   (SELECT COUNT(*) FROM profiles WHERE deleted_at IS NULL) AS total_users,
@@ -257,18 +272,12 @@ SELECT
   (SELECT COUNT(*) FROM certificates WHERE deleted_at IS NULL) AS total_certificates_issued,
   (SELECT COALESCE(AVG(seconds_spent) / 3600, 0) FROM real_time_aggregates) AS average_engagement_hours;
 
-CREATE UNIQUE INDEX idx_pas_snapshot_date ON platform_analytics_snapshot(snapshot_date);
+CREATE UNIQUE INDEX idx_pas_snapshot_date ON platform_analytics_snapshot_data(snapshot_date);
 
 -- ============================================================================
 -- RLS Wrapper Views (Layer 2)
 -- Since Materialized Views don't support RLS directly, we use views as wrappers.
 -- ============================================================================
-
--- Rename MVs to use underlying storage names
-ALTER MATERIALIZED VIEW user_analytics_snapshot RENAME TO user_analytics_snapshot_data;
-ALTER MATERIALIZED VIEW course_analytics_snapshot RENAME TO course_analytics_snapshot_data;
-ALTER MATERIALIZED VIEW class_analytics_snapshot RENAME TO class_analytics_snapshot_data;
-ALTER MATERIALIZED VIEW platform_analytics_snapshot RENAME TO platform_analytics_snapshot_data;
 
 -- View: user_analytics_snapshot (with RLS)
 CREATE OR REPLACE VIEW user_analytics_snapshot AS
