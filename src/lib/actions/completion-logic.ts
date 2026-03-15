@@ -25,6 +25,7 @@ export async function syncCompletionState(userId: string, courseId: string) {
             console.error('[Completion Sync] RPC Error:', rpcError);
         }
 
+        console.log(`[Completion Sync] Verified Progress for course ${courseId}: ${verifiedProgress}%`);
         const progressPercent = verifiedProgress ?? 0;
 
         // 2. Check if all assessments are passed

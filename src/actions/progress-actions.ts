@@ -11,6 +11,7 @@ import {
     updateProgressPercentage,
     markSupplementaryViewed
 } from '@/lib/db/progress'
+import { syncCompletionState } from '@/lib/actions/completion-logic'
 
 export async function updateProgressAction(
     moduleId: string,
@@ -39,6 +40,15 @@ export async function updateProgressAction(
         }, supabase)
 
         if (error) throw error
+
+        // 3.5 Trigger completion sync if 100%
+        if (validPercentage >= 100) {
+            console.log(`[Progress Action] Module ${moduleId} reached 100%. Triggering completion sync...`);
+            // We don't await this to keep the response fast, or we do await for reliability?
+            // In completion-logic.ts, it says "We await for better reliability in the server action flow".
+            // So let's await it.
+            await syncCompletionState(user.id, courseId);
+        }
 
         // Critical Fix: Only revalidate if we completed the module to avoid 
         // interrupting video playback with constant page refreshes.
@@ -150,7 +160,9 @@ export async function markSupplementaryViewedAction(
 
         if (error) throw error
 
-        console.log('[Debug] markSupplementaryViewedAction: Success')
+        console.log('[Debug] markSupplementaryViewedAction: Success. Triggering completion sync...');
+        await syncCompletionState(user.id, courseId);
+
         return { success: true, error: null }
     } catch (error) {
         console.error('Error marking supplementary viewed:', error)
