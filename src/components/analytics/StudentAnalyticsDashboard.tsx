@@ -28,7 +28,8 @@ import {
   Clock,
   ChevronRight,
   FileText,
-  Calendar
+  Calendar,
+  ArrowLeft
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -68,9 +69,18 @@ export function StudentAnalyticsDashboard({ userId }: StudentAnalyticsDashboardP
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header */}
-      <div>
-        <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">My Learning Dashboard</h1>
-        <p className="text-slate-500 mt-2 text-lg">Your progress toward AI mastery</p>
+      <div className="flex flex-col gap-4">
+        <Link 
+          href="/dashboard/student" 
+          className="flex items-center gap-2 text-slate-500 hover:text-blue-600 transition-colors font-semibold text-sm w-fit"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </Link>
+        <div>
+          <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">My Learning Dashboard</h1>
+          <p className="text-slate-500 mt-2 text-lg">Your progress toward AI mastery</p>
+        </div>
       </div>
 
       {/* Section 1: Overview Metrics */}
