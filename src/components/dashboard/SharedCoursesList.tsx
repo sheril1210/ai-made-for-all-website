@@ -25,14 +25,18 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
             const { data, error } = await getSharedCoursesForStudent(userId);
             if (error) throw error;
             
+            console.log('DEBUG: sharedCourses raw data:', data);
+
             // For each shared course, check if user is already enrolled
             const coursesWithEnrollmentStatus = await Promise.all((data || []).map(async (sc: any) => {
                 const { enrolled } = await isUserEnrolledInCourse(userId, sc.course_id);
                 return { ...sc, isEnrolled: enrolled };
             }));
             
+            console.log('DEBUG: grouped courses processing:', coursesWithEnrollmentStatus);
             return coursesWithEnrollmentStatus;
         },
+
         enabled: !!userId,
     });
 
@@ -71,11 +75,12 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
 
     // Group courses by teacher name
     const groupedByTeacher = (sharedCourses || []).reduce((acc: any, sc: any) => {
-        // Robustly handle joined data which might be returned as an array or object
-        const teacherClasses = Array.isArray(sc.teacher_classes) ? sc.teacher_classes[0] : sc.teacher_classes;
-        const profiles = Array.isArray(teacherClasses?.profiles) ? teacherClasses.profiles[0] : teacherClasses?.profiles;
-        const teacherName = profiles?.full_name || 'Teacher';
+        // Robustly handle joined profile data
+        const profile = Array.isArray(sc.profiles) ? sc.profiles[0] : sc.profiles;
+        const teacherName = profile?.full_name || 'Teacher';
         
+        console.log(`DEBUG: processing sc for teacher: ${teacherName}`, sc);
+
         if (!acc[teacherName]) {
             acc[teacherName] = [];
         }
@@ -87,19 +92,26 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
     }, {});
 
 
+
     return (
         <div className="space-y-16 mt-12">
             {Object.keys(groupedByTeacher).map((teacherName) => (
-                <div key={teacherName} className="space-y-8">
-                    <div className="flex justify-between items-center px-2">
-                        <div>
-                            <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Courses Shared by {teacherName}</h2>
-                            <p className="text-sm text-slate-500 font-medium mt-1">Recommended for your classes</p>
+                <div key={teacherName} className="space-y-8 glass-panel p-8 rounded-[3rem] bg-white/40 border border-white/20">
+                    <div className="flex justify-between items-center px-4">
+                        <div className="flex items-center gap-4">
+                            <div className="p-3 bg-indigo-600 rounded-2xl shadow-lg shadow-indigo-200">
+                                <User className="w-6 h-6 text-white" />
+                            </div>
+                            <div>
+                                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Courses Shared by {teacherName}</h2>
+                                <p className="text-sm text-slate-500 font-medium mt-1 italic">Recommended by your instructor</p>
+                            </div>
                         </div>
-                        <div className="hidden sm:block h-px flex-1 mx-8 bg-slate-100 italic opacity-50" />
+                        <div className="hidden lg:block h-px flex-1 mx-12 bg-indigo-100 opacity-30" />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 px-2">
+
                         {groupedByTeacher[teacherName].map((sc: any) => (
                             <Card
                                 key={`${sc.id}-${sc.course_id}`}

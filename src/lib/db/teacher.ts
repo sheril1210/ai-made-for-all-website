@@ -853,12 +853,10 @@ export async function getSharedCoursesForStudent(
           dreyfus_stage,
           thumbnail_url
         ),
-        teacher_classes!teacher_shared_courses_class_id_fkey(
-          teacher_id,
-          profiles!teacher_classes_teacher_id_fkey(
-            full_name
-          )
+        profiles:profiles!teacher_shared_courses_shared_by_fkey(
+          full_name
         )
+
       `)
       .in('class_id', classIds)
       .is('deleted_at', null)
