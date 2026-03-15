@@ -106,6 +106,12 @@ export function AdminDashboard() {
               Dreyfus Analytics
             </Button>
           </Link>
+          <Link href="/admin/lesson-plans">
+            <Button variant="outline" className="gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50">
+              <FileText className="w-4 h-4" />
+              Lesson Plans
+            </Button>
+          </Link>
           <select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as DateRange)}

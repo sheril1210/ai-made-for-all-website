@@ -7,7 +7,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Shield, LayoutDashboard, BookOpen, Users, Settings, Award, LogOut } from 'lucide-react'
+import { Shield, LayoutDashboard, BookOpen, Users, Settings, Award, LogOut, FileText } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
     { name: 'Dashboard', href: '/admin/analytics', icon: LayoutDashboard },
     { name: 'Moderation', href: '/admin/moderation', icon: Shield },
     { name: 'Courses', href: '/admin/courses', icon: BookOpen },
+    { name: 'Lesson Plans', href: '/admin/lesson-plans', icon: FileText },
     { name: 'Users', href: '/admin/users', icon: Users },
     { name: 'Certificates', href: '/admin/certificates', icon: Award },
     { name: 'Settings', href: '/admin/settings', icon: Settings },
