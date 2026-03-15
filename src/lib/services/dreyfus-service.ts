@@ -194,50 +194,6 @@ export async function updateProgressionAfterCompletion(
       return false
     }
 
-    // Story 9.3: Notify Parent of Stage Advancement
-    try {
-      const { notifyChildStageAdvanced } = await import('@/lib/services/notificationService')
-      const adminSupabase = (await import('@/lib/supabase/server')).createAdminClient()
-
-      // Fetch student data
-      const { data: student } = await adminSupabase
-        .from('profiles')
-        .select('full_name')
-        .eq('id', userId)
-        .single()
-
-      if (student) {
-        // Check if student is < 18 and has linked parents
-        const { data: studentData } = await adminSupabase
-          .from('students')
-          .select('age_group')
-          .eq('id', userId)
-          .single()
-
-        if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
-          const { data: parentLinks } = await adminSupabase
-            .from('parent_child_links')
-            .select('parent_id')
-            .eq('child_id', userId)
-            .eq('status', 'active')
-            .is('deleted_at', null)
-
-          if (parentLinks && parentLinks.length > 0) {
-            for (const link of parentLinks) {
-              await notifyChildStageAdvanced(
-                link.parent_id,
-                student.full_name || 'Student',
-                newStage.charAt(0).toUpperCase() + newStage.slice(1),
-                `/dashboard/parent?childId=${userId}`
-              )
-            }
-          }
-        }
-      }
-    } catch (notifyError) {
-      console.error('Failed to trigger parent stage advanced notification:', notifyError)
-    }
-
     return true // Stage advancement happened
   }
 

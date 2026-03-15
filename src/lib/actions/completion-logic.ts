@@ -72,53 +72,47 @@ export async function syncCompletionState(userId: string, courseId: string) {
                 console.warn(`[Completion Sync] Certificate generation skipped/failed: ${certResult.error}`);
             }
 
-            // Story 9.3: Notify Parent of Course Completion
+            // Story 9.3: Notify Parent of Course Completion & Stage Advancement
             try {
-                const { notifyChildCourseCompleted } = await import('@/lib/services/notificationService');
+                const { notifyParentsOfChildMilestone } = await import('@/lib/services/notificationService');
 
-                // Fetch student and course data for notification
-                const { data: student } = await adminSupabase
-                    .from('profiles')
-                    .select('full_name')
-                    .eq('id', userId)
-                    .single();
-
+                // 1. Notify Course Completion
                 const { data: course } = await adminSupabase
                     .from('courses')
                     .select('title')
                     .eq('id', courseId)
                     .single();
 
-                if (student && course) {
-                    // Check if student is < 18 and has linked parents
-                    const { data: studentData } = await adminSupabase
-                        .from('students')
-                        .select('age_group')
-                        .eq('id', userId)
-                        .single();
+                if (course) {
+                    await notifyParentsOfChildMilestone(userId, 'course_completed', {
+                        courseTitle: course.title
+                    });
+                }
 
-                    if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
-                        const { data: parentLinks } = await adminSupabase
-                            .from('parent_child_links')
-                            .select('parent_id')
-                            .eq('child_id', userId)
-                            .eq('status', 'active')
-                            .is('deleted_at', null);
+                // 2. Refresh Dreyfus Progression & Notify if Stage Advanced
+                const { data: courseData } = await adminSupabase
+                    .from('courses')
+                    .select('dreyfus_stage')
+                    .eq('id', courseId)
+                    .single();
 
-                        if (parentLinks && parentLinks.length > 0) {
-                            for (const link of parentLinks) {
-                                await notifyChildCourseCompleted(
-                                    link.parent_id,
-                                    student.full_name || 'Student',
-                                    course.title,
-                                    `/dashboard/parent?childId=${userId}` // Direct to child's dashboard
-                                );
-                            }
-                        }
+                if (courseData) {
+                    const { updateProgressionAfterCompletion, calculateCurrentStage } = await import('@/lib/services/dreyfus-service');
+                    const hasAdvanced = await updateProgressionAfterCompletion(
+                        userId,
+                        'course',
+                        courseData.dreyfus_stage as any
+                    );
+
+                    if (hasAdvanced) {
+                        const newStage = await calculateCurrentStage(userId);
+                        await notifyParentsOfChildMilestone(userId, 'stage_advanced', {
+                            newStage: newStage.charAt(0).toUpperCase() + newStage.slice(1)
+                        });
                     }
                 }
             } catch (notifyError) {
-                console.error('[Completion Sync] Failed to trigger parent course completion notification:', notifyError);
+                console.error('[Completion Sync] Failed to trigger parent notifications:', notifyError);
             }
         }
 

@@ -794,3 +794,83 @@ function truncateText(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength).trim() + '...';
 }
+
+/**
+ * Trigger milestones notifications for a child's parents (Story 9.3)
+ * Note: This must only be called from server-side code.
+ */
+export async function notifyParentsOfChildMilestone(
+  childId: string,
+  milestoneType: 'course_completed' | 'certificate_earned' | 'stage_advanced',
+  data: {
+    childName?: string;
+    courseTitle?: string;
+    newStage?: string;
+    linkUrl?: string;
+  }
+) {
+  try {
+    const adminSupabase = createAdminClient();
+
+    // 1. Fetch child details if name is missing
+    let childName = data.childName;
+    if (!childName) {
+      const { data: profile } = await adminSupabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', childId)
+        .single();
+      childName = profile?.full_name || 'Student';
+    }
+
+    // 2. Check if student is < 18 (Parent links are for minors)
+    const { data: studentData } = await adminSupabase
+      .from('students')
+      .select('age_group')
+      .eq('id', childId)
+      .single();
+
+    if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
+      // 3. Find active parent links
+      const { data: parentLinks } = await adminSupabase
+        .from('parent_child_links')
+        .select('parent_id')
+        .eq('child_id', childId)
+        .eq('status', 'active')
+        .is('deleted_at', null);
+
+      if (parentLinks && parentLinks.length > 0) {
+        const notifications = parentLinks.map(async (link) => {
+          switch (milestoneType) {
+            case 'course_completed':
+              return notifyChildCourseCompleted(
+                link.parent_id,
+                childName!,
+                data.courseTitle || 'Course',
+                data.linkUrl || `/dashboard/parent?childId=${childId}`
+              );
+            case 'certificate_earned':
+              return notifyChildCertificateEarned(
+                link.parent_id,
+                childName!,
+                data.courseTitle || 'Course',
+                data.linkUrl || `/my-learning/certificates`
+              );
+            case 'stage_advanced':
+              return notifyChildStageAdvanced(
+                link.parent_id,
+                childName!,
+                data.newStage || 'Next',
+                data.linkUrl || `/dashboard/parent?childId=${childId}`
+              );
+          }
+        });
+
+        await Promise.all(notifications);
+      }
+    }
+  } catch (error) {
+    console.error(`[Notification Service] Failed to notify parents of ${milestoneType}:`, error);
+  }
+}
+
