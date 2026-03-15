@@ -17,6 +17,9 @@ export interface StudentAnalytics {
   courses?: {
     title: string;
   };
+  modules?: {
+    title: string;
+  };
 }
 
 export interface StudentDashboardData {
@@ -72,7 +75,7 @@ export function useStudentAnalytics(userId: string) {
       // 1. Fetch real-time aggregates for courses
       const { data: aggregates, error: aggError } = await supabase
         .from('real_time_aggregates')
-        .select('*, courses(title)')
+        .select('*, courses(title), modules:module_id(title)')
         .eq('user_id', userId)
         .order('last_activity_at', { ascending: false });
 
@@ -166,7 +169,7 @@ export function useStudentAnalytics(userId: string) {
       aggregates?.slice(0, 3).forEach(agg => {
         activities.push({
           type: 'module',
-          title: `Completed Module: ${agg.module_id}`, // Ideally would have title
+          title: `Completed Module: ${agg.modules?.title || agg.module_id}`,
           timestamp: agg.updated_at
         });
       });
