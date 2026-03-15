@@ -19,7 +19,7 @@ INSERT INTO real_time_aggregates (
 SELECT 
   user_id, 
   course_id, 
-  MAX(module_id), -- Reference one of the modules
+  MAX(module_id::text)::uuid, -- Cast to text then back to uuid for aggregation
   SUM(COALESCE(time_spent_seconds, 0)), 
   COUNT(*) FILTER (WHERE status = 'completed'),
   MAX(progress_percentage),
