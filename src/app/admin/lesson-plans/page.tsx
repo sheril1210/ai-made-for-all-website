@@ -78,33 +78,53 @@ export default function AdminLessonPlansPage() {
 
   async function handleSavePlan(e: React.FormEvent) {
     e.preventDefault()
-    setSaving(true)
+    
+    // Manual Validation
+    if (!formData.title.trim()) {
+      toast.error('Title is required')
+      return
+    }
+    if (!formData.subject.trim()) {
+      toast.error('Subject is required')
+      return
+    }
+    if (formData.age_group.length === 0) {
+      toast.error('Please select at least one Age Group')
+      return
+    }
+    if (formData.learning_objectives.length === 0) {
+      toast.error('Please add at least one Learning Objective')
+      return
+    }
+    if (!formData.procedure.trim()) {
+      toast.error('Lesson Procedure is required')
+      return
+    }
+    if (!formData.duration_minutes || formData.duration_minutes <= 0) {
+      toast.error('Please specify a valid Duration')
+      return
+    }
 
+    setSaving(true)
     try {
       const payload = {
         ...formData,
         file: selectedFile || undefined
       }
 
-      if (editingPlan) {
-        const { error } = await updateLessonPlan({
-          id: editingPlan.id,
-          ...payload,
-        })
-        if (error) throw error
-        toast.success('Lesson plan updated')
-      } else {
-        const { error } = await createLessonPlan(payload)
-        if (error) throw error
-        toast.success('Lesson plan created')
-      }
+      const response = editingPlan 
+        ? await updateLessonPlan({ id: editingPlan.id, ...payload })
+        : await createLessonPlan(payload)
 
+      if (response.error) throw response.error
+      
+      toast.success(editingPlan ? 'Lesson plan updated' : 'Lesson plan created')
       setDialogOpen(false)
       setEditingPlan(null)
       resetForm()
       await loadLessonPlans()
     } catch (err: any) {
-      toast.error('Error saving plan: ' + err.message)
+      toast.error('Error: ' + err.message)
     } finally {
       setSaving(false)
     }
@@ -477,7 +497,7 @@ export default function AdminLessonPlansPage() {
                 </Button>
                 <Button 
                   type="submit" 
-                  disabled={saving || formData.age_group.length === 0 || formData.learning_objectives.length === 0} 
+                  disabled={saving} 
                   className="px-8 shadow-md"
                 >
                   {saving ? 'Processing...' : editingPlan ? 'Save Changes' : 'Create Lesson Plan'}
