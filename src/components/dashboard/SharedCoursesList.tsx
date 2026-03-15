@@ -69,94 +69,103 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
         return null;
     }
 
+    // Group courses by teacher name
+    const groupedByTeacher = sharedCourses.reduce((acc: any, sc: any) => {
+        const teacherName = sc.teacher_classes?.profiles?.full_name || 'Teacher';
+        if (!acc[teacherName]) {
+            acc[teacherName] = [];
+        }
+        // Avoid duplicate courses from different classes of the same teacher
+        if (!acc[teacherName].some((item: any) => item.course_id === sc.course_id)) {
+            acc[teacherName].push(sc);
+        }
+        return acc;
+    }, {});
+
     return (
-        <div className="space-y-8 mt-12">
-            <div className="flex justify-between items-center px-2">
-                <div>
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Recommended by Teachers</h2>
-                    <p className="text-sm text-slate-500 font-medium mt-1">Courses shared with your classes</p>
-                </div>
-                <div className="hidden sm:block h-px flex-1 mx-8 bg-slate-100 italic opacity-50" />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {sharedCourses.map((sc: any) => (
-                    <Card
-                        key={sc.id}
-                        className="group hover:shadow-[0_20px_50px_rgba(79,70,229,0.1)] hover:-translate-y-2 transition-all duration-500 border-none shadow-xl shadow-slate-200/40 bg-white/80 backdrop-blur-sm overflow-hidden flex flex-col rounded-[2rem]"
-                    >
-                        <div className="h-40 relative overflow-hidden">
-                            {sc.courses?.thumbnail_url ? (
-                                <img
-                                    src={sc.courses.thumbnail_url}
-                                    alt={sc.courses.title}
-                                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
-                                />
-                            ) : (
-                                <div className="flex h-full items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-200">
-                                    <BookOpen className="h-12 w-12" />
-                                </div>
-                            )}
-
-                            {/* Teacher Badge */}
-                            <div className="absolute top-4 left-4">
-                                <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 text-indigo-600 backdrop-blur-md text-[10px] font-black uppercase tracking-widest shadow-lg border border-white/20">
-                                    <User className="w-3 h-3" />
-                                    {sc.teacher_classes?.profiles?.full_name || 'Teacher'}
-                                </span>
-                            </div>
-
-                            {/* Stage Badge */}
-                            <div className="absolute top-4 right-4">
-                                <span className="px-3 py-1.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg">
-                                    {sc.courses?.dreyfus_stage}
-                                </span>
-                            </div>
+        <div className="space-y-16 mt-12">
+            {Object.keys(groupedByTeacher).map((teacherName) => (
+                <div key={teacherName} className="space-y-8">
+                    <div className="flex justify-between items-center px-2">
+                        <div>
+                            <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Courses Shared by {teacherName}</h2>
+                            <p className="text-sm text-slate-500 font-medium mt-1">Recommended for your classes</p>
                         </div>
+                        <div className="hidden sm:block h-px flex-1 mx-8 bg-slate-100 italic opacity-50" />
+                    </div>
 
-                        <CardContent className="p-6 flex-1 flex flex-col bg-gradient-to-b from-white to-slate-50/50">
-                            <h4 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight uppercase tracking-tight">
-                                {sc.courses?.title}
-                            </h4>
-                            <p className="text-xs text-slate-500 font-bold mb-6 line-clamp-2 italic leading-relaxed">
-                                {sc.courses?.description ? stripHtml(sc.courses.description) : 'Recommended for your class.'}
-                            </p>
-
-                            <Button
-                                variant={sc.isEnrolled ? "outline" : "default"}
-                                className={cn(
-                                    "w-full font-black text-[10px] tracking-widest uppercase py-6 rounded-2xl transition-all duration-300",
-                                    sc.isEnrolled
-                                        ? "border-emerald-100 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:border-emerald-200"
-                                        : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-[0_10px_20px_rgba(79,70,229,0.2)] hover:shadow-[0_15px_30px_rgba(79,70,229,0.3)]"
-                                )}
-                                disabled={enrollMutation.isPending && enrollMutation.variables === sc.course_id}
-                                onClick={() => {
-                                    if (sc.isEnrolled) {
-                                        router.push(`/courses/${sc.courses.slug}`);
-                                    } else {
-                                        enrollMutation.mutate(sc.course_id);
-                                    }
-                                }}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        {groupedByTeacher[teacherName].map((sc: any) => (
+                            <Card
+                                key={`${sc.id}-${sc.course_id}`}
+                                className="group hover:shadow-[0_20px_50px_rgba(79,70,229,0.1)] hover:-translate-y-2 transition-all duration-500 border-none shadow-xl shadow-slate-200/40 bg-white/80 backdrop-blur-sm overflow-hidden flex flex-col rounded-[2rem]"
                             >
-                                {enrollMutation.isPending && enrollMutation.variables === sc.course_id ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : sc.isEnrolled ? (
-                                    <>
-                                        <CheckCircle2 className="mr-2 h-4 w-4" />
-                                        Continue Journey
-                                    </>
-                                ) : (
-                                    <>
-                                        <PlusCircle className="mr-2 h-4 w-4" />
-                                        Enroll Now
-                                    </>
-                                )}
-                            </Button>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
+                                <div className="h-40 relative overflow-hidden">
+                                    {sc.courses?.thumbnail_url ? (
+                                        <img
+                                            src={sc.courses.thumbnail_url}
+                                            alt={sc.courses.title}
+                                            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                                        />
+                                    ) : (
+                                        <div className="flex h-full items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-200">
+                                            <BookOpen className="h-12 w-12" />
+                                        </div>
+                                    )}
+
+                                    {/* Stage Badge */}
+                                    <div className="absolute top-4 right-4">
+                                        <span className="px-3 py-1.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg">
+                                            {sc.courses?.dreyfus_stage}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <CardContent className="p-6 flex-1 flex flex-col bg-gradient-to-b from-white to-slate-50/50">
+                                    <h4 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight uppercase tracking-tight">
+                                        {sc.courses?.title}
+                                    </h4>
+                                    <p className="text-xs text-slate-500 font-bold mb-6 line-clamp-2 italic leading-relaxed">
+                                        {sc.courses?.description ? stripHtml(sc.courses.description) : 'Recommended for your class.'}
+                                    </p>
+
+                                    <Button
+                                        variant={sc.isEnrolled ? "outline" : "default"}
+                                        className={cn(
+                                            "w-full font-black text-[10px] tracking-widest uppercase py-6 rounded-2xl transition-all duration-300",
+                                            sc.isEnrolled
+                                                ? "border-emerald-100 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:border-emerald-200"
+                                                : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-[0_10px_20px_rgba(79,70,229,0.2)] hover:shadow-[0_15px_30px_rgba(79,70,229,0.3)]"
+                                        )}
+                                        disabled={enrollMutation.isPending && enrollMutation.variables === sc.course_id}
+                                        onClick={() => {
+                                            if (sc.isEnrolled) {
+                                                router.push(`/courses/${sc.courses.slug}`);
+                                            } else {
+                                                enrollMutation.mutate(sc.course_id);
+                                            }
+                                        }}
+                                    >
+                                        {enrollMutation.isPending && enrollMutation.variables === sc.course_id ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                        ) : sc.isEnrolled ? (
+                                            <>
+                                                <CheckCircle2 className="mr-2 h-4 w-4" />
+                                                Continue Journey
+                                            </>
+                                        ) : (
+                                            <>
+                                                <PlusCircle className="mr-2 h-4 w-4" />
+                                                Enroll Now
+                                            </>
+                                        )}
+                                    </Button>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+                </div>
+            ))}
         </div>
     );
 }
