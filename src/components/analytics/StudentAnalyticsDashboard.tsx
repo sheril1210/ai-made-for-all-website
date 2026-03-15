@@ -63,7 +63,7 @@ export function StudentAnalyticsDashboard({ userId }: StudentAnalyticsDashboardP
     return <EmptyState />;
   }
 
-  const { summary, activityHistory, assessmentPerformance, recentActivity, dreyfus } = data;
+  const { summary, courseProgress, activityHistory, assessmentPerformance, recentActivity, dreyfus } = data;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
