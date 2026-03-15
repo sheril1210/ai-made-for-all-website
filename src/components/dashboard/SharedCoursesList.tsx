@@ -93,24 +93,34 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
 
 
 
+    console.log('DEBUG: Rendering categories keys:', Object.keys(groupedByTeacher));
+    
     return (
-        <div className="space-y-16 mt-12">
+        <div className="space-y-16 mt-12 pb-24">
             {Object.keys(groupedByTeacher).map((teacherName) => (
-                <div key={teacherName} className="space-y-8 glass-panel p-8 rounded-[3rem] bg-white/40 border border-white/20">
-                    <div className="flex justify-between items-center px-4">
-                        <div className="flex items-center gap-4">
-                            <div className="p-3 bg-indigo-600 rounded-2xl shadow-lg shadow-indigo-200">
-                                <User className="w-6 h-6 text-white" />
+                <div key={teacherName} className="space-y-8 bg-white border-4 border-indigo-600 p-10 rounded-[3rem] shadow-2xl relative overflow-hidden">
+                    {/* Visual accent */}
+                    <div className="absolute top-0 left-0 w-full h-2 bg-indigo-600" />
+                    
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                        <div className="flex items-center gap-6">
+                            <div className="p-4 bg-indigo-600 rounded-3xl shadow-xl shadow-indigo-200 ring-8 ring-indigo-50">
+                                <User className="w-8 h-8 text-white" />
                             </div>
                             <div>
-                                <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Courses Shared by {teacherName}</h2>
-                                <p className="text-sm text-slate-500 font-medium mt-1 italic">Recommended by your instructor</p>
+                                <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+                                    Courses Shared by <span className="text-indigo-600">{teacherName}</span>
+                                </h2>
+                                <p className="text-base text-slate-500 font-bold mt-2 flex items-center gap-2">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                    Instructor Recommended Content
+                                </p>
                             </div>
                         </div>
-                        <div className="hidden lg:block h-px flex-1 mx-12 bg-indigo-100 opacity-30" />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 px-2">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+
 
                         {groupedByTeacher[teacherName].map((sc: any) => (
                             <Card
