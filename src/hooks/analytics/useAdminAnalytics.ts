@@ -63,7 +63,7 @@ export function useAdminPlatformAnalytics() {
       return data;
     },
     staleTime: 5 * 60 * 1000,      // 5 minutes
-    refetchInterval: 5 * 60 * 1000, // Poll every 5 minutes
+    refetchInterval: 5 * 60 * 1000, // Poll every 5 minutes (Story 9.6 requirement)
   });
 }
 
@@ -107,6 +107,7 @@ export interface EngagementMetrics {
   monthly_active_users: number;
   average_session_duration_minutes: number;
   peak_activity_hour: number;
+  weekly_activity_matrix?: number[][]; // [dayOfWeek][hour]
 }
 
 export interface DreyfusDistribution {
@@ -213,12 +214,24 @@ export function useAdminEngagementMetrics() {
       });
       const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
 
+      // Weekly activity heatmap (day x hour)
+      const weeklyMatrix = Array.from({ length: 7 }, () => new Array(24).fill(0));
+      rtaData?.forEach(a => {
+        const date = new Date(a.last_activity_at);
+        const day = date.getDay(); // 0-6 (Sun-Sat)
+        const hour = date.getHours(); // 0-23
+        weeklyMatrix[day][hour]++;
+      });
+
       return {
         daily_active_users: uniqueDaily,
         weekly_active_users: uniqueWeekly,
         monthly_active_users: snapshot?.monthly_active_users || 0,
-        average_session_duration_minutes: Math.round((snapshot?.average_engagement_hours || 0) * 12), // Estimate session from total hours
+        average_session_duration_minutes: snapshot?.average_engagement_hours 
+          ? Math.round(snapshot.average_engagement_hours * 60 / (uniqueDaily || 1))
+          : 0,
         peak_activity_hour: peakHour >= 0 && Math.max(...hourCounts) > 0 ? peakHour : 14,
+        weekly_activity_matrix: weeklyMatrix,
       };
     },
     staleTime: 5 * 60 * 1000,

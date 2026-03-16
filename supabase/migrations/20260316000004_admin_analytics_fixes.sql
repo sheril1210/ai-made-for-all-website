@@ -14,13 +14,13 @@ DROP MATERIALIZED VIEW IF EXISTS course_analytics_snapshot_data CASCADE;
 CREATE MATERIALIZED VIEW course_analytics_snapshot_data AS
 SELECT
   c.id AS course_id,
-  COALESCE(c.title, c.slug, 'Untitled Course') AS course_title,
+  COALESCE(NULLIF(TRIM(c.title), ''), NULLIF(TRIM(c.slug), ''), 'Untitled Course') AS course_title,
   COUNT(DISTINCT e.user_id) FILTER (WHERE e.deleted_at IS NULL) AS total_enrollments,
   COUNT(DISTINCT e.user_id) FILTER (WHERE e.status = 'completed' AND e.deleted_at IS NULL) AS total_completions,
   CASE 
     WHEN COUNT(DISTINCT e.user_id) FILTER (WHERE e.deleted_at IS NULL) > 0 
-    THEN (COUNT(DISTINCT e.user_id) FILTER (WHERE e.status = 'completed' AND e.deleted_at IS NULL)::NUMERIC / 
-          COUNT(DISTINCT e.user_id) FILTER (WHERE e.deleted_at IS NULL)::NUMERIC * 100)
+    THEN ROUND((COUNT(DISTINCT e.user_id) FILTER (WHERE e.status = 'completed' AND e.deleted_at IS NULL)::NUMERIC / 
+          COUNT(DISTINCT e.user_id) FILTER (WHERE e.deleted_at IS NULL)::NUMERIC * 100), 1)
     ELSE 0 
   END AS completion_rate,
   COALESCE(AVG(rta.seconds_spent) FILTER (WHERE rta.modules_completed = (SELECT count(*) FROM modules WHERE course_id = c.id)) / 3600, 0)::INTEGER AS average_time_to_complete_hours,
@@ -36,7 +36,7 @@ SELECT
 FROM courses c
 LEFT JOIN enrollments e ON e.course_id = c.id
 LEFT JOIN real_time_aggregates rta ON rta.course_id = c.id AND rta.user_id = e.user_id
-LEFT JOIN certificates cert ON cert.course_id = c.id
+LEFT JOIN certificates cert ON cert.course_id = c.id AND cert.user_id = e.user_id
 WHERE c.deleted_at IS NULL
 GROUP BY c.id, c.title, c.slug;
 
@@ -78,7 +78,6 @@ WHERE is_admin();
 GRANT SELECT ON platform_analytics_snapshot TO authenticated;
 
 -- 3. Materialized View: dreyfus_advancement_trends
--- Tracks stage advancements over time (e.g., from beginner to intermediate)
 DROP MATERIALIZED VIEW IF EXISTS dreyfus_advancement_trends;
 
 CREATE MATERIALIZED VIEW dreyfus_advancement_trends AS
@@ -108,7 +107,6 @@ CREATE UNIQUE INDEX idx_dat_period_date ON dreyfus_advancement_trends(period_dat
 GRANT SELECT ON dreyfus_advancement_trends TO authenticated;
 
 -- 4. Materialized View: certificate_issuance_trends
--- Tracks certificate issuance over the last 12 months
 DROP MATERIALIZED VIEW IF EXISTS certificate_issuance_trends;
 
 CREATE MATERIALIZED VIEW certificate_issuance_trends AS
@@ -138,7 +136,6 @@ CREATE UNIQUE INDEX idx_cit_period_month ON certificate_issuance_trends(period_m
 GRANT SELECT ON certificate_issuance_trends TO authenticated;
 
 -- 5. RPC: refresh_analytics_now
--- Allows admins to trigger a refresh of all analytics snapshots
 CREATE OR REPLACE FUNCTION refresh_analytics_now()
 RETURNS JSON AS $$
 BEGIN
@@ -158,11 +155,11 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 GRANT EXECUTE ON FUNCTION refresh_analytics_now() TO authenticated;
 
--- 6. Update Refresh Function to include new views
+-- 6. Update Refresh Function to include all critical views
 CREATE OR REPLACE FUNCTION refresh_analytics_snapshots()
 RETURNS VOID AS $$
 BEGIN
-  -- Refresh all concurrently
+  -- Refresh all concurrently where possible (requires unique index)
   REFRESH MATERIALIZED VIEW CONCURRENTLY user_analytics_snapshot_data;
   REFRESH MATERIALIZED VIEW CONCURRENTLY course_analytics_snapshot_data;
   REFRESH MATERIALIZED VIEW CONCURRENTLY class_analytics_snapshot_data;
