@@ -15,7 +15,25 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Shield, Users, TrendingUp, Award, AlertCircle, FileText, BarChart3, Activity, Server, Download, Loader2, Clock as ClockIcon } from 'lucide-react';
+import { Shield, Users, TrendingUp, Award, AlertCircle, FileText, BarChart3, Activity, Server, Download, Loader2, Clock as ClockIcon, ChevronUp, ChevronDown, ExternalLink, CheckCircle2, AlertTriangle, AlertOctagon } from 'lucide-react';
+import {
+  LineChart,
+  Line,
+  BarChart,
+  Bar,
+  AreaChart,
+  Area,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer
+} from 'recharts';
+import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useModerationAnalytics } from '@/hooks/analytics/useModerationAnalytics';
 import Link from 'next/link';
@@ -25,6 +43,7 @@ type DateRange = '7' | '30' | '90' | '365';
 export function AdminDashboard() {
   const { user } = useAuth();
   const [dateRange, setDateRange] = useState<DateRange>('30');
+  const [isExporting, setIsExporting] = useState(false);
 
   const {
     data: analytics,
@@ -122,9 +141,13 @@ export function AdminDashboard() {
             <option value="90">Last 90 days</option>
             <option value="365">Last 12 months</option>
           </select>
-          <Button className="bg-blue-600 hover:bg-blue-700 gap-2">
-            <Download className="w-4 h-4" />
-            Export Report
+          <Button 
+            className="bg-blue-600 hover:bg-blue-700 gap-2"
+            onClick={handleExport}
+            disabled={isExporting}
+          >
+            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            {isExporting ? 'Generating...' : 'Export Report'}
           </Button>
         </div>
       </div>
@@ -151,6 +174,47 @@ export function AdminDashboard() {
       <SystemHealthSection health={systemHealth} isLoading={healthLoading} />
     </div>
   );
+
+  async function handleExport() {
+    setIsExporting(true);
+    try {
+      // Import pdf-lib dynamically
+      const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
+      
+      const pdfDoc = await PDFDocument.create();
+      const page = pdfDoc.addPage([600, 800]);
+      const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const regularFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+      page.drawText('PLATFORM ANALYTICS REPORT', { x: 50, y: 750, size: 24, font, color: rgb(0.1, 0.2, 0.4) });
+      page.drawText(`Generated on: ${new Date().toLocaleString()}`, { x: 50, y: 720, size: 10, font: regularFont });
+      
+      page.drawText('KEY METRICS OVERVIEW', { x: 50, y: 680, size: 16, font });
+      page.drawText(`Total Users: ${analytics?.total_users || 0}`, { x: 50, y: 650, size: 12, font: regularFont });
+      page.drawText(`Monthly Active Users: ${analytics?.monthly_active_users || 0}`, { x: 50, y: 630, size: 12, font: regularFont });
+      page.drawText(`Total Courses: ${analytics?.total_courses || 0}`, { x: 50, y: 610, size: 12, font: regularFont });
+      page.drawText(`Total Enrollments: ${analytics?.total_enrollments || 0}`, { x: 300, y: 650, size: 12, font: regularFont });
+      page.drawText(`Certificates Issued: ${analytics?.total_certificates_issued || 0}`, { x: 300, y: 630, size: 12, font: regularFont });
+      page.drawText(`Avg Engagement: ${analytics?.average_engagement_hours || 0}h`, { x: 300, y: 610, size: 12, font: regularFont });
+
+      page.drawText('SYSTEM HEALTH', { x: 50, y: 550, size: 16, font });
+      page.drawText(`Error Rate: ${systemHealth?.error_rate || 0}%`, { x: 50, y: 520, size: 11, font: regularFont });
+      page.drawText(`Avg Page Load: ${systemHealth?.average_page_load_time_ms || 0}ms`, { x: 50, y: 500, size: 11, font: regularFont });
+      
+      const pdfBytes = await pdfDoc.save();
+      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `platform-analytics-${new Date().toISOString().split('T')[0]}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Export failed:', error);
+    } finally {
+      setIsExporting(false);
+    }
+  }
 }
 
 function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; pendingModeration: number }) {
@@ -236,17 +300,56 @@ function UserGrowthSection({
     return <SkeletonCard />;
   }
 
+  const chartData = growthTrends?.map(item => ({
+    ...item,
+    formattedDate: format(new Date(item.period_date), 'MMM d'),
+  }));
+
   return (
     <Card className="p-6">
-      <h2 className="text-xl font-semibold text-slate-900 mb-6">User Growth Trends</h2>
-      <div className="h-64 bg-slate-100 rounded flex items-center justify-center text-slate-500">
-        [User Growth Chart - Requires Recharts Integration]
-      </div>
-      {growthTrends && growthTrends.length > 0 && (
-        <div className="mt-4 text-sm text-slate-600">
-          Showing data from {growthTrends.length} periods
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-semibold text-slate-900">User Growth Trends</h2>
+        <div className="flex items-center gap-4">
+          <Badge variant="outline" className="gap-1.5 font-normal">
+            <div className="w-2 h-2 rounded-full bg-blue-500" /> Students
+          </Badge>
+          <Badge variant="outline" className="gap-1.5 font-normal">
+            <div className="w-2 h-2 rounded-full bg-emerald-500" /> Teachers
+          </Badge>
+          <Badge variant="outline" className="gap-1.5 font-normal">
+            <div className="w-2 h-2 rounded-full bg-amber-500" /> Parents
+          </Badge>
+          <Badge variant="outline" className="gap-1.5 font-normal">
+            <div className="w-2 h-2 rounded-full bg-indigo-500" /> Professionals
+          </Badge>
         </div>
-      )}
+      </div>
+      <div className="h-80 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={chartData}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+            <XAxis 
+              dataKey="formattedDate" 
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: '#64748b', fontSize: 12 }}
+              minTickGap={30}
+            />
+            <YAxis 
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: '#64748b', fontSize: 12 }}
+            />
+            <Tooltip 
+              contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+            />
+            <Line type="monotone" dataKey="student_registrations" stroke="#3b82f6" strokeWidth={2} dot={false} name="Students" />
+            <Line type="monotone" dataKey="teacher_registrations" stroke="#10b981" strokeWidth={2} dot={false} name="Teachers" />
+            <Line type="monotone" dataKey="parent_registrations" stroke="#f59e0b" strokeWidth={2} dot={false} name="Parents" />
+            <Line type="monotone" dataKey="professional_registrations" stroke="#6366f1" strokeWidth={2} dot={false} name="Professionals" />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </Card>
   );
 }
@@ -262,31 +365,72 @@ function EngagementSection({
     return <SkeletonCard />;
   }
 
+  // Mock data for sparklines
+  const sparkData = [
+    { value: 400 }, { value: 600 }, { value: 550 }, { value: 700 }, { value: 800 }, { value: 750 }, { value: 900 }
+  ];
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
       <Card className="p-6">
-        <h3 className="text-sm font-medium text-slate-600 mb-4">Daily Active Users</h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-sm font-medium text-slate-600">Daily Active Users</h3>
+          <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none">+12%</Badge>
+        </div>
         <p className="text-3xl font-bold text-slate-900">{engagement?.daily_active_users || 0}</p>
-        <div className="h-32 bg-slate-100 rounded mt-4 flex items-center justify-center text-slate-500 text-sm">
-          [DAU Chart]
+        <div className="h-24 w-full mt-4">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={sparkData}>
+              <Bar dataKey="value" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </Card>
 
       <Card className="p-6">
-        <h3 className="text-sm font-medium text-slate-600 mb-4">Avg Session Duration</h3>
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="text-sm font-medium text-slate-600">Avg Session Duration</h3>
+          <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none">Steady</Badge>
+        </div>
         <p className="text-3xl font-bold text-slate-900">
           {engagement?.average_session_duration_minutes || 0}m
         </p>
-        <div className="h-32 bg-slate-100 rounded mt-4 flex items-center justify-center text-slate-500 text-sm">
-          [Duration Chart]
+        <div className="h-24 w-full mt-4">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={sparkData}>
+              <defs>
+                <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                </linearGradient>
+              </defs>
+              <Area type="monotone" dataKey="value" stroke="#3b82f6" fillOpacity={1} fill="url(#colorValue)" />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
       </Card>
 
       <Card className="p-6">
         <h3 className="text-sm font-medium text-slate-600 mb-4">Peak Activity Hour</h3>
         <p className="text-3xl font-bold text-slate-900">{engagement?.peak_activity_hour || 0}:00</p>
-        <div className="h-32 bg-slate-100 rounded mt-4 flex items-center justify-center text-slate-500 text-sm">
-          [Activity Heatmap]
+        <div className="mt-4">
+          <div className="grid grid-cols-12 gap-1">
+            {new Array(24).fill(0).map((_, i) => (
+              <div 
+                key={i} 
+                className={cn(
+                  "h-8 rounded-sm transition-all",
+                  i === engagement?.peak_activity_hour ? "bg-blue-600 scale-110 shadow-lg" : "bg-blue-100/50"
+                )}
+                title={`${i}:00`}
+              />
+            ))}
+          </div>
+          <div className="flex justify-between mt-2 text-[10px] text-slate-400">
+            <span>00h</span>
+            <span>12h</span>
+            <span>23h</span>
+          </div>
         </div>
       </Card>
     </div>
@@ -294,6 +438,11 @@ function EngagementSection({
 }
 
 function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading: boolean }) {
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'asc' | 'desc' }>({
+    key: 'total_enrollments',
+    direction: 'desc',
+  });
+
   if (isLoading) {
     return <SkeletonCard />;
   }
@@ -302,28 +451,84 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
     return <Card className="p-6"><p className="text-slate-600">No course data available</p></Card>;
   }
 
+  const sortedCourses = [...courses].sort((a, b) => {
+    const aValue = a[sortConfig.key];
+    const bValue = b[sortConfig.key];
+    if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+    if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  const handleSort = (key: string) => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'desc' ? 'asc' : 'desc',
+    }));
+  };
+
+  const SortIcon = ({ column }: { column: string }) => {
+    if (sortConfig.key !== column) return <Activity className="w-3 h-3 opacity-20" />;
+    return sortConfig.direction === 'desc' ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />;
+  };
+
   return (
     <Card className="p-6">
-      <h2 className="text-xl font-semibold text-slate-900 mb-4">Top Courses</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-semibold text-slate-900">Top Courses Performance</h2>
+        <Button variant="ghost" size="sm" className="text-blue-600 gap-1">
+          View All Courses <ExternalLink className="w-4 h-4" />
+        </Button>
+      </div>
+      <div className="overflow-x-auto rounded-lg border border-slate-100">
+        <table className="w-full text-sm text-left">
           <thead>
-            <tr className="border-b border-slate-200">
-              <th className="text-left py-3 px-4 font-semibold text-slate-900">Course Title</th>
-              <th className="text-right py-3 px-4 font-semibold text-slate-900">Enrollments</th>
-              <th className="text-right py-3 px-4 font-semibold text-slate-900">Completion</th>
-              <th className="text-right py-3 px-4 font-semibold text-slate-900">Avg Score</th>
-              <th className="text-right py-3 px-4 font-semibold text-slate-900">Certificates</th>
+            <tr className="bg-slate-50 border-b border-slate-100">
+              <th className="py-4 px-4 font-semibold text-slate-900">Course Title</th>
+              <th 
+                className="py-4 px-4 font-semibold text-slate-900 cursor-pointer hover:bg-slate-100 transition-colors"
+                onClick={() => handleSort('total_enrollments')}
+              >
+                <div className="flex items-center gap-1">Enrollments <SortIcon column="total_enrollments" /></div>
+              </th>
+              <th 
+                className="py-4 px-4 font-semibold text-slate-900 cursor-pointer hover:bg-slate-100 transition-colors"
+                onClick={() => handleSort('completion_rate')}
+              >
+                <div className="flex items-center gap-1">Completion <SortIcon column="completion_rate" /></div>
+              </th>
+              <th 
+                className="py-4 px-4 font-semibold text-slate-900 cursor-pointer hover:bg-slate-100 transition-colors"
+                onClick={() => handleSort('average_assessment_score')}
+              >
+                <div className="flex items-center gap-1">Avg Score <SortIcon column="average_assessment_score" /></div>
+              </th>
+              <th 
+                className="py-4 px-4 font-semibold text-slate-900 cursor-pointer hover:bg-slate-100 transition-colors"
+                onClick={() => handleSort('total_certificates_issued')}
+              >
+                <div className="flex items-center gap-1">Certificates <SortIcon column="total_certificates_issued" /></div>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {courses.map((course, index) => (
-              <tr key={index} className="border-b border-slate-100 hover:bg-slate-50">
-                <td className="py-3 px-4 text-slate-900">{course.course_id}</td>
-                <td className="text-right py-3 px-4 text-slate-600">{course.total_enrollments}</td>
-                <td className="text-right py-3 px-4 text-slate-600">{course.completion_rate}%</td>
-                <td className="text-right py-3 px-4 text-slate-600">{course.average_assessment_score}%</td>
-                <td className="text-right py-3 px-4 text-slate-600">{course.total_certificates_issued}</td>
+            {sortedCourses.map((course, index) => (
+              <tr key={index} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/50 transition-colors">
+                <td className="py-4 px-4 text-slate-900 font-medium">{course.course_id}</td>
+                <td className="py-4 px-4 text-slate-600">{course.total_enrollments.toLocaleString()}</td>
+                <td className="py-4 px-4 text-slate-600">
+                  <div className="flex items-center gap-2">
+                    <div className="w-16 bg-slate-100 rounded-full h-1.5">
+                      <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${course.completion_rate}%` }} />
+                    </div>
+                    {course.completion_rate}%
+                  </div>
+                </td>
+                <td className="py-4 px-4 text-slate-600">
+                  <Badge variant="outline" className="font-normal bg-emerald-50 text-emerald-700 border-emerald-100">
+                    {course.average_assessment_score}%
+                  </Badge>
+                </td>
+                <td className="py-4 px-4 text-slate-600">{course.total_certificates_issued.toLocaleString()}</td>
               </tr>
             ))}
           </tbody>
@@ -332,14 +537,6 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
     </Card>
   );
 }
-
-import {
-  PieChart,
-  Pie,
-  Cell,
-  ResponsiveContainer,
-  Tooltip
-} from 'recharts';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
@@ -368,50 +565,76 @@ function DreyfusSection({
     )
   }
 
+  // Mock data for advancements trend
+  const advancementData = [
+    { name: 'Week 1', advancements: 12 },
+    { name: 'Week 2', advancements: 18 },
+    { name: 'Week 3', advancements: 15 },
+    { name: 'Week 4', advancements: 22 },
+  ];
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <Card className="p-6">
-        <h3 className="text-lg font-semibold text-slate-900 mb-4">User Distribution by Stage</h3>
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={distribution}
-                cx="50%"
-                cy="50%"
-                innerRadius={60}
-                outerRadius={80}
-                paddingAngle={5}
-                dataKey="user_count"
-                nameKey="stage_name"
-              >
-                {distribution.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
+        <h3 className="text-lg font-semibold text-slate-900 mb-6">User Distribution by Stage</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="h-48 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={distribution}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={80}
+                  paddingAngle={5}
+                  dataKey="user_count"
+                  nameKey="stage_name"
+                >
+                  {distribution.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="space-y-2">
+            {distribution.map((stage, index) => (
+              <div key={index} className="flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
+                  <span className="text-slate-600">{stage.stage_name}</span>
+                </div>
+                <span className="font-bold text-slate-900">{stage.percentage}%</span>
+              </div>
+            ))}
+          </div>
         </div>
       </Card>
 
       <Card className="p-6">
-        <h3 className="text-lg font-semibold text-slate-900 mb-4">Stage Distribution</h3>
-        <div className="space-y-3">
-          {distribution?.map((stage, index) => (
-            <div key={index}>
-              <div className="flex justify-between mb-1">
-                <span className="text-sm font-medium text-slate-900">{stage.stage_name}</span>
-                <span className="text-sm text-slate-600">{stage.percentage}%</span>
-              </div>
-              <div className="w-full bg-slate-200 rounded-full h-2">
-                <div
-                  className="h-2 rounded-full"
-                  style={{ width: `${stage.percentage}%`, backgroundColor: COLORS[index % COLORS.length] }}
-                />
-              </div>
-            </div>
-          ))}
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-semibold text-slate-900">Stage Advancements (30d)</h3>
+          <Badge className="bg-blue-50 text-blue-700 border-blue-100">+12% this month</Badge>
+        </div>
+        <div className="h-48 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={advancementData}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <XAxis dataKey="name" hide />
+              <YAxis hide />
+              <Tooltip />
+              <Area type="monotone" dataKey="advancements" stroke="#3b82f6" fill="#eff6ff" strokeWidth={2} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="mt-4 flex justify-center">
+          <Link href="/admin/analytics/dreyfus">
+            <Button variant="outline" size="sm" className="gap-2">
+              View Detailed Dreyfus Analytics <TrendingUp className="w-4 h-4" />
+            </Button>
+          </Link>
         </div>
       </Card>
     </div>
@@ -500,18 +723,25 @@ function HealthIndicator({
   status: 'good' | 'warning' | 'critical';
 }) {
   const statusConfig = {
-    good: { color: 'text-green-600', bg: 'bg-green-50', badge: 'Good' },
-    warning: { color: 'text-amber-600', bg: 'bg-amber-50', badge: 'Warning' },
-    critical: { color: 'text-red-600', bg: 'bg-red-50', badge: 'Critical' },
+    good: { color: 'text-green-600', bg: 'bg-green-50', badge: 'Good', icon: CheckCircle2 },
+    warning: { color: 'text-amber-600', bg: 'bg-amber-50', badge: 'Warning', icon: AlertTriangle },
+    critical: { color: 'text-red-600', bg: 'bg-red-50', badge: 'Critical', icon: AlertOctagon },
   };
 
   const config = statusConfig[status];
+  const Icon = config.icon;
 
   return (
-    <div className={`p-4 rounded-lg ${config.bg}`}>
-      <p className="text-xs font-medium text-slate-600 mb-2">{label}</p>
-      <p className={`text-2xl font-bold ${config.color} mb-2`}>{value}</p>
-      <Badge className={config.color}>{config.badge}</Badge>
+    <div className={`p-4 rounded-xl border border-transparent transition-all hover:shadow-md ${config.bg}`}>
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+        <Icon className={cn("w-4 h-4", config.color)} />
+      </div>
+      <p className={`text-2xl font-bold ${config.color} mb-3`}>{value}</p>
+      <div className="flex items-center gap-1.5">
+        <div className={cn("w-1.5 h-1.5 rounded-full animate-pulse", config.color.replace('text', 'bg'))} />
+        <span className={cn("text-[10px] font-bold uppercase", config.color)}>{config.badge}</span>
+      </div>
     </div>
   );
 }

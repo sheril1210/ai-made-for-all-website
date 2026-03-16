@@ -187,17 +187,30 @@ export function useAdminEngagementMetrics() {
       // Get engagement metrics from snapshot
       const { data: snapshot } = await supabase
         .from('platform_analytics_snapshot')
-        .select('monthly_active_users')
+        .select('monthly_active_users, average_engagement_hours')
         .order('snapshot_date', { ascending: false })
         .limit(1)
         .single();
+
+      // Get peak activity hour from RTA (simplified for now)
+      const { data: hta } = await supabase
+        .from('real_time_aggregates')
+        .select('last_activity_at')
+        .limit(100);
+
+      const hourCounts = new Array(24).fill(0);
+      hta?.forEach(a => {
+        const hour = new Date(a.last_activity_at).getHours();
+        hourCounts[hour]++;
+      });
+      const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
 
       return {
         daily_active_users: dailyActive?.length || 0,
         weekly_active_users: weeklyActive?.length || 0,
         monthly_active_users: snapshot?.monthly_active_users || 0,
-        average_session_duration_minutes: 42, // TODO: Calculate from session logs
-        peak_activity_hour: 14, // TODO: Calculate from activity logs
+        average_session_duration_minutes: Math.round((snapshot?.average_engagement_hours || 0) * 12), // Estimate session from total hours
+        peak_activity_hour: peakHour >= 0 ? peakHour : 14,
       };
     },
     staleTime: 60 * 1000,
@@ -236,13 +249,13 @@ export function useAdminAssessmentMetrics() {
   return useQuery<AssessmentMetrics>({
     queryKey: ['admin-assessment-metrics'],
     queryFn: async () => {
-      const { data: assessments } = await supabase
-        .from('user_assessments')
-        .select('score, passed')
+      const { data: assessments, error } = await supabase
+        .from('student_assessment_attempts')
+        .select('score, passed, user_id, assessment_id')
         .not('score', 'is', null)
         .is('deleted_at', null);
 
-      if (!assessments || assessments.length === 0) {
+      if (error || !assessments || assessments.length === 0) {
         return {
           platform_average_score: 0,
           pass_rate: 0,
@@ -256,10 +269,19 @@ export function useAdminAssessmentMetrics() {
       const passedAssessments = assessments.filter(a => a.passed).length;
       const avgScore = assessments.reduce((sum, a) => sum + (a.score || 0), 0) / totalAssessments;
 
+      // Calculate retry rate: percentage of (user, assessment) pairs with > 1 attempt
+      const attemptsMap = new Map<string, number>();
+      assessments.forEach(a => {
+        const key = `${a.user_id}-${a.assessment_id}`;
+        attemptsMap.set(key, (attemptsMap.get(key) || 0) + 1);
+      });
+      const retriedCount = Array.from(attemptsMap.values()).filter(count => count > 1).length;
+      const totalPairs = attemptsMap.size;
+
       return {
         platform_average_score: Math.round(avgScore),
         pass_rate: Math.round((passedAssessments / totalAssessments) * 100),
-        retry_rate: 25, // TODO: Calculate from assessment attempts
+        retry_rate: totalPairs > 0 ? Math.round((retriedCount / totalPairs) * 100) : 0,
         total_assessments: totalAssessments,
         passed_assessments: passedAssessments,
       };
