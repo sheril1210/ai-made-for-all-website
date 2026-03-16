@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
-import { getTeacherClassById } from '@/lib/db/teacher';
+import { createSessionClient } from '@/lib/supabase/server';
 import { ClassAnalyticsDashboard } from '@/components/teacher/analytics/ClassAnalyticsDashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
@@ -14,11 +14,18 @@ interface ClassAnalyticsPageProps {
 
 export default async function ClassAnalyticsPage({ params }: ClassAnalyticsPageProps) {
   const classId = params.id;
+  const supabase = createSessionClient();
   
-  // Fetch class details to verify exists and get name
-  const { data: classData, error } = await getTeacherClassById(classId);
+  // Fetch class details to verify exists and get name using server client
+  const { data: classData, error } = await supabase
+    .from('teacher_classes')
+    .select('class_name')
+    .eq('id', classId)
+    .is('deleted_at', null)
+    .single();
   
   if (error || !classData) {
+    console.error('Error fetching class for analytics:', error);
     notFound();
   }
 
