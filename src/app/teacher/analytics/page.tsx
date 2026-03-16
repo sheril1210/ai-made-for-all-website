@@ -39,8 +39,8 @@ export default async function TeacherAnalyticsOverviewPage() {
                 {classes && classes.length > 0 ? (
                     classes.map((cls: any) => (
                         <Card key={cls.id} className="group overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md">
-                            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-indigo-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                            <CardHeader>
+                            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-indigo-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                            <CardHeader className="relative z-10">
                                 <div className="flex items-center justify-between">
                                     <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
                                         <BarChart2 className="h-5 w-5 text-blue-600 dark:text-blue-400" />
@@ -57,7 +57,7 @@ export default async function TeacherAnalyticsOverviewPage() {
                                     Class-wide performance insights
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="relative z-10">
                                 <Button asChild className="w-full mt-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-sm">
                                     <Link href={`/teacher/classes/${cls.id}/analytics`} className="flex items-center justify-center gap-2">
                                         View Insights
