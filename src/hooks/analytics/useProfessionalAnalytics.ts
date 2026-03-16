@@ -2,8 +2,8 @@
  * Professional Analytics Hook (Layer 1: Real-Time Aggregates)
  *
  * Data Source: real_time_aggregates (trigger-based updates)
- * Polling Frequency: 15 seconds
- * Target Latency: ≤20 seconds from activity to dashboard update
+ * Polling Frequency: 5 seconds
+ * Target Latency: ≤10 seconds from activity to dashboard update
  *
  * Use Cases:
  * - Professional personal analytics dashboard
@@ -139,8 +139,8 @@ export function useProfessionalAnalytics(userId: string) {
         latest_activity_at: latestActivity,
       };
     },
-    staleTime: 10 * 1000,
-    refetchInterval: 10 * 1000,
+    staleTime: 5 * 1000,
+    refetchInterval: 5 * 1000,
     refetchOnWindowFocus: false,
     enabled: !!userId,
   });
@@ -157,8 +157,6 @@ export function useProfessionalSkillProgress(userId: string) {
     queryKey: ['professional-skill-progress', userId],
     queryFn: async () => {
       // Get enrolled courses with their tags
-      // Fetch enrollments with related course tags for skill extraction
-      // Story 9.5: Support skill progress tracking for completed courses (FR75)
       const { data: enrollments, error: enrollmentError } = await supabase
           .from('enrollments')
           .select(`
@@ -194,25 +192,34 @@ export function useProfessionalSkillProgress(userId: string) {
         // Story 9.5: Use 100% if status is completed, even if aggregates are lagging
         const progress = enrollment.status === 'completed'
           ? 100
-          : aggregates?.find(a => a.course_id === course.id)?.current_progress_percentage || 0;
+          : aggregates?.find(a => a.course_id === course.id)?.current_progress_percentage || enrollment.progress_percentage || 0;
 
-        // Extract skills from course tags or course_metadata.skills (Story 9.5 fallback)
+        // Extract skills from course tags or course_metadata.skills
         const tags = course.tags || [];
         const metadataSkills = course.course_metadata?.skills || [];
-        const uniqueSkills = Array.from(new Set([...tags, ...metadataSkills]));
+        const combinedSkills = [...tags, ...metadataSkills];
+        
+        // De-duplicate case-insensitively and trim
+        const uniqueSkills = Array.from(new Set(
+          combinedSkills.map(s => s.trim().toLowerCase())
+        )).map(s => {
+          // Find original casing if possible, or title case
+          return combinedSkills.find(orig => orig.trim().toLowerCase() === s)?.trim() || 
+                 s.charAt(0).toUpperCase() + s.slice(1);
+        });
 
-        uniqueSkills.forEach((skillName: any) => {
-          const skill = skillName as string;
-          if (!skillMap.has(skill)) {
-            skillMap.set(skill, {
+        uniqueSkills.forEach((skill: string) => {
+          const key = skill.toLowerCase();
+          if (!skillMap.has(key)) {
+            skillMap.set(key, {
               skill_name: skill,
-              skill_category: course.course_metadata?.category || 'AI',
+              skill_category: course.course_metadata?.category || 'AI Fundamentals',
               proficiency_level: getProficiencyLevel(progress),
               percentage_complete: progress,
               courses_related_count: 1,
             });
           } else {
-            const existingSkill = skillMap.get(skill)!;
+            const existingSkill = skillMap.get(key)!;
             existingSkill.courses_related_count += 1;
             existingSkill.percentage_complete = Math.max(existingSkill.percentage_complete, progress);
             existingSkill.proficiency_level = getProficiencyLevel(existingSkill.percentage_complete);
@@ -222,8 +229,8 @@ export function useProfessionalSkillProgress(userId: string) {
 
       return Array.from(skillMap.values());
     },
-    staleTime: 10 * 1000,
-    refetchInterval: 10 * 1000,
+    staleTime: 5 * 1000,
+    refetchInterval: 5 * 1000,
     enabled: !!userId,
   });
 }
@@ -265,8 +272,8 @@ export function useProfessionalCertificates(userId: string) {
           certificate_number: cert.certificate_number,
       }));
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 5 * 1000,
+    refetchInterval: 5 * 1000,
     enabled: !!userId,
   });
 }
@@ -315,7 +322,7 @@ export function useProfessionalLearningTrajectory(userId: string) {
       (certificates || []).forEach((cert: any) => {
         events.push({
           event_type: 'certificate_earned',
-          event_date: cert.issued_date,
+          event_date: (cert as any).issued_date,
           course_title: cert.courses?.title || 'Course',
           description: `Certificate: ${cert.courses?.title || 'Course'}`,
           milestone_type: 'certificate_earned',
@@ -344,8 +351,8 @@ export function useProfessionalLearningTrajectory(userId: string) {
         (a, b) => new Date(b.event_date).getTime() - new Date(a.event_date).getTime()
       );
     },
-    staleTime: 10 * 1000,
-    refetchInterval: 10 * 1000,
+    staleTime: 5 * 1000,
+    refetchInterval: 5 * 1000,
     enabled: !!userId,
   });
 }
@@ -384,7 +391,6 @@ export function useProfessionalRecommendations(userId: string) {
       const nextDreyfusStage = getNextDreyfusStage(currentStage);
 
       // Fetch course recommendations
-      // Story 9.5: Filter out courses already enrolled or completed
       const { data: completedEnrollments } = await supabase
           .from('enrollments')
           .select('course_id')
@@ -398,17 +404,17 @@ export function useProfessionalRecommendations(userId: string) {
           .select('id, title, slug, description, tags, course_metadata, dreyfus_stage, status, created_by')
           .eq('status', 'published')
           .is('deleted_at', null)
-          .not('created_by', 'is', null); // Only show courses created by someone (admins)
+          .not('created_by', 'is', null);
 
       if (error) throw error;
 
-      // Filter by stage (case-insensitive) and exclude enrolled (Story 9.5)
+      // Filter by stage (case-insensitive) and exclude enrolled
       let filtered = (data || []).filter(course =>
         course.dreyfus_stage?.toLowerCase() === nextDreyfusStage.toLowerCase() &&
         !excludedCourseIds.includes(course.id)
       );
 
-      // Fallback: If no courses for next stage, show courses for current stage (Story 9.5 Robustness)
+      // Fallback: If no courses for next stage, show courses for current stage
       if (filtered.length === 0) {
         filtered = (data || []).filter(course =>
           course.dreyfus_stage?.toLowerCase() === currentStage.toLowerCase() &&
@@ -427,8 +433,8 @@ export function useProfessionalRecommendations(userId: string) {
               target_dreyfus_stage: course.dreyfus_stage
           }));
     },
-    staleTime: 10 * 1000,
-    refetchInterval: 10 * 1000,
+    staleTime: 5 * 1000,
+    refetchInterval: 5 * 1000,
     enabled: !!userId,
   });
 }
@@ -452,3 +458,4 @@ function getNextDreyfusStage(currentStage: string): string {
   const currentIndex = stages.findIndex(s => s.toLowerCase() === currentStage.toLowerCase());
   return currentIndex !== -1 && currentIndex < stages.length - 1 ? stages[currentIndex + 1] : stages[stages.length - 1];
 }
+

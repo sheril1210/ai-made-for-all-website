@@ -1,0 +1,36 @@
+[
+  {
+    "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+    "title": "Fundamentals of AI",
+    "slug": "fundamentals-of-ai",
+    "description": "<h1><h1><h1><h2><ol><li>The Fundamentals of Artificial Intelligence course provides a strong foundation in understanding how AI works and how it is transforming industries today. This course explains AI concepts in a simple and practical way, making it ideal for students, professionals, and beginners who want to start their AI journey.\n\nYou will learn what Artificial Intelligence is, how machines can think and learn, and the difference between AI, Machine Learning, and Deep Learning. The course also covers basic data concepts, algorithms, and how AI systems make decisions.\n\nIn addition, you will explore real-world applications of AI in healthcare, education, finance, business, and daily life. Ethical considerations, limitations of AI, and future career opportunities in the AI field are also discussed.</li></ol></h2></h1></h1></h1>",
+    "short_description": "The Fundamentals of AI course introduces the core concepts of Artificial Intelligence.",
+    "dreyfus_stage": "beginner",
+    "age_group": [
+      "14-17"
+    ],
+    "region": [
+      "India"
+    ],
+    "thumbnail_url": "https://kxbckhnufifkdcjxfjlz.supabase.co/storage/v1/object/public/course-thumbnails/ai-brain-1767167871674-c0ljg5vl.jpg",
+    "status": "published",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "published_at": "2026-01-14T09:56:51.384+00:00",
+    "created_at": "2025-12-30T14:57:15.531403+00:00",
+    "updated_at": "2026-03-16T15:17:39.450647+00:00",
+    "deleted_at": null,
+    "tags": [
+      "AI Ethics",
+      "Prompt Engineering",
+      "Generative AI Overview"
+    ],
+    "course_metadata": {
+      "skills": [
+        "AI Ethics",
+        "Prompt Engineering",
+        "Generative AI Overview"
+      ],
+      "category": "AI Fundamentals"
+    }
+  }
+]
