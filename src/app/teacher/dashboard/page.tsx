@@ -388,7 +388,7 @@ function ClassCardWidget({ classCard }: { classCard: any }) {
             </Link>
           </Button>
           <Button variant="ghost" size="icon" className="h-11 w-11 rounded-2xl hover:bg-indigo-50 text-indigo-400 hover:text-indigo-600" asChild>
-            <Link href={`/teacher/analytics/class/${classCard.id}`}>
+            <Link href={`/teacher/classes/${classCard.id}/analytics`}>
               <TrendingUp className="h-5 w-5" />
             </Link>
           </Button>

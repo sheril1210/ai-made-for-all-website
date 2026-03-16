@@ -1,22 +1,11 @@
-/**
- * Teacher Analytics Hook (Hybrid: Layer 1 + Layer 2)
- *
- * Data Source: mv_teacher_class_summary (5-min refresh) + real_time_aggregates for live activity
- * Polling Frequency: 30 seconds
- * Target Latency: 5 minutes (acceptable for class-wide metrics)
- *
- * Use Cases:
- * - Teacher class dashboard
- * - Class performance reports
- * - At-risk student alerts
- * - "Students online now" widget
- *
- * @see docs/architecture/analytics/realtime-architecture.md
- * @see docs/architecture/enforcement/analytics-hook-enforcement.md
- */
-
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { 
+  getClassOverview, 
+  getClassTrends, 
+  getClassCoursePerformance, 
+  getClassStudentPerformance 
+} from '@/lib/actions/teacher-analytics';
 
 export interface TeacherClassAnalytics {
   class_id: string;
@@ -91,5 +80,53 @@ export function useTeacherStudentActivity(classId: string) {
     },
     staleTime: 30 * 1000,
     refetchInterval: 30 * 1000,
+  });
+}
+
+/**
+ * Fetch detailed overview metrics for a specific class
+ */
+export function useDetailedClassAnalytics(classId: string) {
+  return useQuery({
+    queryKey: ['class-detailed-analytics', classId],
+    queryFn: () => getClassOverview(classId),
+    refetchInterval: 60 * 1000, // Poll every 60 seconds (AR37)
+    enabled: !!classId,
+  });
+}
+
+/**
+ * Fetch enrollment and completion trends for a class
+ */
+export function useClassTrends(classId: string, days: number = 30) {
+  return useQuery({
+    queryKey: ['class-trends', classId, days],
+    queryFn: () => getClassTrends(classId, days),
+    refetchInterval: 60 * 1000,
+    enabled: !!classId,
+  });
+}
+
+/**
+ * Fetch course-level performance for a class
+ */
+export function useClassCoursePerformance(classId: string) {
+  return useQuery({
+    queryKey: ['class-course-performance', classId],
+    queryFn: () => getClassCoursePerformance(classId),
+    refetchInterval: 60 * 1000,
+    enabled: !!classId,
+  });
+}
+
+/**
+ * Fetch comprehensive student performance for a class
+ */
+export function useClassStudentPerformance(classId: string) {
+  return useQuery({
+    queryKey: ['class-student-performance', classId],
+    queryFn: () => getClassStudentPerformance(classId),
+    refetchInterval: 60 * 1000,
+    enabled: !!classId,
   });
 }
