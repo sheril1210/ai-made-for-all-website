@@ -1,0 +1,11 @@
+Admin role ID: c36fc405-d32a-4141-881a-da49731571aa
+Admin user IDs: ["d2642c93-1b04-4556-aa8d-726419afcbde","c3783380-abc3-4da1-84c8-fd1b9de3be04","c7f6dccb-fdb6-4a0f-a1f3-6037d0ba2ebf"]
+
+Courses:
+- introduction to AI (Slug: introduction-to-ai), Created By: null, Status: published, ID: 4d8bd705-5d73-44d5-825c-847c8c669b3a
+- Data Science (Slug: data-science), Created By: null, Status: published, ID: 429724f9-48e2-4b26-80b5-0f393afb3f1a
+- Unsupervised Learning Fundamentals (Slug: unsupervised-learning-fundamentals), Created By: null, Status: published, ID: 2f10e7f7-7d71-4915-bd00-3265ff0f8afc
+- Neural Networks (Slug: neural-networks), Created By: null, Status: published, ID: 9cd046ec-f81b-4acd-b664-e1c03f02a87d
+- Fundamentals of AI (Slug: fundamentals-of-ai), Created By: null, Status: published, ID: a6333cbc-a538-4f54-8f18-7ba87d61a8b8
+- Machine Learning Algorithms (Slug: machine-learning-algorithms), Created By: null, Status: published, ID: d997fd5a-6617-4844-89c7-36b3d9e12cba
+- Model Performance Issues (Slug: model-performance-issues), Created By: null, Status: published, ID: 6bd4252a-346d-41c3-8d7d-ed862ff4c2c9

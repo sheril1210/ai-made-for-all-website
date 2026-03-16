@@ -139,8 +139,8 @@ export function useProfessionalAnalytics(userId: string) {
         latest_activity_at: latestActivity,
       };
     },
-    staleTime: 30 * 1000,
-    refetchInterval: 30 * 1000,
+    staleTime: 10 * 1000,
+    refetchInterval: 10 * 1000,
     refetchOnWindowFocus: false,
     enabled: !!userId,
   });
@@ -222,8 +222,8 @@ export function useProfessionalSkillProgress(userId: string) {
 
       return Array.from(skillMap.values());
     },
-    staleTime: 30 * 1000,
-    refetchInterval: 30 * 1000,
+    staleTime: 10 * 1000,
+    refetchInterval: 10 * 1000,
     enabled: !!userId,
   });
 }
@@ -344,8 +344,8 @@ export function useProfessionalLearningTrajectory(userId: string) {
         (a, b) => new Date(b.event_date).getTime() - new Date(a.event_date).getTime()
       );
     },
-    staleTime: 30 * 1000,
-    refetchInterval: 30 * 1000,
+    staleTime: 10 * 1000,
+    refetchInterval: 10 * 1000,
     enabled: !!userId,
   });
 }
@@ -395,9 +395,10 @@ export function useProfessionalRecommendations(userId: string) {
 
       const { data, error } = await supabase
           .from('courses')
-          .select('id, title, slug, description, tags, course_metadata, dreyfus_stage, status')
+          .select('id, title, slug, description, tags, course_metadata, dreyfus_stage, status, created_by')
           .eq('status', 'published')
-          .is('deleted_at', null);
+          .is('deleted_at', null)
+          .not('created_by', 'is', null); // Only show courses created by someone (admins)
 
       if (error) throw error;
 
@@ -426,8 +427,8 @@ export function useProfessionalRecommendations(userId: string) {
               target_dreyfus_stage: course.dreyfus_stage
           }));
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 10 * 1000,
+    refetchInterval: 10 * 1000,
     enabled: !!userId,
   });
 }
