@@ -202,9 +202,6 @@ function LoginForm() {
       } else if (primaryRole === 'admin') {
         console.log('[DEBUG] Redirecting to admin users');
         window.location.replace('/admin/users');
-      } else if (primaryRole === 'professional') {
-        console.log('[DEBUG] Redirecting to analytics');
-        window.location.replace('/my-learning/analytics');
       } else {
         console.log('Redirecting to dashboard (default)');
         window.location.replace('/dashboard');

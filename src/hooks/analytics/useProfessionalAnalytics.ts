@@ -190,23 +190,31 @@ export function useProfessionalSkillProgress(userId: string) {
 
       (enrollments || []).forEach((enrollment: any) => {
         const course = enrollment.courses;
-        const progress = aggregates?.find(a => a.course_id === course.id)?.current_progress_percentage || 0;
+        // Story 9.5: Use 100% if status is completed, even if aggregates are lagging
+        const progress = enrollment.status === 'completed'
+          ? 100
+          : aggregates?.find(a => a.course_id === course.id)?.current_progress_percentage || 0;
 
-        // Extract skills from course tags
+        // Extract skills from course tags or course_metadata.skills (Story 9.5 fallback)
         const tags = course.tags || [];
-        tags.forEach((tag: string) => {
-          if (!skillMap.has(tag)) {
-            skillMap.set(tag, {
-              skill_name: tag,
+        const metadataSkills = course.course_metadata?.skills || [];
+        const uniqueSkills = Array.from(new Set([...tags, ...metadataSkills]));
+
+        uniqueSkills.forEach((skillName: any) => {
+          const skill = skillName as string;
+          if (!skillMap.has(skill)) {
+            skillMap.set(skill, {
+              skill_name: skill,
               skill_category: course.course_metadata?.category || 'AI',
               proficiency_level: getProficiencyLevel(progress),
               percentage_complete: progress,
               courses_related_count: 1,
             });
           } else {
-            const skill = skillMap.get(tag)!;
-            skill.courses_related_count += 1;
-            skill.percentage_complete = Math.max(skill.percentage_complete, progress);
+            const existingSkill = skillMap.get(skill)!;
+            existingSkill.courses_related_count += 1;
+            existingSkill.percentage_complete = Math.max(existingSkill.percentage_complete, progress);
+            existingSkill.proficiency_level = getProficiencyLevel(existingSkill.percentage_complete);
           }
         });
       });
@@ -386,24 +394,35 @@ export function useProfessionalRecommendations(userId: string) {
 
       const { data, error } = await supabase
           .from('courses')
-          .select('id, title, slug, description, course_metadata, dreyfus_stage')
+          .select('id, title, slug, description, course_metadata, dreyfus_stage, status')
           .eq('status', 'published')
-          .eq('dreyfus_stage', nextDreyfusStage.toLowerCase()) // Ensure case-insensitive match
           .is('deleted_at', null);
 
       if (error) throw error;
 
-      // Filter out already enrolled courses and format
-      return (data || [])
-          .filter(course => !excludedCourseIds.includes(course.id))
+      // Filter by stage (case-insensitive) and exclude enrolled (Story 9.5)
+      let filtered = (data || []).filter(course =>
+        course.dreyfus_stage?.toLowerCase() === nextDreyfusStage.toLowerCase() &&
+        !excludedCourseIds.includes(course.id)
+      );
+
+      // Fallback: If no courses for next stage, show courses for current stage (Story 9.5 Robustness)
+      if (filtered.length === 0) {
+        filtered = (data || []).filter(course =>
+          course.dreyfus_stage?.toLowerCase() === currentStage.toLowerCase() &&
+          !excludedCourseIds.includes(course.id)
+        );
+      }
+
+      return filtered
           .slice(0, 3)
           .map((course: any) => ({
               course_id: course.id,
               course_title: course.title,
               course_slug: course.slug,
               course_description: course.description || '',
-              recommendation_reason: `Targeting your next stage: ${nextDreyfusStage}`,
-              target_dreyfus_stage: nextDreyfusStage
+              recommendation_reason: `Recommended for your ${course.dreyfus_stage} journey`,
+              target_dreyfus_stage: course.dreyfus_stage
           }));
     },
     staleTime: 60 * 1000,
