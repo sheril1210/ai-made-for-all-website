@@ -1,0 +1,14 @@
+{
+  "courses": {
+    "error": "TypeError: fetch failed"
+  },
+  "modules": {
+    "error": "TypeError: fetch failed"
+  },
+  "lessons": {
+    "error": "TypeError: fetch failed"
+  },
+  "enrollments": {
+    "error": "TypeError: fetch failed"
+  }
+}

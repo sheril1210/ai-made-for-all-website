@@ -1,0 +1,46 @@
+{
+  "data": [
+    {
+      "id": "4d8bd705-5d73-44d5-825c-847c8c669b3a",
+      "title": "introduction to AI",
+      "dreyfus_stage": "intermediate",
+      "status": "published"
+    },
+    {
+      "id": "429724f9-48e2-4b26-80b5-0f393afb3f1a",
+      "title": "Data Science",
+      "dreyfus_stage": "proficient",
+      "status": "published"
+    },
+    {
+      "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "title": "Fundamentals of AI",
+      "dreyfus_stage": "beginner",
+      "status": "published"
+    },
+    {
+      "id": "2f10e7f7-7d71-4915-bd00-3265ff0f8afc",
+      "title": "Unsupervised Learning Fundamentals",
+      "dreyfus_stage": "intermediate",
+      "status": "published"
+    },
+    {
+      "id": "d997fd5a-6617-4844-89c7-36b3d9e12cba",
+      "title": "Machine Learning Algorithms",
+      "dreyfus_stage": "competent",
+      "status": "published"
+    },
+    {
+      "id": "6bd4252a-346d-41c3-8d7d-ed862ff4c2c9",
+      "title": "Model Performance Issues",
+      "dreyfus_stage": "competent",
+      "status": "published"
+    },
+    {
+      "id": "9cd046ec-f81b-4acd-b664-e1c03f02a87d",
+      "title": "Neural Networks",
+      "dreyfus_stage": "proficient",
+      "status": "published"
+    }
+  ]
+}
