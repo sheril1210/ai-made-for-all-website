@@ -163,7 +163,7 @@ function LoginForm() {
       if (isAdmin) {
         window.location.replace('/admin/users');
       } else if (isProfessional) {
-        window.location.replace('/my-learning/analytics');
+        window.location.replace('/my-learning');
       } else if (primaryRole === 'student') {
         if (profile.account_status === 'pending_age_verification') {
           console.log('[DEBUG] Redirecting to age-verification');

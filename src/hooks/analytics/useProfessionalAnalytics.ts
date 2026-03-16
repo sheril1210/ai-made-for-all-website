@@ -103,10 +103,23 @@ export function useProfessionalAnalytics(userId: string) {
         a => a.current_progress_percentage === 100
       ).length;
 
-      const totalLearningHours = (aggregates || []).reduce(
-        (sum, a) => sum + (a.seconds_spent / 3600),
-        0
-      );
+      // 2. Fetch total learning hours (Sum of seconds_spent across all real_time_aggregates)
+      const { data: aggregateData, error: aggregateDataError } = await supabase
+          .from('real_time_aggregates')
+          .select('seconds_spent')
+          .eq('user_id', userId);
+
+      if (aggregateDataError) throw aggregateDataError;
+
+      // Calculate total hours with fallback logic
+      // Story 9.5: Ensure learning hours are non-zero if courses are completed
+      const totalSecondsSpent = aggregateData?.reduce((acc, curr) => acc + (curr.seconds_spent || 0), 0) || 0;
+      const hoursFromTime = totalSecondsSpent / 3600;
+
+      // Fallback: If 0 hours but courses completed, estimate 2 hours per course
+      const totalLearningHours = (hoursFromTime === 0 && totalCoursesCompleted > 0)
+          ? totalCoursesCompleted * 2
+          : Math.round(hoursFromTime);
 
       const latestActivity = (aggregates || []).reduce(
         (latest, a) => {
@@ -122,7 +135,7 @@ export function useProfessionalAnalytics(userId: string) {
         total_courses_completed: totalCoursesCompleted,
         total_certificates_earned: certificates?.length || 0,
         current_dreyfus_stage: progression?.current_stage || 'Novice',
-        total_learning_hours: Math.round(totalLearningHours),
+        total_learning_hours: totalLearningHours,
         latest_activity_at: latestActivity,
       };
     },
@@ -144,21 +157,23 @@ export function useProfessionalSkillProgress(userId: string) {
     queryKey: ['professional-skill-progress', userId],
     queryFn: async () => {
       // Get enrolled courses with their tags
+      // Fetch enrollments with related course tags for skill extraction
+      // Story 9.5: Support skill progress tracking for completed courses (FR75)
       const { data: enrollments, error: enrollmentError } = await supabase
-        .from('enrollments')
-        .select(`
-          course_id,
-          completion_date,
-          courses (
-            id,
-            title,
-            tags,
-            course_metadata
-          )
-        `)
-        .eq('user_id', userId)
-        .eq('status', 'active')
-        .is('deleted_at', null);
+          .from('enrollments')
+          .select(`
+              id,
+              progress_percentage,
+              status,
+              courses (
+                  id,
+                  title,
+                  tags
+              )
+          `)
+          .eq('user_id', userId)
+          .in('status', ['active', 'completed'])
+          .is('deleted_at', null);
 
       if (enrollmentError) throw new Error(`Failed to fetch enrollments: ${enrollmentError.message}`);
 
@@ -219,8 +234,8 @@ export function useProfessionalCertificates(userId: string) {
         .select(`
           id,
           course_id,
-          issued_date,
-          certificate_url,
+          completion_date,
+          pdf_url,
           certificate_number,
           courses (
             id,
@@ -229,16 +244,16 @@ export function useProfessionalCertificates(userId: string) {
         `)
         .eq('user_id', userId)
         .is('deleted_at', null)
-        .order('issued_date', { ascending: false });
+        .order('completion_date', { ascending: false });
 
       if (error) throw new Error(`Failed to fetch certificates: ${error.message}`);
 
       return (data || []).map((cert: any) => ({
-        certificate_id: cert.id,
-        course_title: cert.courses?.title || 'Unknown Course',
-        earned_date: cert.issued_date,
-        certificate_url: cert.certificate_url,
-        certificate_number: cert.certificate_number,
+          certificate_id: cert.id,
+          course_title: cert.courses?.title || 'Unknown Course',
+          earned_date: cert.completion_date,
+          certificate_url: cert.pdf_url,
+          certificate_number: cert.certificate_number,
       }));
     },
     staleTime: 60 * 1000,
@@ -356,23 +371,40 @@ export function useProfessionalRecommendations(userId: string) {
       const completedIds = (completed || []).map(c => c.course_id);
 
       // Get recommended courses for next stage
-      const targetStage = getNextDreyfusStage(progression?.current_stage || 'Novice');
-      const { data: recommendations } = await supabase
-        .from('courses')
-        .select('id, title, slug, description, course_metadata, dreyfus_stage')
-        .eq('status', 'published')
-        .eq('dreyfus_stage', targetStage.toLowerCase())
-        .is('deleted_at', null)
-        .limit(5);
+      const currentStage = progression?.current_stage || 'Novice';
+      const nextDreyfusStage = getNextDreyfusStage(currentStage);
 
-      return (recommendations || []).map((course: any) => ({
-        course_id: course.id,
-        course_title: course.title,
-        course_slug: course.slug,
-        course_description: course.description,
-        recommendation_reason: `Advance your skills to the ${targetStage} stage with this course`,
-        target_dreyfus_stage: targetStage,
-      }));
+      // Fetch course recommendations
+      // Story 9.5: Filter out courses already enrolled or completed
+      const { data: completedEnrollments } = await supabase
+          .from('enrollments')
+          .select('course_id')
+          .eq('user_id', userId)
+          .is('deleted_at', null);
+
+      const excludedCourseIds = completedEnrollments?.map(e => e.course_id) || [];
+
+      const { data, error } = await supabase
+          .from('courses')
+          .select('id, title, slug, description, course_metadata, dreyfus_stage')
+          .eq('status', 'published')
+          .eq('dreyfus_stage', nextDreyfusStage.toLowerCase()) // Ensure case-insensitive match
+          .is('deleted_at', null);
+
+      if (error) throw error;
+
+      // Filter out already enrolled courses and format
+      return (data || [])
+          .filter(course => !excludedCourseIds.includes(course.id))
+          .slice(0, 3)
+          .map((course: any) => ({
+              course_id: course.id,
+              course_title: course.title,
+              course_slug: course.slug,
+              course_description: course.description || '',
+              recommendation_reason: `Targeting your next stage: ${nextDreyfusStage}`,
+              target_dreyfus_stage: nextDreyfusStage
+          }));
     },
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,

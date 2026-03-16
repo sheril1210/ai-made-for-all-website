@@ -64,7 +64,7 @@ export function ProfessionalDashboard() {
 
   if (analyticsLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4" role="status">
         <Loader2 className="w-12 h-12 animate-spin text-slate-400" />
         <p className="text-slate-500 font-medium animate-pulse">Loading professional analytics...</p>
       </div>

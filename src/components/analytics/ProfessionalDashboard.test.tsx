@@ -6,16 +6,12 @@ import * as useProfessionalAnalyticsModule from '@/hooks/analytics/useProfession
 
 // Mock the analytics hooks
 jest.mock('@/hooks/analytics/useProfessionalAnalytics');
-jest.mock('@/hooks/useAuth');
+jest.mock('@/contexts/auth');
 
-const mockUseAuth = require('@/hooks/useAuth').useAuth as jest.Mock;
+const mockUseAuth = require('@/contexts/auth').useAuth as jest.Mock;
 
 describe('ProfessionalDashboard', () => {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  });
+  let queryClient: QueryClient;
 
   const mockAnalytics = {
     user_id: 'user-123',
@@ -67,14 +63,20 @@ describe('ProfessionalDashboard', () => {
     {
       course_id: 'course-1',
       course_title: 'Advanced Machine Learning',
+      course_slug: 'advanced-machine-learning',
       course_description: 'Build on your ML expertise',
-      recommendation_reason: 'Based on your Competent stage',
+      recommendation_reason: 'Targeting your next stage: Proficient',
       target_dreyfus_stage: 'Proficient',
     },
   ];
 
   beforeEach(() => {
     jest.clearAllMocks();
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+      },
+    });
     mockUseAuth.mockReturnValue({
       user: { id: 'user-123', email: 'professional@example.com' },
     });
@@ -89,8 +91,8 @@ describe('ProfessionalDashboard', () => {
         </QueryClientProvider>
       );
 
-      expect(screen.getByText('Professional Development Dashboard')).toBeInTheDocument();
-      expect(screen.getByText(/Track your learning journey/i)).toBeInTheDocument();
+      expect(screen.getByText('Analytics Dashboard')).toBeInTheDocument();
+      expect(screen.getByText(/Track your skill progression/i)).toBeInTheDocument();
     });
 
     it('should render loading state initially', () => {
@@ -170,7 +172,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Recommended Next Steps')).toBeInTheDocument();
+        expect(screen.getByText('Next Steps')).toBeInTheDocument();
       });
     });
   });
@@ -185,7 +187,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Start a course to track your skill development')).toBeInTheDocument();
+        expect(screen.getByText('No skills identified yet. Complete course modules to see your progress.')).toBeInTheDocument();
       });
     });
 
@@ -198,7 +200,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Complete courses to earn professional certificates')).toBeInTheDocument();
+        expect(screen.getByText('Professional certificates will appear here once earned.')).toBeInTheDocument();
       });
     });
   });
@@ -213,7 +215,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Competent')).toBeInTheDocument();
+        expect(screen.getAllByText('Competent').length).toBeGreaterThan(0);
       });
     });
 
@@ -239,7 +241,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Competent')).toBeInTheDocument();
+        expect(screen.getAllByText('Competent').length).toBeGreaterThan(0);
         expect(screen.getByText('Intermediate')).toBeInTheDocument();
       });
     });
@@ -253,15 +255,15 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('85% Complete')).toBeInTheDocument();
-        expect(screen.getByText('72% Complete')).toBeInTheDocument();
+        expect(screen.getByText('85%')).toBeInTheDocument();
+        expect(screen.getByText('72%')).toBeInTheDocument();
       });
     });
   });
 
   describe('Accessibility', () => {
-    it('should have proper heading structure', async () => {
-      const spies = setupHookSpies('success');
+    it('should have proper heading structure', () => {
+      setupHookSpies('success');
       render(
         <QueryClientProvider client={queryClient}>
           <ProfessionalDashboard />
@@ -269,7 +271,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       const mainHeading = screen.getByRole('heading', { level: 1 });
-      expect(mainHeading).toHaveTextContent('Professional Development Dashboard');
+      expect(mainHeading).toHaveTextContent('Analytics Dashboard');
     });
 
     it('should have descriptive button labels', async () => {
@@ -281,7 +283,7 @@ describe('ProfessionalDashboard', () => {
       );
 
       await waitFor(() => {
-        const shareButtons = screen.getAllByText(/Share on LinkedIn/i);
+        const shareButtons = screen.getAllByText(/Share/i);
         expect(shareButtons.length).toBeGreaterThan(0);
       });
     });

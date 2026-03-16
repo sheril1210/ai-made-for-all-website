@@ -45,7 +45,7 @@ export default function DashboardRouter() {
       if (isAdmin) {
         router.push('/admin/courses');
       } else if (isProfessional) {
-        router.push('/my-learning/analytics');
+        router.push('/my-learning');
       } else if (primaryRole === 'student') {
         router.push('/dashboard/student');
       }

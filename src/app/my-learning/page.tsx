@@ -20,12 +20,12 @@ export default async function MyLearningPage() {
         .is('deleted_at', null);
 
     const roles = roleData?.map((r: any) => r.roles?.name) || [];
-    const isProfessional = roles.includes('professional');
-    const isStudent = roles.includes('student');
+    // const isProfessional = roles.includes('professional');
+    // const isStudent = roles.includes('student');
 
-    if (isProfessional) {
-        redirect('/my-learning/analytics');
-    }
+    // if (isProfessional) {
+    //     redirect('/my-learning/analytics');
+    // }
 
     // If student or no specific role, show the learning page instead of redirecting to dashboard
     return (

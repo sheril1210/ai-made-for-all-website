@@ -70,6 +70,9 @@ export function Navbar() {
                     <Link href="/dashboard" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">Dashboard</Link>
                     <Link href="/courses" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">Courses</Link>
                     <Link href="/my-learning" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">My Learning</Link>
+                    {profile?.role?.toLowerCase() === 'professional' && (
+                        <Link href="/my-learning/analytics" className="text-sm font-black text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-widest">My Development</Link>
+                    )}
                     {profile?.role === 'admin' && (
                         <Link href="/admin/courses" className="text-sm font-black text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-widest border-l border-slate-200 pl-8">Admin Panel</Link>
                     )}
@@ -117,6 +120,14 @@ export function Navbar() {
                                         <span>Profile</span>
                                     </Link>
                                 </DropdownMenuItem>
+                                {profile?.role?.toLowerCase() === 'professional' && (
+                                    <DropdownMenuItem asChild>
+                                        <Link href="/my-learning/analytics" className="cursor-pointer w-full flex items-center">
+                                            <Shield className="mr-2 h-4 w-4" />
+                                            <span>My Development</span>
+                                        </Link>
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem asChild>
                                     <Link href="/my-learning/certificates" className="cursor-pointer w-full flex items-center">
                                         <Award className="mr-2 h-4 w-4" />
@@ -193,6 +204,15 @@ export function Navbar() {
                         >
                             My Learning
                         </Link>
+                        {profile?.role?.toLowerCase() === 'professional' && (
+                            <Link
+                                href="/my-learning/analytics"
+                                className="text-2xl font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-colors"
+                                onClick={() => setIsMobileMenuOpen(false)}
+                            >
+                                My Development
+                            </Link>
+                        )}
                         {profile?.role === 'admin' && (
                             <Link
                                 href="/admin/courses"
