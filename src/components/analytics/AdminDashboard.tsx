@@ -163,7 +163,14 @@ export function AdminDashboard() {
       <div className="flex items-center justify-between">
         <div className="space-y-2">
           <h1 className="text-3xl font-bold text-slate-900">Platform Analytics Dashboard</h1>
-          <p className="text-slate-600">Monitor platform health, user engagement, and KPIs</p>
+          <div className="flex items-center gap-3">
+            <p className="text-slate-600">Monitor platform health, user engagement, and KPIs</p>
+            {analytics?.snapshot_date && (
+              <Badge variant="secondary" className="font-normal text-[10px] bg-slate-100 text-slate-500 border-none">
+                Last updated: {format(new Date(analytics.snapshot_date), 'MMM d, HH:mm')}
+              </Badge>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <Link href="/admin/moderation">
@@ -219,7 +226,11 @@ export function AdminDashboard() {
       <KeyMetricsOverview analytics={analytics!} pendingModeration={pendingModerationCount} />
 
       {/* Section 2: User Growth Trends */}
-      <UserGrowthSection growthTrends={growthTrends} isLoading={growthLoading} />
+      <UserGrowthSection 
+        growthTrends={growthTrends} 
+        isLoading={growthLoading} 
+        onRefresh={handleManualRefresh}
+      />
 
       {/* Section 3: Engagement Metrics */}
       <EngagementSection engagement={engagement} isLoading={engagementLoading} />
@@ -403,9 +414,11 @@ function MetricCard({
 function UserGrowthSection({
   growthTrends,
   isLoading,
+  onRefresh,
 }: {
   growthTrends?: any[];
   isLoading: boolean;
+  onRefresh: () => Promise<void>;
 }) {
   if (isLoading) {
     return <SkeletonCard />;
@@ -438,10 +451,22 @@ function UserGrowthSection({
       <div className="h-80 w-full relative">
         {(!chartData || chartData.length === 0) ? (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-50/50 rounded-lg border-2 border-dashed border-slate-200">
-            <div className="text-center">
-              <BarChart3 className="w-12 h-12 text-slate-300 mx-auto mb-2" />
-              <p className="text-slate-500 font-medium">No growth data available for this period</p>
-              <p className="text-slate-400 text-sm">New registrations will appear here once processed</p>
+            <div className="text-center p-6">
+              <div className="bg-white p-3 rounded-full shadow-sm w-fit mx-auto mb-4">
+                <BarChart3 className="w-8 h-8 text-slate-300" />
+              </div>
+              <p className="text-slate-600 font-semibold">No growth data available yet</p>
+              <p className="text-slate-400 text-sm max-w-[280px] mx-auto mt-1">
+                Trends are calculated daily. New registrations will appear here after the next scheduled update.
+              </p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="mt-4 text-xs h-8"
+                onClick={onRefresh}
+              >
+                Trigger Manual Refresh
+              </Button>
             </div>
           </div>
         ) : (
