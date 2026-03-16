@@ -249,8 +249,8 @@ export const AssessmentAnalyticsDashboard: React.FC<AssessmentAnalyticsDashboard
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             {strugglingStudents.map((student: any) => (
                                 <div key={student.user_id} className="bg-white/80 dark:bg-slate-900/80 p-3 rounded-md shadow-sm flex items-center justify-between border border-orange-100 dark:border-orange-900/20">
-                                    <div className="text-xs font-medium truncate max-w-[120px]">UID: {student.user_id.split('-')[0]}...</div>
-                                    <div className="text-xs font-bold text-orange-600">{student.averageScore}%</div>
+                                    <div className="text-sm font-medium truncate pr-2">{student.student_name}</div>
+                                    <div className="text-sm font-bold text-orange-600">{student.averageScore}%</div>
                                 </div>
                             ))}
                         </div>
@@ -261,7 +261,7 @@ export const AssessmentAnalyticsDashboard: React.FC<AssessmentAnalyticsDashboard
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-slate-50/50 dark:bg-slate-800/50">
-                      <TableHead>Student (ID)</TableHead>
+                      <TableHead>Student</TableHead>
                       <TableHead className="text-center">Avg Score</TableHead>
                       <TableHead className="text-center">Completed</TableHead>
                       <TableHead className="text-center">Failed</TableHead>
@@ -270,7 +270,12 @@ export const AssessmentAnalyticsDashboard: React.FC<AssessmentAnalyticsDashboard
                   <TableBody>
                     {studentPerformance.map((student: any) => (
                       <TableRow key={student.user_id} className="hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 transition-colors">
-                        <TableCell className="font-mono text-xs">{student.user_id}</TableCell>
+                        <TableCell className="font-medium">
+                            <div className="flex flex-col">
+                                <span>{student.student_name}</span>
+                                <span className="text-[10px] text-muted-foreground font-mono">{student.user_id}</span>
+                            </div>
+                        </TableCell>
                         <TableCell className="text-center font-bold text-blue-600">
                             {student.averageScore}%
                         </TableCell>

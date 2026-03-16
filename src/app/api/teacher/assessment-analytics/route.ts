@@ -159,20 +159,33 @@ export async function GET(request: NextRequest) {
       })
     )
 
-    // Calculate aggregated student performance
+    // Calculate aggregated student performance with profiles
     const { data: allAttempts, error: allAttError } = await supabase
       .from('student_assessment_attempts')
-      .select('user_id, score, passed')
+      .select(`
+        user_id, 
+        score, 
+        passed,
+        profiles!inner (
+          full_name
+        )
+      `)
       .in('assessment_id', assessmentIds)
       .is('deleted_at', null)
 
     if (allAttError) throw allAttError
 
-    const userStatsMap: Record<string, { totalScore: number, count: number, failed: number, gradedCount: number }> = {}
+    const userStatsMap: Record<string, { name: string, totalScore: number, count: number, failed: number, gradedCount: number }> = {}
     
-    allAttempts?.forEach(a => {
+    allAttempts?.forEach((a: any) => {
         if (!userStatsMap[a.user_id]) {
-            userStatsMap[a.user_id] = { totalScore: 0, count: 0, failed: 0, gradedCount: 0 }
+            userStatsMap[a.user_id] = { 
+              name: a.profiles?.full_name || 'Unknown Student',
+              totalScore: 0, 
+              count: 0, 
+              failed: 0, 
+              gradedCount: 0 
+            }
         }
         userStatsMap[a.user_id].count += 1
         if (a.score !== null) {
@@ -184,6 +197,7 @@ export async function GET(request: NextRequest) {
 
     const studentPerformance = Object.entries(userStatsMap).map(([userId, stats]) => ({
         user_id: userId,
+        student_name: stats.name,
         averageScore: stats.gradedCount > 0 ? Math.round(stats.totalScore / stats.gradedCount) : 0,
         assessmentsCompleted: stats.count,
         failedAttempts: stats.failed,
