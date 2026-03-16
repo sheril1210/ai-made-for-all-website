@@ -168,7 +168,8 @@ export function useProfessionalSkillProgress(userId: string) {
               courses (
                   id,
                   title,
-                  tags
+                  tags,
+                  course_metadata
               )
           `)
           .eq('user_id', userId)
@@ -394,7 +395,7 @@ export function useProfessionalRecommendations(userId: string) {
 
       const { data, error } = await supabase
           .from('courses')
-          .select('id, title, slug, description, course_metadata, dreyfus_stage, status')
+          .select('id, title, slug, description, tags, course_metadata, dreyfus_stage, status')
           .eq('status', 'published')
           .is('deleted_at', null);
 
@@ -446,7 +447,7 @@ function getProficiencyLevel(percentage: number): string {
  * Helper: Get next Dreyfus stage
  */
 function getNextDreyfusStage(currentStage: string): string {
-  const stages = ['Novice', 'Beginner', 'Intermediate', 'Competent', 'Proficient'];
-  const currentIndex = stages.indexOf(currentStage);
-  return currentIndex < stages.length - 1 ? stages[currentIndex + 1] : stages[stages.length - 1];
+  const stages = ['Novice', 'Beginner', 'Intermediate', 'Competent', 'Proficient', 'Expert'];
+  const currentIndex = stages.findIndex(s => s.toLowerCase() === currentStage.toLowerCase());
+  return currentIndex !== -1 && currentIndex < stages.length - 1 ? stages[currentIndex + 1] : stages[stages.length - 1];
 }
