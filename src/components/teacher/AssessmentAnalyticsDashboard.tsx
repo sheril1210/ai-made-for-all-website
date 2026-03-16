@@ -1,12 +1,31 @@
-/**
- * Assessment Analytics Dashboard Component
- * Story 5.11: Assessment Analytics Dashboard for Teachers
- */
-
-'use client'
+"use client"
 
 import React, { useEffect, useState } from 'react'
-import Link from 'next/link'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { 
+    BarChart3, 
+    Users, 
+    FileText, 
+    TrendingUp, 
+    CheckCircle, 
+    AlertCircle,
+    ChevronRight,
+    Loader2,
+    Search
+} from "lucide-react"
+import { QuestionLevelAnalysis } from "./analytics/QuestionLevelAnalysis"
 
 interface AnalyticsData {
   overallPerformance: {
@@ -27,21 +46,17 @@ export const AssessmentAnalyticsDashboard: React.FC<AssessmentAnalyticsDashboard
   courseId,
 }) => {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null)
-  const [activeTab, setActiveTab] = useState<'overview' | 'questions' | 'students'>('overview')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(null)
+  const [isAnalysisOpen, setIsAnalysisOpen] = useState(false)
 
   useEffect(() => {
     const loadAnalytics = async () => {
       try {
         setLoading(true)
         const response = await fetch(
-          `/api/teacher/assessment-analytics?courseId=${courseId}`,
-          {
-            headers: {
-              'x-user-id': 'current-user-id',
-            },
-          }
+          `/api/teacher/assessment-analytics?courseId=${courseId}`
         )
 
         if (!response.ok) {
@@ -61,248 +76,229 @@ export const AssessmentAnalyticsDashboard: React.FC<AssessmentAnalyticsDashboard
   }, [courseId])
 
   if (loading) {
-    return <div className="text-center py-8">Loading analytics...</div>
+    return (
+        <div className="flex flex-col items-center justify-center py-20 gap-4">
+            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            <p className="text-muted-foreground animate-pulse">Gathering insights...</p>
+        </div>
+    )
   }
 
   if (error) {
-    return <div className="text-center py-8 text-red-600">{error}</div>
+    return (
+        <Card className="border-destructive/50 bg-destructive/5">
+            <CardContent className="flex flex-col items-center py-10 gap-2">
+                <AlertCircle className="h-10 w-10 text-destructive" />
+                <p className="text-destructive font-medium">{error}</p>
+                <Button variant="outline" onClick={() => window.location.reload()} className="mt-4">
+                    Try Again
+                </Button>
+            </CardContent>
+        </Card>
+    )
   }
 
   if (!analytics) {
-    return <div className="text-center py-8">No analytics available</div>
+    return (
+        <div className="text-center py-20 text-muted-foreground">
+            No analytics data available for this course yet.
+        </div>
+    )
   }
 
+  const { overallPerformance, studentPerformance, strugglingStudents } = analytics
+
   return (
-    <div className="bg-white rounded-lg shadow-lg p-8">
-      <h1 className="text-3xl font-bold mb-6">Assessment Analytics</h1>
-
-      {/* Tabs */}
-      <div className="flex gap-4 mb-6 border-b">
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`px-4 py-2 font-semibold ${
-            activeTab === 'overview'
-              ? 'text-blue-600 border-b-2 border-blue-600'
-              : 'text-gray-600'
-          }`}
-        >
-          Dashboard
-        </button>
-        <button
-          onClick={() => setActiveTab('questions')}
-          className={`px-4 py-2 font-semibold ${
-            activeTab === 'questions'
-              ? 'text-blue-600 border-b-2 border-blue-600'
-              : 'text-gray-600'
-          }`}
-        >
-          Question Analysis
-        </button>
-        <button
-          onClick={() => setActiveTab('students')}
-          className={`px-4 py-2 font-semibold ${
-            activeTab === 'students'
-              ? 'text-blue-600 border-b-2 border-blue-600'
-              : 'text-gray-600'
-          }`}
-        >
-          Student Performance
-        </button>
+    <div className="space-y-8 animate-in fade-in duration-700">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+            Assessment Analytics
+        </h1>
+        <p className="text-muted-foreground">
+            Detailed performance breakdown for all assessments in this course.
+        </p>
       </div>
 
-      {/* Overview Tab */}
-      {activeTab === 'overview' && (
-        <div className="space-y-8">
-          {/* Key Metrics */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="bg-blue-50 p-6 rounded-lg">
-              <p className="text-gray-600 font-semibold mb-2">Pass Rate</p>
-              <p className="text-4xl font-bold text-blue-600">
-                {analytics.overallPerformance.averagePassRate}%
-              </p>
-            </div>
-            <div className="bg-green-50 p-6 rounded-lg">
-              <p className="text-gray-600 font-semibold mb-2">Assessments Graded</p>
-              <p className="text-4xl font-bold text-green-600">
-                {analytics.overallPerformance.totalAssessmentsTaken}
-              </p>
-            </div>
-            <div className="bg-orange-50 p-6 rounded-lg">
-              <p className="text-gray-600 font-semibold mb-2">Pending Review</p>
-              <p className="text-4xl font-bold text-orange-600">
-                {analytics.overallPerformance.pendingGradingCount}
-              </p>
-            </div>
-          </div>
+      {/* Quick Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card className="border-none shadow-md bg-white/50 dark:bg-slate-900/50 backdrop-blur-md relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/10 to-indigo-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <CardHeader className="pb-2 relative z-10">
+                <CardDescription className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-emerald-500" />
+                    Overall Pass Rate
+                </CardDescription>
+                <CardTitle className="text-4xl font-bold text-blue-600 dark:text-blue-400">
+                    {overallPerformance.averagePassRate}%
+                </CardTitle>
+            </CardHeader>
+        </Card>
 
-          {/* Assessment Breakdown */}
-          <div>
-            <h2 className="text-2xl font-bold mb-4">Assessment Breakdown</h2>
-            <div className="border rounded-lg overflow-hidden">
-              <table className="w-full">
-                <thead className="bg-gray-100">
-                  <tr>
-                    <th className="px-6 py-3 text-left font-semibold">Assessment</th>
-                    <th className="px-6 py-3 text-left font-semibold">Avg Score</th>
-                    <th className="px-6 py-3 text-left font-semibold">Pass Rate</th>
-                    <th className="px-6 py-3 text-left font-semibold">Attempts</th>
-                    <th className="px-6 py-3 text-left font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {analytics.overallPerformance.assessmentBreakdown.map(assessment => (
-                    <tr key={assessment.assessment_id} className="border-t">
-                      <td className="px-6 py-3">{assessment.title}</td>
-                      <td className="px-6 py-3 font-semibold">{assessment.averageScore}%</td>
-                      <td className="px-6 py-3 font-semibold">{assessment.passRate}%</td>
-                      <td className="px-6 py-3">{assessment.attemptCount}</td>
-                      <td className="px-6 py-3">
-                        <Link
-                          href={`/teacher/analytics/assessments/${assessment.assessment_id}/details`}
-                          className="text-blue-600 hover:underline"
-                        >
-                          Analysis
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+        <Card className="border-none shadow-md bg-white/50 dark:bg-slate-900/50 backdrop-blur-md relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-teal-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <CardHeader className="pb-2 relative z-10">
+                <CardDescription className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-blue-500" />
+                    Total Attempts
+                </CardDescription>
+                <CardTitle className="text-4xl font-bold text-emerald-600 dark:text-emerald-400">
+                    {overallPerformance.totalAssessmentsTaken}
+                </CardTitle>
+            </CardHeader>
+        </Card>
 
-      {/* Questions Tab */}
-      {activeTab === 'questions' && (
-        <div>
-          <h2 className="text-2xl font-bold mb-4">Question-Level Analysis</h2>
-          <p className="text-gray-600 mb-6">
-            Sort by: Lowest Success Rate (showing most difficult first)
-          </p>
+        <Card className="border-none shadow-md bg-white/50 dark:bg-slate-900/50 backdrop-blur-md relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-orange-500/10 to-red-500/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+            <CardHeader className="pb-2 relative z-10">
+                <CardDescription className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-orange-500" />
+                    Struggling Students
+                </CardDescription>
+                <CardTitle className="text-4xl font-bold text-orange-600 dark:text-orange-400">
+                    {strugglingStudents.length}
+                </CardTitle>
+            </CardHeader>
+        </Card>
+      </div>
 
-          <div className="space-y-4">
-            {analytics.overallPerformance.assessmentBreakdown.map(assessment =>
-              assessment.questionAnalytics.map((q: any) => (
-                <div
-                  key={q.question_id}
-                  className="border rounded-lg p-4"
-                >
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <p className="font-semibold">{q.questionText}</p>
-                      <p className="text-sm text-gray-600">
-                        Type: {q.questionType} • Points: {q.points}
-                      </p>
-                    </div>
-                  </div>
+      <Tabs defaultValue="assessments" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-6">
+          <TabsTrigger value="assessments" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" /> Assessments
+          </TabsTrigger>
+          <TabsTrigger value="students" className="flex items-center gap-2">
+            <Users className="h-4 w-4" /> Students
+          </TabsTrigger>
+        </TabsList>
 
-                  <div className="bg-gray-50 p-3 rounded mb-3">
-                    <p className="text-sm font-semibold">Average Score: {q.averageScore}%</p>
-                    <p className="text-sm text-gray-600">
-                      Success Rate: {q.successRate}% of students got {'>'} 70%
-                    </p>
-                  </div>
-
-                  {q.successRate < 50 && (
-                    <div className="bg-yellow-50 p-3 rounded border border-yellow-200">
-                      <p className="text-sm text-yellow-800 font-semibold">
-                        ⚠ This question was challenging for most students
-                      </p>
-                      <p className="text-sm text-yellow-700 mt-1">
-                        💡 Consider: Revisit this topic in next lecture
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Student Performance Tab */}
-      {activeTab === 'students' && (
-        <div>
-          <h2 className="text-2xl font-bold mb-4">Student Performance</h2>
-
-          {/* Struggling Students */}
-          {analytics.strugglingStudents.length > 0 && (
-            <div className="mb-8">
-              <h3 className="text-xl font-bold mb-4 text-orange-600">
-                Struggling Students {'<'} 70% average
-              </h3>
-              <div className="space-y-4">
-                {analytics.strugglingStudents.map(student => (
-                  <div
-                    key={student.user_id}
-                    className="border rounded-lg p-4 bg-orange-50"
-                  >
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <p className="font-semibold">{student.user_id}</p>
-                        <p className="text-sm text-gray-600">
-                          Average: {student.averageScore}% • Completed: {student.assessmentsCompleted} •
-                          Failed: {student.failedAttempts}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700">
-                        View Profile
-                      </button>
-                      <button className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700">
-                        Send Message
-                      </button>
-                    </div>
-                  </div>
-                ))}
+        <TabsContent value="assessments" className="space-y-6">
+          <Card className="border-none shadow-lg bg-white/50 dark:bg-slate-900/50 backdrop-blur-md">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-blue-600" />
+                Assessment Breakdown
+              </CardTitle>
+              <CardDescription>Performance metrics across all assessments in this course</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 dark:bg-slate-800/50">
+                      <TableHead>Assessment</TableHead>
+                      <TableHead className="text-center">Avg. Score</TableHead>
+                      <TableHead className="text-center">Pass Rate</TableHead>
+                      <TableHead className="text-center">Attempts</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {overallPerformance.assessmentBreakdown.map((assessment: any) => (
+                      <TableRow key={assessment.assessment_id} className="hover:bg-blue-50/30 dark:hover:bg-blue-900/10 transition-colors">
+                        <TableCell className="font-medium">{assessment.title}</TableCell>
+                        <TableCell className="text-center">
+                            <div className="flex flex-col items-center gap-1">
+                                <span className={`font-semibold ${assessment.averageScore >= 70 ? 'text-emerald-600' : 'text-orange-600'}`}>
+                                    {assessment.averageScore}%
+                                </span>
+                                <Progress value={assessment.averageScore} className="h-1 w-16" />
+                            </div>
+                        </TableCell>
+                        <TableCell className="text-center font-medium">
+                            {assessment.passRate}%
+                        </TableCell>
+                        <TableCell className="text-center">{assessment.attemptCount}</TableCell>
+                        <TableCell className="text-right">
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-100/50 gap-1"
+                            onClick={() => {
+                                setSelectedAssessmentId(assessment.assessment_id)
+                                setIsAnalysisOpen(true)
+                            }}
+                          >
+                            Analysis <ChevronRight className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
-            </div>
-          )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-          {/* All Student Performance Table */}
-          <div className="border rounded-lg overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-gray-100">
-                <tr>
-                  <th className="px-6 py-3 text-left font-semibold">Student</th>
-                  <th className="px-6 py-3 text-left font-semibold">Avg Score</th>
-                  <th className="px-6 py-3 text-left font-semibold">Completed</th>
-                  <th className="px-6 py-3 text-left font-semibold">Failed</th>
-                  <th className="px-6 py-3 text-left font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {analytics.studentPerformance.map(student => (
-                  <tr key={student.user_id} className="border-t">
-                    <td className="px-6 py-3">{student.user_id}</td>
-                    <td className="px-6 py-3 font-semibold">{student.averageScore}%</td>
-                    <td className="px-6 py-3">{student.assessmentsCompleted}</td>
-                    <td className="px-6 py-3">{student.failedAttempts}</td>
-                    <td className="px-6 py-3">
-                      <button className="text-blue-600 hover:underline text-sm">
-                        View Profile
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        <TabsContent value="students" className="space-y-6">
+          <Card className="border-none shadow-lg bg-white/50 dark:bg-slate-900/50 backdrop-blur-md">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-indigo-600" />
+                Student Performance
+              </CardTitle>
+              <CardDescription>Individual summary of student efforts in this course</CardDescription>
+            </CardHeader>
+            <CardContent>
+                {strugglingStudents.length > 0 && (
+                    <div className="mb-8 p-4 rounded-lg bg-orange-50 border border-orange-100 dark:bg-orange-950/20 dark:border-orange-900/30">
+                        <h4 className="text-sm font-semibold text-orange-800 dark:text-orange-400 flex items-center gap-2 mb-3">
+                            <AlertCircle className="h-4 w-4" />
+                            Attention Needed ({strugglingStudents.length})
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {strugglingStudents.map((student: any) => (
+                                <div key={student.user_id} className="bg-white/80 dark:bg-slate-900/80 p-3 rounded-md shadow-sm flex items-center justify-between border border-orange-100 dark:border-orange-900/20">
+                                    <div className="text-xs font-medium truncate max-w-[120px]">UID: {student.user_id.split('-')[0]}...</div>
+                                    <div className="text-xs font-bold text-orange-600">{student.averageScore}%</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
-      {/* Export Button */}
-      <div className="mt-8 flex gap-4">
-        <button className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
-          Export Report
-        </button>
-        <button className="px-6 py-2 bg-gray-300 text-gray-700 rounded hover:bg-gray-400">
-          Close
-        </button>
-      </div>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50 dark:bg-slate-800/50">
+                      <TableHead>Student (ID)</TableHead>
+                      <TableHead className="text-center">Avg Score</TableHead>
+                      <TableHead className="text-center">Completed</TableHead>
+                      <TableHead className="text-center">Failed</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {studentPerformance.map((student: any) => (
+                      <TableRow key={student.user_id} className="hover:bg-indigo-50/30 dark:hover:bg-indigo-900/10 transition-colors">
+                        <TableCell className="font-mono text-xs">{student.user_id}</TableCell>
+                        <TableCell className="text-center font-bold text-blue-600">
+                            {student.averageScore}%
+                        </TableCell>
+                        <TableCell className="text-center">{student.assessmentsCompleted}</TableCell>
+                        <TableCell className="text-center font-semibold text-red-500">
+                            {student.failedAttempts}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={isAnalysisOpen} onOpenChange={setIsAnalysisOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto border-none shadow-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl">
+            <DialogTitle className="sr-only">Detailed Question Analysis</DialogTitle>
+            {selectedAssessmentId && (
+                <QuestionLevelAnalysis 
+                    assessmentId={selectedAssessmentId} 
+                    onClose={() => setIsAnalysisOpen(false)} 
+                />
+            )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
