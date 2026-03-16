@@ -26,34 +26,22 @@ export async function getClassOverview(classId: string) {
       // Fallback to manual aggregation if view fails
     }
 
-    // 2. Get average assessment score for the class
-    const { data: students } = await supabase
-      .from('teacher_class_students')
-      .select('student_id')
-      .eq('class_id', classId)
-      .is('deleted_at', null);
-
-    const studentIds = (students || []).map((s: { student_id: string }) => s.student_id);
-
-    let avgScore = 0;
-    if (studentIds.length > 0) {
-      const { data: attempts } = await supabase
-        .from('student_assessment_attempts')
-        .select('score')
-        .in('user_id', studentIds)
-        .eq('passed', true)
-        .is('deleted_at', null);
-
-      if (attempts && (attempts as any[]).length > 0) {
-        avgScore = Math.round((attempts as any[]).reduce((acc: number, curr: { score: number }) => acc + (curr.score || 0), 0) / (attempts as any[]).length);
-      }
-    }
+    // 2. Get students in the class
+    const studentPerformance = await getClassStudentPerformance(classId);
+    
+    // 3. Calculate average score and at-risk count
+    const totalWithScores = studentPerformance.filter(s => s.courses_enrolled > 0);
+    const avgScore = totalWithScores.length > 0
+        ? Math.round(totalWithScores.reduce((acc, curr) => acc + curr.average_assessment_score, 0) / totalWithScores.length)
+        : 0;
+    
+    const atRiskCount = studentPerformance.filter(s => s.status === 'at_risk' || s.status === 'inactive').length;
 
     return {
-      totalStudents: snapshot?.student_count || studentIds.length || 0,
+      totalStudents: snapshot?.student_count || studentPerformance.length || 0,
       avgCompletion: Math.round(snapshot?.average_completion_rate || 0),
       avgScore,
-      atRiskCount: snapshot?.students_at_risk || 0
+      atRiskCount: atRiskCount // Match the manual count from student data
     };
   } catch (err) {
     console.error('getClassOverview error:', err);
@@ -311,18 +299,35 @@ export async function getClassStudentPerformance(classId: string) {
           }
       }
 
-      // Determine status
+      // Determine status based on Story 9.4 requirements:
+      // - Completed: Progress = 100% AND Score >= 50%
+      // - On Track: Progress >= 50% AND Score >= 50%
+      // - At Risk: Progress < 50% OR Score < 50%
+      // - Inactive: No activity for 7 or more days
+      
       let status: 'on_track' | 'at_risk' | 'inactive' | 'completed' = 'on_track';
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
       
-      if (avgProgress === 100 && enrolledCount > 0) {
-          status = 'completed';
-      } else if (lastActivity && new Date(lastActivity) < sevenDaysAgo) {
-          status = 'inactive';
-      } else if (avgProgress < 50 || failedLastTwo) {
+      const isInactive = lastActivity && new Date(lastActivity) < sevenDaysAgo;
+      const isProgressLow = avgProgress < 50;
+      const isScoreLow = enrolledCount > 0 && finalAvgScore < 50; // Only check score if they have enrolled in courses
+      
+      if (isProgressLow || isScoreLow || failedLastTwo) {
           status = 'at_risk';
+      } else if (isInactive) {
+          status = 'inactive';
+      } else if (avgProgress === 100) {
+          status = 'completed';
+      } else if (avgProgress >= 50) {
+          status = 'on_track';
       }
+
+      const reasons: string[] = [];
+      if (isScoreLow) reasons.push(`Low assessment score (${finalAvgScore}%)`);
+      if (isProgressLow && enrolledCount > 0) reasons.push(avgProgress === 0 ? 'No learning progress yet' : `Slow learning progress (${avgProgress}%)`);
+      if (failedLastTwo) reasons.push('Failed last 2 assessments');
+      if (isInactive) reasons.push(`No activity since ${new Date(lastActivity!).toLocaleDateString()}`);
 
       return {
         student_id: studentId,
@@ -332,11 +337,7 @@ export async function getClassStudentPerformance(classId: string) {
         average_assessment_score: finalAvgScore,
         last_activity_date: lastActivity,
         status,
-        reasons: [
-            ...(lastActivity && new Date(lastActivity) < sevenDaysAgo ? [`No activity since ${new Date(lastActivity).toLocaleDateString()}`] : []),
-            ...(failedLastTwo ? ['Failed last 2 assessments'] : []),
-            ...(avgProgress < 20 && enrolledCount > 0 ? ['Low course progress ( < 20%)'] : [])
-        ]
+        reasons
       };
     }));
 
