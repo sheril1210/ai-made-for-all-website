@@ -6,9 +6,16 @@ import * as useAdminAnalyticsModule from '@/hooks/analytics/useAdminAnalytics';
 
 // Mock the analytics hooks
 jest.mock('@/hooks/analytics/useAdminAnalytics');
-jest.mock('@/hooks/useAuth');
+jest.mock('@/contexts/auth');
 
-const mockUseAuth = require('@/hooks/useAuth').useAuth as jest.Mock;
+const mockUseAuth = require('@/contexts/auth').useAuth as jest.Mock;
+
+// Mock ResizeObserver for Recharts
+global.ResizeObserver = jest.fn().mockImplementation(() => ({
+  observe: jest.fn(),
+  unobserve: jest.fn(),
+  disconnect: jest.fn(),
+}));
 
 describe('AdminDashboard', () => {
   const queryClient = new QueryClient({
@@ -34,6 +41,7 @@ describe('AdminDashboard', () => {
   const mockCourses = [
     {
       course_id: 'course-1',
+      course_title: 'AI Fundamentals',
       total_enrollments: 4567,
       total_completions: 3567,
       completion_rate: 78,
@@ -44,6 +52,7 @@ describe('AdminDashboard', () => {
     },
     {
       course_id: 'course-2',
+      course_title: 'Machine Learning Basics',
       total_enrollments: 3890,
       total_completions: 2528,
       completion_rate: 65,
@@ -105,6 +114,18 @@ describe('AdminDashboard', () => {
     storage_limit_gb: 50,
     storage_percentage: 84,
   };
+
+  const mockDreyfusTrends = [
+    { period_date: '2024-12-10', advancements: 5 },
+    { period_date: '2024-12-11', advancements: 8 },
+    { period_date: '2024-12-12', advancements: 12 },
+  ];
+
+  const mockCertificateTrends = [
+    { period_month: '2024-10-01', certificates_issued: 450 },
+    { period_month: '2024-11-01', certificates_issued: 520 },
+    { period_month: '2024-12-01', certificates_issued: 600 },
+  ];
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -202,7 +223,7 @@ describe('AdminDashboard', () => {
 
       const selector = screen.getByDisplayValue('Last 30 days');
       const options = selector.querySelectorAll('option');
-      expect(options.length).toBe(4);
+      expect(options.length).toBe(5); // 7, 30, 90, 365, 0 (All time)
     });
   });
 
@@ -218,6 +239,7 @@ describe('AdminDashboard', () => {
       await waitFor(() => {
         expect(screen.getByText('12450')).toBeInTheDocument();
         expect(screen.getByText('8234')).toBeInTheDocument();
+        expect(screen.getByText('User Role Breakdown')).toBeInTheDocument();
       });
     });
 
@@ -258,8 +280,8 @@ describe('AdminDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('85%')).toBeInTheDocument();
-        expect(screen.getByText('78%')).toBeInTheDocument();
+        expect(screen.getAllByText('85%').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('78%').length).toBeGreaterThan(0);
       });
     });
 
@@ -301,7 +323,9 @@ describe('AdminDashboard', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Top Courses')).toBeInTheDocument();
+        expect(screen.getByText('Top Courses Performance')).toBeInTheDocument();
+        expect(screen.getAllByText('AI Fundamentals').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('View Details').length).toBeGreaterThan(0);
       });
     });
 
@@ -316,6 +340,21 @@ describe('AdminDashboard', () => {
       await waitFor(() => {
         expect(screen.getByText('Novice')).toBeInTheDocument();
         expect(screen.getByText('35%')).toBeInTheDocument();
+        expect(screen.getByText('Stage Advancements (30d)')).toBeInTheDocument();
+      });
+    });
+
+    it('should display Certificate Issuance section', async () => {
+      setupHookSpies();
+      render(
+        <QueryClientProvider client={queryClient}>
+          <AdminDashboard />
+        </QueryClientProvider>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText('Certificate Issuance Trends')).toBeInTheDocument();
+        expect(screen.getByText('Top Courses by Certificates')).toBeInTheDocument();
       });
     });
   });
@@ -390,6 +429,14 @@ describe('AdminDashboard', () => {
         data: undefined,
         isLoading: true,
       });
+      mockHooks.useAdminDreyfusAdvancementTrends.mockReturnValue({
+        data: undefined,
+        isLoading: true,
+      });
+      mockHooks.useAdminCertificateTrends.mockReturnValue({
+        data: undefined,
+        isLoading: true,
+      });
       mockHooks.useAdminAssessmentMetrics.mockReturnValue({
         data: undefined,
         isLoading: true,
@@ -418,6 +465,14 @@ describe('AdminDashboard', () => {
       });
       mockHooks.useAdminDreyfusDistribution.mockReturnValue({
         data: mockDreyfusDistribution,
+        isLoading: false,
+      });
+      mockHooks.useAdminDreyfusAdvancementTrends.mockReturnValue({
+        data: mockDreyfusTrends,
+        isLoading: false,
+      });
+      mockHooks.useAdminCertificateTrends.mockReturnValue({
+        data: mockCertificateTrends,
         isLoading: false,
       });
       mockHooks.useAdminAssessmentMetrics.mockReturnValue({

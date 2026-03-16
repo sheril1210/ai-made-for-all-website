@@ -33,6 +33,7 @@ export interface PlatformAnalytics {
 
 export interface CourseAnalytics {
   course_id: string;
+  course_title: string;
   total_enrollments: number;
   total_completions: number;
   completion_rate: number;
@@ -61,8 +62,8 @@ export function useAdminPlatformAnalytics() {
       if (error) throw new Error(`Failed to fetch platform analytics: ${error.message}`);
       return data;
     },
-    staleTime: 60 * 1000,      // 60 seconds
-    refetchInterval: 60 * 1000, // Poll every 60 seconds
+    staleTime: 5 * 60 * 1000,      // 5 minutes
+    refetchInterval: 5 * 60 * 1000, // Poll every 5 minutes
   });
 }
 
@@ -86,8 +87,8 @@ export function useAdminCourseAnalytics() {
       if (error) throw new Error(`Failed to fetch course analytics: ${error.message}`);
       return data || [];
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -112,6 +113,16 @@ export interface DreyfusDistribution {
   stage_name: string;
   user_count: number;
   percentage: number;
+}
+
+export interface DreyfusAdvancementTrend {
+  period_date: string;
+  advancements: number;
+}
+
+export interface CertificateTrend {
+  period_month: string;
+  certificates_issued: number;
 }
 
 export interface AssessmentMetrics {
@@ -143,20 +154,24 @@ export function useAdminUserGrowthTrends(days: number = 90) {
   return useQuery<UserGrowthTrend[]>({
     queryKey: ['admin-user-growth-trends', days],
     queryFn: async () => {
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
-
-      const { data, error } = await supabase
+      let query = supabase
         .from('user_growth_trends')
-        .select('*')
-        .gte('period_date', startDate.toISOString())
-        .order('period_date', { ascending: true });
+        .select('*');
+
+      if (days > 0) {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+        const dateString = startDate.toISOString().split('T')[0];
+        query = query.gte('period_date', dateString);
+      }
+
+      const { data, error } = await query.order('period_date', { ascending: true });
 
       if (error) throw new Error(`Failed to fetch growth trends: ${error.message}`);
       return data || [];
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -169,20 +184,9 @@ export function useAdminEngagementMetrics() {
   return useQuery<EngagementMetrics>({
     queryKey: ['admin-engagement-metrics'],
     queryFn: async () => {
-      // Get real-time aggregates for DAU/WAU
       const now = new Date();
       const lastDay = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
       const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-
-      const { data: dailyActive } = await supabase
-        .from('real_time_aggregates')
-        .select('user_id', { count: 'exact' })
-        .gte('last_activity_at', lastDay);
-
-      const { data: weeklyActive } = await supabase
-        .from('real_time_aggregates')
-        .select('user_id', { count: 'exact' })
-        .gte('last_activity_at', lastWeek);
 
       // Get engagement metrics from snapshot
       const { data: snapshot } = await supabase
@@ -192,29 +196,33 @@ export function useAdminEngagementMetrics() {
         .limit(1)
         .single();
 
-      // Get peak activity hour from RTA (simplified for now)
-      const { data: hta } = await supabase
+      // Estimate DAU/WAU from RTA uniquely
+      const { data: rtaData } = await supabase
         .from('real_time_aggregates')
-        .select('last_activity_at')
-        .limit(100);
+        .select('user_id, last_activity_at')
+        .gte('last_activity_at', lastWeek);
 
+      const uniqueDaily = new Set(rtaData?.filter(a => a.last_activity_at >= lastDay).map(a => a.user_id)).size;
+      const uniqueWeekly = new Set(rtaData?.map(a => a.user_id)).size;
+
+      // Get peak activity hour from RTA (simplified for now)
       const hourCounts = new Array(24).fill(0);
-      hta?.forEach(a => {
+      rtaData?.forEach(a => {
         const hour = new Date(a.last_activity_at).getHours();
         hourCounts[hour]++;
       });
       const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
 
       return {
-        daily_active_users: dailyActive?.length || 0,
-        weekly_active_users: weeklyActive?.length || 0,
+        daily_active_users: uniqueDaily,
+        weekly_active_users: uniqueWeekly,
         monthly_active_users: snapshot?.monthly_active_users || 0,
         average_session_duration_minutes: Math.round((snapshot?.average_engagement_hours || 0) * 12), // Estimate session from total hours
-        peak_activity_hour: peakHour >= 0 ? peakHour : 14,
+        peak_activity_hour: peakHour >= 0 && Math.max(...hourCounts) > 0 ? peakHour : 14,
       };
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -235,8 +243,52 @@ export function useAdminDreyfusDistribution() {
       if (error) throw new Error(`Failed to fetch Dreyfus distribution: ${error.message}`);
       return data || [];
     },
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * Fetch Dreyfus advancement trends
+ *
+ * @returns React Query result with advancement trends
+ */
+export function useAdminDreyfusAdvancementTrends() {
+  return useQuery<DreyfusAdvancementTrend[]>({
+    queryKey: ['admin-dreyfus-advancement-trends'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('dreyfus_advancement_trends')
+        .select('*')
+        .order('period_date', { ascending: true });
+
+      if (error) throw new Error(`Failed to fetch Dreyfus advancement trends: ${error.message}`);
+      return data || [];
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes (stabler view)
+    refetchInterval: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * Fetch certificate issuance trends
+ *
+ * @returns React Query result with certificate trends
+ */
+export function useAdminCertificateTrends() {
+  return useQuery<CertificateTrend[]>({
+    queryKey: ['admin-certificate-trends'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('certificate_issuance_trends')
+        .select('*')
+        .order('period_month', { ascending: true });
+
+      if (error) throw new Error(`Failed to fetch certificate trends: ${error.message}`);
+      return data || [];
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -286,8 +338,8 @@ export function useAdminAssessmentMetrics() {
         passed_assessments: passedAssessments,
       };
     },
-    staleTime: 120 * 1000,
-    refetchInterval: 120 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -313,4 +365,18 @@ export function useAdminSystemHealth() {
     staleTime: 30 * 1000, // Real-time for system health
     refetchInterval: 30 * 1000,
   });
+}
+
+/**
+ * Trigger a manual refresh of analytics materialized views
+ *
+ * @returns React Query mutation result
+ */
+export function useRefreshAdminAnalytics() {
+  return async () => {
+    const { data, error } = await supabase.rpc('refresh_analytics_now');
+
+    if (error) throw new Error(`Refresh failed: ${error.message}`);
+    return data;
+  };
 }
