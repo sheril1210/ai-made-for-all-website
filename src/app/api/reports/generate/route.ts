@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { createSessionClient } from '@/lib/supabase/server';
 import { generateReportData, generatePDF } from '@/lib/reports/reportGenerator';
 
@@ -162,7 +163,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Report generation error:', error);
     return NextResponse.json(
-      { error: 'Failed to generate report' },
+      { error: `Failed to generate report: ${error instanceof Error ? error.message : 'Unknown error'}` },
       { status: 500 }
     );
   }

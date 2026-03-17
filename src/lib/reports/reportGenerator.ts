@@ -389,8 +389,6 @@ async function fetchCoursePerformance(filters: ReportFilters, supabase: any): Pr
     }
   }
 
-  // Define select with correct nested structure
-  assessmentQuery = assessmentQuery.select('score, assessment_id, assessments(modules(course_id))');
 
   const { data: assessments } = await assessmentQuery;
 
