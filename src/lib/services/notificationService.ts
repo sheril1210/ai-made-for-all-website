@@ -52,10 +52,11 @@ async function shouldSendEmail(userId: string, type: NotificationType): Promise<
 
     // If no preferences record exists, default to TRUE for important notifications
     if (error && error.code === 'PGRST116') {
+      console.log(`Creating default notification preferences for user ${userId}`);
       // Create defaults
       await supabase.from('notification_preferences').insert({
         user_id: userId,
-        email_enabled: true,
+        email_notifications: true,
         assessment_results: true,
         certificate_earned: true,
         child_activity: true,
@@ -64,9 +65,15 @@ async function shouldSendEmail(userId: string, type: NotificationType): Promise<
       return true; // Default is ON
     }
 
-    if (!preferences) return true; // Fallback default
+    if (!preferences) {
+      console.warn(`No notification preferences found for user ${userId}, defaulting to true`);
+      return true; 
+    }
 
-    if (!preferences.email_enabled) return false;
+    if (!preferences.email_notifications) {
+      console.log(`Email notifications disabled for user ${userId}`);
+      return false;
+    }
 
     // Check specific types
     switch (type) {
@@ -109,26 +116,32 @@ export async function createNotification(payload: NotificationPayload): Promise<
         title: payload.title,
         message: payload.message,
         link: payload.link || null,
+        read: false
       })
       .select('id')
       .single();
 
     if (error) {
-      console.error('Failed to create notification:', error);
+      console.error('Failed to insert notification into database:', error);
       return null;
     }
+
+    console.log(`Notification created successfully (ID: ${data?.id}) for user ${payload.userId}`);
 
     // Send email if requested AND allowed by preferences
     if (payload.sendEmail) {
       const allowed = await shouldSendEmail(payload.userId, payload.type);
       if (allowed) {
+        console.log(`Sending email for notification ${data?.id}`);
         await sendEmailNotification(payload);
+      } else {
+        console.log(`Email suppressed for notification ${data?.id} based on preferences`);
       }
     }
 
     return data?.id || null;
   } catch (error) {
-    console.error('Error creating notification:', error);
+    console.error('Unexpected error in createNotification:', error);
     return null;
   }
 }

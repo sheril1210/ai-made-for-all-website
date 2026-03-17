@@ -3,6 +3,7 @@
 import { createSessionClient, createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { notifyAssessmentGraded } from '@/lib/services/notificationService'
+import { syncCompletionState } from '@/lib/actions/completion-logic'
 
 // ... (existing imports)
 
@@ -506,7 +507,6 @@ export async function finalizeAssessmentGrading(attemptId: string) {
 
         if (calcError) throw calcError
 
-        // 2. Fetch passing score to determine pass/fail
         const { data: attempt } = await supabase
             .from('student_assessment_attempts')
             .select(`
@@ -517,6 +517,7 @@ export async function finalizeAssessmentGrading(attemptId: string) {
                     passing_score,
                     modules (
                         courses (
+                            id,
                             slug
                         )
                     )
@@ -562,6 +563,16 @@ export async function finalizeAssessmentGrading(attemptId: string) {
                 passed,
                 `/courses/${courseSlug}/assessments/${attempt.assessment_id}/results/${attemptId}`
             )
+        }
+
+        // 4. Sync completion state (triggers certificate if progress is now 100%)
+        if (attempt?.user_id && attempt.assessment_id) {
+            console.log(`[Grading] Triggering completion sync for user ${attempt.user_id} and assessment ${attempt.assessment_id}`)
+            // We need the course_id. We can get it from the attempt we fetched.
+            const courseId = course?.id
+            if (courseId) {
+                await syncCompletionState(attempt.user_id, courseId)
+            }
         }
 
         revalidatePath('/teacher/grading-queue', 'page')

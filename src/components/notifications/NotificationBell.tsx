@@ -18,7 +18,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, X, Link as LinkIcon, Award, ExternalLink } from 'lucide-react';
+import { Bell, X, Link as LinkIcon, Award, Check, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import {
   useNotifications,
@@ -38,7 +38,7 @@ export function NotificationBell() {
 
   // Fetch notifications and unread count
   // MOVED UP: Hooks must be called unconditionally
-  const { data: notifications = [] } = useNotifications(user?.id ?? '', 10, 0, { enabled: !!user });
+  const { data: notifications = [] } = useNotifications(user?.id ?? '', 10, 0, 'all', { enabled: !!user });
 
   const { data: unreadCount = 0 } = useUnreadNotificationCount(user?.id ?? '', { enabled: !!user });
   const markAsReadMutation = useMarkNotificationAsRead();
@@ -140,9 +140,14 @@ export function NotificationBell() {
                     <div className="flex gap-3">
                       <div className={cn(
                         "mt-1 p-2 rounded-full",
-                        notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : "bg-indigo-100 text-indigo-600"
+                        notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : 
+                        notification.type === 'assessment_graded' ? "bg-emerald-100 text-emerald-600" :
+                        notification.type === 'course_completed' ? "bg-indigo-100 text-indigo-600" :
+                        "bg-indigo-100 text-indigo-600"
                       )}>
-                        {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                        {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" /> : 
+                         notification.type === 'assessment_graded' ? <Check className="w-4 h-4" /> :
+                         <Bell className="w-4 h-4" />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start">
