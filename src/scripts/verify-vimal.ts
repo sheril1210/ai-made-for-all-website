@@ -1,5 +1,5 @@
 
-import { getTeacherDashboardStats } from '../lib/db/teacher';
+import { getTeacherDashboardStats } from '../lib/actions/teacher-dashboard';
 import { getPendingModerationQueue } from '../lib/db/qa';
 
 async function verify() {

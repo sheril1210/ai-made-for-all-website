@@ -39,7 +39,7 @@ import {
   getClassCardsForTeacher,
   getRecentStudentActivity,
   getLessonPlanRecommendations,
-} from '@/lib/db/teacher'
+} from '@/lib/actions/teacher-dashboard'
 import { formatDistanceToNow } from 'date-fns'
 
 export default function TeacherDashboardPage() {
