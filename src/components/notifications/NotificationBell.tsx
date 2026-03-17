@@ -115,24 +115,13 @@ export function NotificationBell() {
           {/* Header */}
           <div className="px-4 py-3 border-b border-gray-200 flex justify-between items-center bg-gray-50/50 rounded-t-lg">
             <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
-            <div className="flex items-center gap-3">
-              {(unreadCount > 0 || notifications.some(n => !n.read)) && (
-                <button
-                  onClick={handleMarkAllAsRead}
-                  disabled={markAllAsReadMutation.isPending}
-                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50 transition-colors"
-                >
-                  {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all as read'}
-                </button>
-              )}
-              <button
-                onClick={() => setIsOpen(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
-                aria-label="Close notifications"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <button
+              onClick={() => setIsOpen(false)}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+              aria-label="Close notifications"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Notifications List */}
@@ -151,10 +140,11 @@ export function NotificationBell() {
                     <div className="flex gap-3">
                       <div className={cn(
                         "mt-1 p-2 rounded-full",
-                        notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : 
-                        notification.type === 'assessment_graded' ? "bg-emerald-100 text-emerald-600" :
-                        notification.type === 'course_completed' ? "bg-indigo-100 text-indigo-600" :
-                        "bg-indigo-100 text-indigo-600"
+                        !notification.read ? (
+                          notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : 
+                          notification.type === 'assessment_graded' ? "bg-emerald-100 text-emerald-600" :
+                          "bg-indigo-100 text-indigo-600"
+                        ) : "bg-gray-100 text-gray-500"
                       )}>
                         {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" /> : 
                          notification.type === 'assessment_graded' ? <Check className="w-4 h-4" /> :
@@ -200,8 +190,7 @@ export function NotificationBell() {
           </div>
 
           {/* Footer Actions */}
-          <div className="px-4 py-3 border-t border-gray-200">
-
+          <div className="px-4 py-3 border-t border-gray-200 flex flex-col gap-2">
             <Link
               href="/notifications"
               onClick={() => setIsOpen(false)}
@@ -209,6 +198,16 @@ export function NotificationBell() {
             >
               View All Notifications
             </Link>
+
+            {(unreadCount > 0 || notifications.some(n => !n.read)) && (
+              <button
+                onClick={handleMarkAllAsRead}
+                disabled={markAllAsReadMutation.isPending}
+                className="w-full text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50 transition-colors py-1.5 border border-transparent hover:border-indigo-100 rounded"
+              >
+                {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all as read'}
+              </button>
+            )}
           </div>
         </div>
       )}
