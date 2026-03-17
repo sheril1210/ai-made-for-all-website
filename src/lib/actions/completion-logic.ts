@@ -71,7 +71,7 @@ export async function syncCompletionState(userId: string, courseId: string) {
 
             // Notify Parent of Course Completion
             try {
-                const { notifyParentsOfChildMilestone } = await import('@/lib/services/notificationService');
+                const { notifyParentsOfChildMilestone, notifyCourseCompleted } = await import('@/lib/services/notificationService');
                 const { data: course } = await adminSupabase
                     .from('courses')
                     .select('title')
@@ -79,13 +79,17 @@ export async function syncCompletionState(userId: string, courseId: string) {
                     .single();
 
                 if (course) {
+                    // 1. Notify Student
+                    await notifyCourseCompleted(userId, course.title, `/courses/${courseId}`);
+
+                    // 2. Notify Parent
                     await notifyParentsOfChildMilestone(userId, 'course_completed', {
                         courseTitle: course.title,
                         link: `/courses/${courseId}`
                     });
                 }
             } catch (notifyError) {
-                console.error('[Completion Sync] Failed to trigger parent course completion notification:', notifyError);
+                console.error('[Completion Sync] Failed to trigger course completion notifications:', notifyError);
             }
         }
 

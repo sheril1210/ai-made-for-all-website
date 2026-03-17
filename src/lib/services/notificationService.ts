@@ -242,11 +242,34 @@ export async function notifyCertificateEarned(
 }
 
 /**
+ * Create notification for course completion (Student FR107)
+ *
+ * @param userId - Student user ID
+ * @param courseTitle - Course title
+ * @param link - Link to course
+ * @returns Created notification ID
+ */
+export async function notifyCourseCompleted(
+  userId: string,
+  courseTitle: string,
+  link: string
+): Promise<string | null> {
+  return createNotification({
+    userId,
+    type: 'course_completed',
+    title: 'Course Completed!',
+    message: `Congratulations! You've successfully completed "${courseTitle}".`,
+    link,
+    sendEmail: true,
+  });
+}
+
+/**
  * Create notification for stage advanced (Student FR107)
  *
  * @param userId - Student user ID
  * @param newStage - New Dreyfus stage
- * @param linkUrl - Link to profile/dashboard
+ * @param link - Link to profile/dashboard
  * @returns Created notification ID
  */
 export async function notifyStageAdvanced(
@@ -263,6 +286,7 @@ export async function notifyStageAdvanced(
     sendEmail: true,
   });
 }
+
 
 /**
  * Create notification for course reminder (Student FR107)

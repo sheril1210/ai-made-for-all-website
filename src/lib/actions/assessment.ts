@@ -360,6 +360,30 @@ export async function submitAssessmentAction(
         }
 
         revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
+
+        // Notify Student of Results (Story 9.8)
+        if (finalStatus === 'graded') {
+            try {
+                const { notifyAssessmentGraded } = await import('@/lib/services/notificationService')
+                // Fetch assessment title if not already available
+                const { data: assessmentMeta } = await supabase
+                    .from('assessments')
+                    .select('title')
+                    .eq('id', assessmentId)
+                    .single()
+
+                await notifyAssessmentGraded(
+                    user.id,
+                    assessmentMeta?.title || 'Assessment',
+                    finalScore,
+                    !!passed,
+                    `/courses/${courseId}/assessments/${assessmentId}/results/${attemptId}`
+                )
+            } catch (notifyError) {
+                console.error('Failed to notify student of auto-graded assessment:', notifyError)
+            }
+        }
+
         return {
             success: true,
             grading: {
