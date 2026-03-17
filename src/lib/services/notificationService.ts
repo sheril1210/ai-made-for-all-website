@@ -118,13 +118,15 @@ export async function createNotification(payload: NotificationPayload): Promise<
         link: payload.link || null,
         read: false
       })
-      .select('id')
+      .select('*')
       .single();
 
     if (error) {
       console.error('Failed to insert notification into database:', error);
       return null;
     }
+
+    console.log('[DEBUG] createNotification result:', { data, error });
 
     console.log(`Notification created successfully (ID: ${data?.id}) for user ${payload.userId}`);
 

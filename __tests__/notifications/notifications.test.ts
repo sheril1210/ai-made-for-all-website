@@ -44,6 +44,7 @@ describe('Notification System (Story 9.8)', () => {
           testUserId,
           'Mathematics Quiz',
           85,
+          true,
           '/assessments/123/results'
         );
 
@@ -58,11 +59,11 @@ describe('Notification System (Story 9.8)', () => {
 
         expect(data).toMatchObject({
           user_id: testUserId,
-          notification_type: 'assessment_result',
+          type: 'assessment_graded',
           title: 'Mathematics Quiz Graded',
-          body: expect.stringContaining('85%'),
-          link_url: '/assessments/123/results',
-          read_at: null,
+          message: expect.stringContaining('85%'),
+          link: '/assessments/123/results',
+          read: false,
         });
       });
 
@@ -82,9 +83,9 @@ describe('Notification System (Story 9.8)', () => {
           .single();
 
         expect(data).toMatchObject({
-          notification_type: 'certificate_earned',
+          type: 'certificate_earned',
           title: 'Certificate Earned',
-          body: expect.stringContaining('Advanced React'),
+          message: expect.stringContaining('Advanced React'),
         });
       });
 
@@ -104,9 +105,9 @@ describe('Notification System (Story 9.8)', () => {
           .single();
 
         expect(data).toMatchObject({
-          notification_type: 'assessment_result',
+          type: 'stage_advanced',
           title: 'Stage Advanced',
-          body: expect.stringContaining('Proficient'),
+          message: expect.stringContaining('Proficient'),
         });
       });
     });
@@ -129,9 +130,9 @@ describe('Notification System (Story 9.8)', () => {
           .single();
 
         expect(data).toMatchObject({
-          notification_type: 'child_activity',
+          type: 'child_activity',
           title: 'Course Completed',
-          body: expect.stringContaining('Emma'),
+          message: expect.stringContaining('Emma'),
         });
       });
     });
@@ -153,9 +154,9 @@ describe('Notification System (Story 9.8)', () => {
           .single();
 
         expect(data).toMatchObject({
-          notification_type: 'teacher_message',
+          type: 'question_posted',
           title: 'Question Review Needed',
-          body: expect.stringContaining('Introduction to JavaScript'),
+          message: expect.stringContaining('Introduction to JavaScript'),
         });
       });
     });
@@ -167,24 +168,24 @@ describe('Notification System (Story 9.8)', () => {
       await supabase.from('notifications').insert([
         {
           user_id: testUserId,
-          notification_type: 'assessment_result',
+          type: 'assessment_graded',
           title: 'Assessment 1',
-          body: 'First assessment',
-          read_at: null,
+          message: 'First assessment',
+          read: false,
         },
         {
           user_id: testUserId,
-          notification_type: 'certificate_earned',
+          type: 'certificate_earned',
           title: 'Certificate 1',
-          body: 'First certificate',
-          read_at: new Date().toISOString(),
+          message: 'First certificate',
+          read: true,
         },
         {
           user_id: testUserId,
-          notification_type: 'assessment_result',
+          type: 'assessment_graded',
           title: 'Assessment 2',
-          body: 'Second assessment',
-          read_at: null,
+          message: 'Second assessment',
+          read: false,
         },
       ]);
     });
@@ -204,11 +205,11 @@ describe('Notification System (Story 9.8)', () => {
         .from('notifications')
         .select('*')
         .eq('user_id', testUserId)
-        .is('read_at', null)
+        .eq('read', false)
         .is('deleted_at', null);
 
       expect(data).toHaveLength(2);
-      expect(data?.every((n) => !n.read_at)).toBe(true);
+      expect(data?.every((n) => !n.read)).toBe(true);
     });
 
     test('should fetch only read notifications', async () => {
@@ -216,7 +217,7 @@ describe('Notification System (Story 9.8)', () => {
         .from('notifications')
         .select('*')
         .eq('user_id', testUserId)
-        .not('read_at', 'is', null)
+        .eq('read', true)
         .is('deleted_at', null);
 
       expect(data).toHaveLength(1);
@@ -255,10 +256,10 @@ describe('Notification System (Story 9.8)', () => {
         .from('notifications')
         .insert({
           user_id: testUserId,
-          notification_type: 'assessment_result',
+          type: 'assessment_result',
           title: 'Unit Test Notification',
-          body: 'Test body',
-          read_at: null,
+          message: 'Test body',
+          read: false,
         })
         .select()
         .single();
@@ -269,7 +270,7 @@ describe('Notification System (Story 9.8)', () => {
     test('should mark single notification as read', async () => {
       await supabase
         .from('notifications')
-        .update({ read_at: new Date().toISOString() })
+        .update({ read: true })
         .eq('id', notificationId);
 
       const { data } = await supabase
@@ -278,7 +279,7 @@ describe('Notification System (Story 9.8)', () => {
         .eq('id', notificationId)
         .single();
 
-      expect(data.read_at).not.toBeNull();
+      expect(data.read).toBe(true);
     });
 
     test('should mark all notifications as read', async () => {
@@ -286,15 +287,15 @@ describe('Notification System (Story 9.8)', () => {
       await supabase.from('notifications').insert([
         {
           user_id: testUserId,
-          notification_type: 'certificate_earned',
+          type: 'certificate_earned',
           title: 'Cert 1',
-          read_at: null,
+          read: false,
         },
         {
           user_id: testUserId,
-          notification_type: 'certificate_earned',
+          type: 'certificate_earned',
           title: 'Cert 2',
-          read_at: null,
+          read: false,
         },
       ]);
 
@@ -309,7 +310,7 @@ describe('Notification System (Story 9.8)', () => {
         .eq('user_id', testUserId)
         .is('deleted_at', null);
 
-      expect(data?.every((n) => n.read_at)).toBe(true);
+      expect(data?.every((n) => n.read)).toBe(true);
     });
   });
 
@@ -321,8 +322,9 @@ describe('Notification System (Story 9.8)', () => {
         .from('notifications')
         .insert({
           user_id: testUserId,
-          notification_type: 'system',
+          type: 'system',
           title: 'Delete Test',
+          message: 'Test message',
         })
         .select()
         .single();
@@ -367,21 +369,24 @@ describe('Notification System (Story 9.8)', () => {
       await supabase.from('notifications').insert([
         {
           user_id: testUserId,
-          notification_type: 'assessment_result',
+          type: 'assessment_graded',
           title: 'Unread 1',
-          read_at: null,
+          message: 'Unread 1',
+          read: false,
         },
         {
           user_id: testUserId,
-          notification_type: 'assessment_result',
+          type: 'assessment_result',
           title: 'Unread 2',
-          read_at: null,
+          message: 'Unread 2',
+          read: false,
         },
         {
           user_id: testUserId,
-          notification_type: 'certificate_earned',
+          type: 'certificate_earned',
           title: 'Read 1',
-          read_at: new Date().toISOString(),
+          message: 'Read 1',
+          read: true,
         },
       ]);
     });
@@ -417,8 +422,9 @@ describe('Notification System (Story 9.8)', () => {
         .from('notifications')
         .insert({
           user_id: testUserId,
-          notification_type: 'system',
+          type: 'system',
           title: 'User 1 Notification',
+          message: 'User 1 message',
         });
 
       // Try to query as user 2 (should be blocked by RLS)

@@ -113,15 +113,26 @@ export function NotificationBell() {
       {isOpen && (
         <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-gray-200 flex justify-between items-center">
+          <div className="px-4 py-3 border-b border-gray-200 flex justify-between items-center bg-gray-50/50 rounded-t-lg">
             <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
-            <button
-              onClick={() => setIsOpen(false)}
-              className="text-gray-400 hover:text-gray-600"
-              aria-label="Close notifications"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-3">
+              {(unreadCount > 0 || notifications.some(n => !n.read)) && (
+                <button
+                  onClick={handleMarkAllAsRead}
+                  disabled={markAllAsReadMutation.isPending}
+                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50 transition-colors"
+                >
+                  {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all as read'}
+                </button>
+              )}
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+                aria-label="Close notifications"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
           {/* Notifications List */}
@@ -189,16 +200,7 @@ export function NotificationBell() {
           </div>
 
           {/* Footer Actions */}
-          <div className="px-4 py-3 border-t border-gray-200 space-y-2">
-            {unreadCount > 0 && (
-              <button
-                onClick={handleMarkAllAsRead}
-                disabled={markAllAsReadMutation.isPending}
-                className="w-full text-sm text-center text-blue-600 hover:text-blue-700 py-2 rounded hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark All as Read'}
-              </button>
-            )}
+          <div className="px-4 py-3 border-t border-gray-200">
 
             <Link
               href="/notifications"
