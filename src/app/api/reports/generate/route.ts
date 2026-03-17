@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { generateReportData, formatReportForPDF } from '@/lib/reports/reportGenerator';
+import { generateReportData, generatePDF } from '@/lib/reports/reportGenerator';
 
 /**
  * POST /api/reports/generate
@@ -88,17 +88,32 @@ export async function POST(request: NextRequest) {
       classId,
       dreyfusStages,
       ageGroups,
-    });
+    }, supabase);
 
-    // Format for PDF
-    const pdfContent = formatReportForPDF(reportData);
-
-    // TODO: Generate actual PDF using a library like jsPDF or pdfkit
-    // For now, store as text and return download URL
+    // Generate actual PDF
+    const pdfBytes = await generatePDF(reportData);
+    const pdfBuffer = Buffer.from(pdfBytes);
 
     // Save report to storage
-    const reportId = `report-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const reportId = crypto.randomUUID();
     const fileName = `report-${reportType}-${new Date().toISOString().split('T')[0]}.pdf`;
+    const storagePath = `${user.id}/${reportId}/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('reports')
+      .upload(storagePath, pdfBuffer, {
+        contentType: 'application/pdf',
+        cacheControl: '3600',
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error('Error uploading report:', uploadError);
+      return NextResponse.json(
+        { error: `Failed to upload report: ${uploadError.message}` },
+        { status: 500 }
+      );
+    }
 
     // Store report metadata in database
     const { data: savedReport, error: saveError } = await supabase
@@ -109,7 +124,7 @@ export async function POST(request: NextRequest) {
           user_id: user.id,
           report_type: reportType,
           file_name: fileName,
-          file_size: pdfContent.length,
+          file_size: pdfBuffer.length,
           filters: {
             startDate,
             endDate,
@@ -121,15 +136,16 @@ export async function POST(request: NextRequest) {
             ageGroups,
           },
           status: 'completed',
+          storage_path: storagePath,
           generated_at: new Date().toISOString(),
         },
       ])
       .select();
 
     if (saveError) {
-      console.error('Error saving report:', saveError);
+      console.error('Error saving report metadata:', saveError);
       return NextResponse.json(
-        { error: 'Failed to save report' },
+        { error: 'Failed to save report metadata' },
         { status: 500 }
       );
     }
@@ -138,9 +154,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       id: reportId,
       fileName,
-      fileSize: pdfContent.length,
+      fileSize: pdfBuffer.length,
       downloadUrl: `/api/reports/download/${reportId}`,
-      message: 'Report generated successfully',
+      message: 'Report ready for download',
     });
   } catch (error) {
     console.error('Report generation error:', error);
@@ -157,6 +173,7 @@ export async function POST(request: NextRequest) {
  * List available report types and filters
  */
 export async function GET(request: NextRequest) {
+  const supabase = createClient();
   return NextResponse.json({
     reportTypes: [
       {
@@ -192,5 +209,6 @@ export async function GET(request: NextRequest) {
     ],
     ageGroups: ['10-13', '14-17', '18-22'],
     dreyfusStages: ['Novice', 'Beginner', 'Intermediate', 'Competent', 'Proficient'],
+    courses: (await supabase.from('courses').select('id, title').is('deleted_at', null)).data || [],
   });
 }

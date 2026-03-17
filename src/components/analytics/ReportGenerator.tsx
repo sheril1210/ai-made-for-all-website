@@ -31,14 +31,66 @@ interface GeneratedReport {
 
 export function ReportGenerator() {
   const { user } = useAuth();
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [isTeacher, setIsTeacher] = useState(false);
   const [selectedReportType, setSelectedReportType] = useState<ReportType>('learning_outcomes');
   const [startDate, setStartDate] = useState(getDateNDaysAgo(30));
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
+  const [selectedDreyfusStages, setSelectedDreyfusStages] = useState<string[]>([]);
   const [selectedAgeGroups, setSelectedAgeGroups] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStatus, setGenerationStatus] = useState<'idle' | 'generating' | 'success' | 'error'>('idle');
-  const [recentReports, setRecentReports] = useState<GeneratedReport[]>([]);
+  const [filterOptions, setFilterOptions] = useState<{
+    courses: { id: string; title: string }[];
+    dreyfusStages: string[];
+    ageGroups: string[];
+  }>({
+    courses: [],
+    dreyfusStages: ['Novice', 'Beginner', 'Intermediate', 'Competent', 'Proficient'],
+    ageGroups: ['10-13', '14-17', '18-22'],
+  });
+  const [recentReports, setRecentReports] = useState<GeneratedReport[]>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('recent_reports');
+      return saved ? JSON.parse(saved) : [];
+    }
+    return [];
+  });
+
+  React.useEffect(() => {
+    const fetchFilters = async () => {
+      try {
+        const response = await fetch('/api/reports/generate');
+        if (response.ok) {
+          const data = await response.json();
+          setFilterOptions({
+            courses: data.courses || [],
+            dreyfusStages: data.dreyfusStages || [],
+            ageGroups: data.ageGroups || [],
+          });
+        }
+      } catch (error) {
+        console.error('Error fetching filter options:', error);
+      }
+    };
+
+    const checkRole = async () => {
+      if (user) {
+        // Simple check for now, can be improved with a dedicated role hook
+        const roles = (user as any).roles || [];
+        setIsAdmin(roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com');
+        setIsTeacher(roles.includes('teacher'));
+      }
+    };
+
+    fetchFilters();
+    checkRole();
+  }, [user]);
+
+  React.useEffect(() => {
+    localStorage.setItem('recent_reports', JSON.stringify(recentReports));
+  }, [recentReports]);
 
   const reportTypes: { id: ReportType; name: string; description: string }[] = [
     { id: 'learning_outcomes', name: 'Learning Outcomes Summary', description: 'Overall learning outcomes and success metrics' },
@@ -64,6 +116,7 @@ export function ReportGenerator() {
           startDate,
           endDate,
           courseIds: selectedCourses,
+          dreyfusStages: selectedDreyfusStages,
           ageGroups: selectedAgeGroups,
         }),
       });
@@ -170,13 +223,70 @@ export function ReportGenerator() {
             </div>
           </div>
 
-          {/* Age Groups (optional) */}
+          {/* Course Selection (Multi-select) */}
+          <div>
+            <label className="text-sm font-medium text-slate-900 block mb-3">
+              Courses (Optional)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {filterOptions.courses.map(course => (
+                <button
+                  key={course.id}
+                  onClick={() => {
+                    setSelectedCourses(prev =>
+                      prev.includes(course.id)
+                        ? prev.filter(id => id !== course.id)
+                        : [...prev, course.id]
+                    );
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${selectedCourses.includes(course.id)
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                >
+                  {course.title}
+                </button>
+              ))}
+              {filterOptions.courses.length === 0 && (
+                <p className="text-sm text-slate-400 italic">Loading courses...</p>
+              )}
+            </div>
+          </div>
+
+          {/* Dreyfus Stages (Multi-select) */}
+          <div>
+            <label className="text-sm font-medium text-slate-900 block mb-3">
+              Dreyfus Stages (Optional)
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {filterOptions.dreyfusStages.map(stage => (
+                <button
+                  key={stage}
+                  onClick={() => {
+                    setSelectedDreyfusStages(prev =>
+                      prev.includes(stage)
+                        ? prev.filter(s => s !== stage)
+                        : [...prev, stage]
+                    );
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${selectedDreyfusStages.includes(stage)
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300'
+                    }`}
+                >
+                  {stage}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Age Groups (Multi-select) */}
           <div>
             <label className="text-sm font-medium text-slate-900 block mb-3">
               Age Groups (Optional)
             </label>
             <div className="flex flex-wrap gap-2">
-              {ageGroups.map(group => (
+              {filterOptions.ageGroups.map(group => (
                 <button
                   key={group}
                   onClick={() => {
@@ -187,7 +297,7 @@ export function ReportGenerator() {
                     );
                   }}
                   className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${selectedAgeGroups.includes(group)
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-blue-600 text-white shadow-sm'
                       : 'bg-slate-100 text-slate-900 hover:bg-slate-200'
                     }`}
                 >

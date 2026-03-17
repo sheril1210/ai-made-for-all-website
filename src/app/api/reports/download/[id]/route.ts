@@ -50,14 +50,30 @@ export async function GET(
       }
     }
 
-    // Return the report file
-    // TODO: Retrieve actual PDF from storage
-    const pdfContent = `Sample PDF Report: ${report.report_type}`;
+    // Return the report file from storage
+    if (!report.storage_path) {
+      return NextResponse.json({ error: 'Report file path not found' }, { status: 404 });
+    }
 
-    return new Response(pdfContent, {
+    const { data: fileData, error: downloadError } = await supabase.storage
+      .from('reports')
+      .download(report.storage_path);
+
+    if (downloadError || !fileData) {
+      console.error('Error downloading from storage:', downloadError);
+      return NextResponse.json(
+        { error: 'Failed to retrieve report file from storage' },
+        { status: 500 }
+      );
+    }
+
+    const buffer = await fileData.arrayBuffer();
+
+    return new Response(buffer, {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="${report.file_name}"`,
+        'Content-Length': buffer.byteLength.toString(),
       },
     });
   } catch (error) {
