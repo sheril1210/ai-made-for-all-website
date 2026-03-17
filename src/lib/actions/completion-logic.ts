@@ -59,7 +59,6 @@ export async function syncCompletionState(userId: string, courseId: string) {
         // 4. Trigger certificate generation upon course completion
         if (isActuallyComplete) {
             console.log(`[Completion Sync] Course ${courseId} completed by user ${userId}. Triggering certificate...`);
-            // We await for better reliability in the server action flow
             const certResult = await triggerCertificateGeneration(
                 userId,
                 courseId,
@@ -68,15 +67,11 @@ export async function syncCompletionState(userId: string, courseId: string) {
 
             if (certResult.success) {
                 console.log(`[Completion Sync] Certificate generated successfully: ${certResult.certificateId}`);
-            } else {
-                console.warn(`[Completion Sync] Certificate generation skipped/failed: ${certResult.error}`);
             }
 
-            // Story 9.3: Notify Parent of Course Completion & Stage Advancement
+            // Notify Parent of Course Completion
             try {
                 const { notifyParentsOfChildMilestone } = await import('@/lib/services/notificationService');
-
-                // 1. Notify Course Completion
                 const { data: course } = await adminSupabase
                     .from('courses')
                     .select('title')
@@ -85,42 +80,57 @@ export async function syncCompletionState(userId: string, courseId: string) {
 
                 if (course) {
                     await notifyParentsOfChildMilestone(userId, 'course_completed', {
-                        courseTitle: course.title
+                        courseTitle: course.title,
+                        link: `/courses/${courseId}`
                     });
                 }
-
-                // 2. Refresh Dreyfus Progression & Notify if Stage Advanced
-                const { data: courseData } = await adminSupabase
-                    .from('courses')
-                    .select('dreyfus_stage')
-                    .eq('id', courseId)
-                    .single();
-
-                if (courseData) {
-                    const { updateProgressionAfterCompletion, calculateCurrentStage } = await import('@/lib/services/dreyfus-service');
-                    const hasAdvanced = await updateProgressionAfterCompletion(
-                        userId,
-                        'course',
-                        courseData.dreyfus_stage as any
-                    );
-
-                    if (hasAdvanced) {
-                        const newStage = await calculateCurrentStage(userId);
-                        const formattedStage = newStage.charAt(0).toUpperCase() + newStage.slice(1);
-                        
-                        // Notify Parent
-                        await notifyParentsOfChildMilestone(userId, 'stage_advanced', {
-                            newStage: formattedStage
-                        });
-
-                        // Notify Student (FR107)
-                        const { notifyStageAdvanced } = await import('@/lib/services/notificationService');
-                        await notifyStageAdvanced(userId, formattedStage, '/dashboard');
-                    }
-                }
             } catch (notifyError) {
-                console.error('[Completion Sync] Failed to trigger parent notifications:', notifyError);
+                console.error('[Completion Sync] Failed to trigger parent course completion notification:', notifyError);
             }
+        }
+
+        // 5. Check for Dreyfus Stage Advancement (Story 9.8)
+        // This should run regardless of whether the specific course is complete, 
+        // as an assessment pass in one course might trigger advancement for the user profile.
+        try {
+            const { data: courseData } = await adminSupabase
+                .from('courses')
+                .select('dreyfus_stage')
+                .eq('id', courseId)
+                .single();
+
+            if (courseData) {
+                const { updateProgressionAfterCompletion, calculateCurrentStage } = await import('@/lib/services/dreyfus-service');
+                const { notifyStageAdvanced, notifyParentsOfChildMilestone } = await import('@/lib/services/notificationService');
+
+                // Determine context - if the course is complete, it's a course-based update
+                const updateType = isActuallyComplete ? 'course' : 'assessment';
+                
+                const hasAdvanced = await updateProgressionAfterCompletion(
+                    userId,
+                    updateType,
+                    courseData.dreyfus_stage as any,
+                    adminSupabase
+                );
+
+                if (hasAdvanced) {
+                    const newStage = await calculateCurrentStage(userId, adminSupabase);
+                    const formattedStage = newStage.charAt(0).toUpperCase() + newStage.slice(1);
+                    
+                    console.log(`[Completion Sync] User ${userId} advanced to ${formattedStage}! Sending notifications...`);
+
+                    // 1. Notify Student (FR107) - Story 9.8 Requirement
+                    await notifyStageAdvanced(userId, formattedStage, '/dashboard');
+
+                    // 2. Notify Parent (FR106)
+                    await notifyParentsOfChildMilestone(userId, 'stage_advanced', {
+                        newStage: formattedStage,
+                        link: `/dashboard/parent?childId=${userId}`
+                    });
+                }
+            }
+        } catch (progressionError) {
+            console.error('[Completion Sync] Progress calculation or notification failed:', progressionError);
         }
 
         // 5. Revalidate paths to update UI

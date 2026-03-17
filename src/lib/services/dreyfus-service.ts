@@ -19,9 +19,10 @@ import type { DreyfusStage } from '@/types/course'
  * Get user's Dreyfus progression (or create if not exists)
  */
 export async function getUserDreyfusProgression(
-  userId: string
+  userId: string,
+  client?: SupabaseClient
 ): Promise<DreyfusProgression | null> {
-  const supabase = createClient()
+  const supabase = client || createClient()
 
   // First try to fetch existing progression
   const { data, error } = await supabase
@@ -64,8 +65,6 @@ export async function getUserDreyfusProgression(
   return data as DreyfusProgression
 }
 
-import { SupabaseClient } from '@supabase/supabase-js'
-
 /**
  * Get all Dreyfus stage requirements
  */
@@ -91,9 +90,10 @@ export async function getAllStageRequirements(
  * Get requirements for a specific stage
  */
 export async function getStageRequirements(
-  stage: DreyfusStage
+  stage: DreyfusStage,
+  client?: SupabaseClient
 ): Promise<DreyfusStageRequirements | null> {
-  const supabase = createClient()
+  const supabase = client || createClient()
 
   const { data, error } = await supabase
     .from('dreyfus_stage_requirements')
@@ -112,8 +112,11 @@ export async function getStageRequirements(
 /**
  * Calculate user's current Dreyfus stage using database function
  */
-export async function calculateCurrentStage(userId: string): Promise<DreyfusStage> {
-  const supabase = createClient()
+export async function calculateCurrentStage(
+  userId: string,
+  client?: SupabaseClient
+): Promise<DreyfusStage> {
+  const supabase = client || createClient()
 
   const { data, error } = await supabase.rpc('calculate_dreyfus_stage', {
     p_user_id: userId,
@@ -133,9 +136,10 @@ export async function calculateCurrentStage(userId: string): Promise<DreyfusStag
 export async function updateProgressionAfterCompletion(
   userId: string,
   type: 'course' | 'assessment',
-  courseStage?: DreyfusStage
+  courseStage?: DreyfusStage,
+  client?: SupabaseClient
 ): Promise<boolean> {
-  const supabase = createClient()
+  const supabase = client || createClient()
 
   if (type === 'course' && courseStage) {
     // Increment appropriate course counter
@@ -175,15 +179,15 @@ export async function updateProgressionAfterCompletion(
   }
 
   // Check for stage advancement
-  const newStage = await calculateCurrentStage(userId)
-  const progression = await getUserDreyfusProgression(userId)
+  const currentProgression = await getUserDreyfusProgression(userId, supabase)
+  const calculatedStage = await calculateCurrentStage(userId, supabase)
 
-  if (progression && progression.current_stage !== newStage) {
+  if (currentProgression && currentProgression.current_stage !== calculatedStage) {
     // Update stage and last_progression_date
     const { error: stageError } = await supabase
       .from('dreyfus_progression')
       .update({
-        current_stage: newStage,
+        current_stage: calculatedStage,
         last_progression_date: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
