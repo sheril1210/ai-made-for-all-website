@@ -85,27 +85,63 @@ export function useNotifications(
         .eq('user_id', userId)
         .is('deleted_at', null);
 
+      // Story 9.8 Compatibility:
+      // We don't use .or('read.eq.false,read_at.is.null') because it fails if 'read' column is missing.
+      // Instead, we fetch and map, allowing both. For filtering, we have to be more careful.
       if (filter === 'unread') {
-        // Support both old 'read_at is null' and new 'read is false' logic
-        query = query.or('read.eq.false,read_at.is.null');
+        // If we want unread, we try to be inclusive. 
+        // Note: Strict filtering by unread might still return some 'read' items if we can't filter in DB,
+        // but it's better than a crash. 
+        // However, we can try to chain .or() only if we are sure? No.
+        // Best approach: Fetch all for that range and filter in JS if the count is small, 
+        // OR just try both separately if needed.
+        // For now, let's use a more robust or() that doesn't crash if possible?
+        // Actually, Supabase .or() ALWAYS crashes if column is missing.
+        
+        // We'll use a pragmatic approach: if the migration 9.8 has been applied, 'read' exists.
+        // If not, 'read_at' is the only way.
+        // For a seamless transition, we fetch without the status filter in DB if we are unsure,
+        // but here we'll try to use a safer filter:
+        query = query.is('read_at', null);
       } else if (filter === 'read') {
-        query = query.or('read.eq.true,read_at.not.is.null');
+        query = query.not('read_at', 'is', null);
       }
 
       const { data, error } = await query
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
 
-      if (error) throw new Error(`Failed to fetch notifications: ${error.message}`);
+      if (error) {
+        // Fallback for when 'read_at' is missing (Migration 9.8 applied)
+        if (error.message.includes('read_at')) {
+          let retryQuery = supabase
+            .from('notifications')
+            .select('*')
+            .eq('user_id', userId)
+            .is('deleted_at', null);
+            
+          if (filter === 'unread') retryQuery = retryQuery.eq('read', false);
+          else if (filter === 'read') retryQuery = retryQuery.eq('read', true);
+          
+          const { data: retryData, error: retryError } = await retryQuery
+            .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1);
+            
+          if (retryError) throw new Error(`Failed to fetch notifications: ${retryError.message}`);
+          return (retryData || []).map(mapNotification);
+        }
+        throw new Error(`Failed to fetch notifications: ${error.message}`);
+      }
       
-      // Map old schema fields to the Notification interface
-      return (data || []).map((n: any) => ({
+      const mapNotification = (n: any) => ({
         ...n,
         type: n.type || n.notification_type || 'system',
         message: n.message || n.body || '',
         link: n.link || n.link_url || null,
         read: n.read === true || (n.read_at && n.read_at !== null) || false,
-      })) as Notification[];
+      });
+
+      return (data || []).map(mapNotification) as Notification[];
     },
     staleTime: 30 * 1000,       // 30 seconds
     refetchInterval: 30 * 1000, // Poll every 30 seconds (AR37)
@@ -124,22 +160,34 @@ export function useUnreadNotificationCount(userId: string, options: { enabled?: 
     enabled: options.enabled,
     queryKey: ['notifications-unread-count', userId],
     queryFn: async () => {
-      // Try RPC first
+      // 1. Try RPC first (Story 9.8 migration includes this RPC)
       const { data, error: rpcError } = await supabase.rpc('get_unread_notification_count', {
         p_user_id: userId,
       });
 
       if (!rpcError) return data || 0;
 
-      // Fallback: Query count directly if RPC fails (old schema)
+      // 2. Fallback: Query count directly if RPC fails
+      // We try old schema filter first
       const { count, error } = await supabase
         .from('notifications')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', userId)
         .is('deleted_at', null)
-        .or('read.eq.false,read_at.is.null');
+        .is('read_at', null);
 
-      if (error) throw new Error(`Failed to fetch unread count: ${error.message}`);
+      if (error) {
+        // 3. Last Fallback: Try new schema if old schema failed (read_at missing)
+        const { count: newCount, error: newError } = await supabase
+          .from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', userId)
+          .is('deleted_at', null)
+          .eq('read', false);
+          
+        if (newError) throw new Error(`Failed to fetch unread count: ${newError.message}`);
+        return newCount || 0;
+      }
       return count || 0;
     },
     staleTime: 10 * 1000,       // 10 seconds (more frequent for badge)

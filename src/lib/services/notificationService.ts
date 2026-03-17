@@ -139,29 +139,38 @@ export async function createNotification(payload: NotificationPayload): Promise<
     }
 
     // Attempt 2: Old Schema fallback (notification_type, body, link_url, read_at)
-    // If it's a "column does not exist" error, we try the old schema
-    if (newError.message.includes('column') || newError.code === '42703') {
-      console.log('New schema columns not found, falling back to old schema...');
-      const { data: oldData, error: oldError } = await supabase
-        .from('notifications')
-        .insert({
-          user_id: payload.userId,
-          notification_type: payload.type,
-          title: payload.title,
-          body: payload.message,
-          link_url: payload.link || null,
-          read_at: null // In old schema, read_at IS NULL means unread
-        })
-        .select('id')
-        .single();
+    // We fall back if NEW columns are missing OR if Attempt 1 failed for any reason that might be schema-related
+    console.log(`New schema insert failed (${newError.code}): ${newError.message}. Trying old schema fallback...`);
+    
+    // Type Fallback: If 'assessment_graded' or other new types are not in the DB enum yet, 
+    // we use legacy naming conventions.
+    // Migration 20251211 used 'assessment_result'. Migration 20260317 adds 'assessment_graded'.
+    let legacyType: string = payload.type;
+    
+    if (payload.type === 'assessment_graded') {
+      // Try 'assessment_result' first as it was the original Epic 9 name
+      legacyType = 'assessment_result';
+    } else if (['course_completed', 'stage_advanced'].includes(payload.type)) {
+      legacyType = 'certificate_earned'; // Nearest match for old schema
+    } else if (payload.type === 'reminder') {
+      legacyType = 'system'; // Old schema used 'system' for reminders
+    }
 
-      if (oldError) {
-        console.error('Failed to insert notification (Old Schema):', oldError);
-        return null;
-      }
+    const { data: oldData, error: oldError } = await supabase
+      .from('notifications')
+      .insert({
+        user_id: payload.userId,
+        notification_type: legacyType,
+        title: payload.title,
+        body: payload.message,
+        link_url: payload.link || null,
+        read_at: null // In old schema, read_at IS NULL means unread
+      })
+      .select('id')
+      .single();
 
-      console.log(`Notification created (Old Schema) ID: ${oldData?.id} for user ${payload.userId}`);
-      
+    if (!oldError) {
+      console.log(`Notification created (Old Schema fallback with type ${legacyType}) ID: ${oldData?.id} for user ${payload.userId}`);
       if (payload.sendEmail) {
         const allowed = await shouldSendEmail(payload.userId, payload.type);
         if (allowed) {
@@ -171,7 +180,10 @@ export async function createNotification(payload: NotificationPayload): Promise<
       return oldData?.id || null;
     }
 
-    console.error('Failed to insert notification into database:', newError);
+    console.error('Failed to insert notification into database (both schemas failed):', {
+      newError,
+      oldError
+    });
     return null;
   } catch (error) {
     console.error('Unexpected error in createNotification:', error);
@@ -501,16 +513,12 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<void
     // For now, this is a stub that logs the email
     console.log('Email notification would be sent:', {
       to: payload.userId,
-      subject: "Congratulations! You've earned a certificate",
+      subject: payload.title,
       content: {
-        title: "Congratulations! You've earned a certificate",
+        title: payload.title,
         body: payload.message,
-        certificate_preview: "[Image Link]",
-        completion_date: "[Date]",
-        certificate_number: "[Cert Number]",
         actions: [
-          { text: "View Certificate", url: payload.link },
-          { text: "Download PDF", url: `${payload.link}/pdf` }
+          { text: "View Details", url: payload.link },
         ]
       }
     });

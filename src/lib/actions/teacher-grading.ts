@@ -500,23 +500,23 @@ export async function finalizeAssessmentGrading(attemptId: string) {
     const supabase = createAdminClient()
 
     try {
-        // 1. Calculate score using DB function
+        // Calculate score using DB function
         const { data: score, error: calcError } = await supabase.rpc('calculate_attempt_score', {
             p_attempt_id: attemptId
         })
 
         if (calcError) throw calcError
 
-        const { data: attempt } = await supabase
+        const { data: attempt, error: fetchError } = await supabase
             .from('student_assessment_attempts')
             .select(`
                 user_id, 
                 assessment_id, 
-                assessments (
+                assessments:assessments!student_assessment_attempts_assessment_id_fkey (
                     title, 
                     passing_score,
-                    modules (
-                        courses (
+                    modules:modules!assessments_module_id_fkey (
+                        courses:courses!modules_course_id_fkey (
                             id,
                             slug
                         )
@@ -526,7 +526,12 @@ export async function finalizeAssessmentGrading(attemptId: string) {
             .eq('id', attemptId)
             .single()
 
-        const assessment = Array.isArray(attempt?.assessments) ? attempt.assessments[0] : attempt?.assessments
+        if (fetchError || !attempt) {
+            console.error('Finalize: Error fetching attempt details:', fetchError)
+            throw new Error('Could not fetch assessment details to finalize.')
+        }
+
+        const assessment = Array.isArray(attempt.assessments) ? attempt.assessments[0] : attempt.assessments
         const passingScore = assessment?.passing_score || 0
         const passed = (score as number) >= passingScore
         const assessmentTitle = assessment?.title || 'Assessment'

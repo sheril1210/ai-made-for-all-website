@@ -90,7 +90,8 @@ export default function NotificationsPage() {
   const getIcon = (type: string) => {
     switch (type) {
       case 'certificate_earned': return <Award className="w-5 h-5 text-amber-600" />;
-      case 'assessment_graded': return <Check className="w-5 h-5 text-emerald-600" />;
+      case 'assessment_graded':
+      case 'assessment_result': return <Check className="w-5 h-5 text-emerald-600" />;
       case 'course_completed': return <BookOpen className="w-5 h-5 text-indigo-600" />;
       case 'question_posted':
       case 'question_reply': return <MessageSquare className="w-5 h-5 text-blue-600" />;
@@ -103,7 +104,8 @@ export default function NotificationsPage() {
   const getBgColor = (type: string) => {
     switch (type) {
       case 'certificate_earned': return "bg-amber-100";
-      case 'assessment_graded': return "bg-emerald-100";
+      case 'assessment_graded':
+      case 'assessment_result': return "bg-emerald-100";
       case 'course_completed': return "bg-indigo-100";
       case 'question_posted':
       case 'question_reply': return "bg-blue-100";

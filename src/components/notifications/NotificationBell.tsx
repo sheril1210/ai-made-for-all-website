@@ -142,12 +142,12 @@ export function NotificationBell() {
                         "mt-1 p-2 rounded-full",
                         !notification.read ? (
                           notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : 
-                          notification.type === 'assessment_graded' ? "bg-emerald-100 text-emerald-600" :
+                          (notification.type === 'assessment_graded' || notification.type === 'assessment_result') ? "bg-emerald-100 text-emerald-600" :
                           "bg-indigo-100 text-indigo-600"
                         ) : "bg-gray-100 text-gray-500"
                       )}>
                         {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" /> : 
-                         notification.type === 'assessment_graded' ? <Check className="w-4 h-4" /> :
+                         (notification.type === 'assessment_graded' || notification.type === 'assessment_result') ? <Check className="w-4 h-4" /> :
                          <Bell className="w-4 h-4" />}
                       </div>
                       <div className="flex-1 min-w-0">

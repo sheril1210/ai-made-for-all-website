@@ -32,20 +32,34 @@ export async function PATCH(
 
     // Mark as read
     if (body.read === true) {
-      const { data, error } = await supabase
+      // Attempt 1: New Schema (read: boolean)
+      const { data: newData, error: newError } = await supabase
         .from('notifications')
-        .update({ read_at: new Date().toISOString() })
+        .update({ read: true } as any)
         .eq('id', notificationId)
         .eq('user_id', user.id)
         .select()
         .single();
 
-      if (error) {
-        console.error('Failed to update notification:', error);
+      if (!newError) {
+        return NextResponse.json(newData);
+      }
+
+      // Attempt 2: Old Schema (read_at: timestamp)
+      const { data: oldData, error: oldError } = await supabase
+        .from('notifications')
+        .update({ read_at: new Date().toISOString() } as any)
+        .eq('id', notificationId)
+        .eq('user_id', user.id)
+        .select()
+        .single();
+
+      if (oldError) {
+        console.error('Failed to update notification (both schemas failed):', { newError, oldError });
         return NextResponse.json({ error: 'Failed to update notification' }, { status: 500 });
       }
 
-      return NextResponse.json(data);
+      return NextResponse.json(oldData);
     }
 
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
