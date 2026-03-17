@@ -114,7 +114,23 @@ export function useMarkNotificationAsRead() {
 
       if (error) throw new Error(`Failed to mark notification as read: ${error.message}`);
     },
-    onSuccess: () => {
+    onMutate: async (notificationId) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      await queryClient.cancelQueries({ queryKey: ['notifications-unread-count'] });
+
+      queryClient.setQueriesData({ queryKey: ['notifications'] }, (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((n: Notification) => 
+          n.id === notificationId ? { ...n, read: true } : n
+        );
+      });
+
+      queryClient.setQueriesData({ queryKey: ['notifications-unread-count'] }, (old: any) => {
+        if (typeof old !== 'number' || old <= 0) return old;
+        return old - 1;
+      });
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
     },
@@ -138,7 +154,18 @@ export function useMarkAllNotificationsAsRead() {
 
       if (error) throw new Error(`Failed to mark all notifications as read: ${error.message}`);
     },
-    onSuccess: () => {
+    onMutate: async (userId) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      await queryClient.cancelQueries({ queryKey: ['notifications-unread-count'] });
+
+      queryClient.setQueriesData({ queryKey: ['notifications'] }, (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((n: Notification) => ({ ...n, read: true }));
+      });
+
+      queryClient.setQueriesData({ queryKey: ['notifications-unread-count'] }, 0);
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
       queryClient.invalidateQueries({ queryKey: ['notifications-unread-count'] });
     },
