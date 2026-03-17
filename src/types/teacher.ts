@@ -223,6 +223,7 @@ export interface CreateLessonPlanInput {
   assessment_ideas?: string
   status?: LessonPlanStatus
   file?: File
+  file_url?: string | null
 }
 
 export interface UpdateLessonPlanInput extends Partial<CreateLessonPlanInput> {

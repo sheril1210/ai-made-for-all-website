@@ -33,6 +33,7 @@ import type {
   StudentActivity,
   ResourceDownload,
   LessonPlanDownloadAnalytics,
+  ResourceType,
 } from '@/types/teacher'
 
 // ============================================================================
@@ -1527,125 +1528,82 @@ export async function getTeacherDashboardStats(
   teacherId: string
 ): Promise<{ data: TeacherDashboardStats | null; error: Error | null }> {
   try {
-    // Get total classes
+    // 1. Get total classes
     const { count: totalClasses } = await supabase
       .from('teacher_classes')
       .select('*', { count: 'exact', head: true })
       .eq('teacher_id', teacherId)
-      .is('deleted_at', null)
+      .is('deleted_at', null);
 
-    // Get total students across all classes
-    const { data: classIds } = await supabase
+    // 2. Get all student IDs in teacher's classes
+    const { data: classes } = await supabase
       .from('teacher_classes')
       .select('id')
       .eq('teacher_id', teacherId)
-      .is('deleted_at', null)
+      .is('deleted_at', null);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const classIdList = (classIds || []).map((c: any) => c.id)
+    const classIdList = (classes || []).map(c => c.id);
 
-    const { count: totalStudents } = await supabase
-      .from('teacher_class_students')
-      .select('*', { count: 'exact', head: true })
-      .in('class_id', classIdList)
-      .is('deleted_at', null)
+    let totalStudents = 0;
+    if (classIdList.length > 0) {
+      const { count } = await supabase
+        .from('teacher_class_students')
+        .select('*', { count: 'exact', head: true })
+        .in('class_id', classIdList)
+        .is('deleted_at', null);
+      totalStudents = count || 0;
+    }
 
-    // Get pending Q&A moderation count for teacher's courses
-    // 1. Courses created by teacher
-    // 2. Courses shared by teacher
-    const { data: creatorCourses } = await supabase
-      .from('courses')
-      .select('id')
-      .eq('created_by', teacherId)
-      .is('deleted_at', null)
-
-    const { data: sharedCourses } = await supabase
-      .from('teacher_shared_courses')
-      .select('course_id')
-      .eq('shared_by', teacherId)
-      .is('deleted_at', null)
-
-    const { data: systemCourses } = await supabase
-      .from('courses')
-      .select('id')
-      .is('created_by', null)
-      .is('deleted_at', null)
+    // 3. Identify all courses relevant to this teacher
+    // - Courses created by this teacher
+    // - Courses specifically shared by this teacher
+    // - System-wide default courses (created_by is null)
+    const [ { data: createdCourses }, { data: sharedCourses }, { data: systemCourses } ] = await Promise.all([
+      supabase.from('courses').select('id').eq('created_by', teacherId).is('deleted_at', null),
+      supabase.from('teacher_shared_courses').select('course_id').eq('shared_by', teacherId).is('deleted_at', null),
+      supabase.from('courses').select('id').is('created_by', null).is('deleted_at', null)
+    ]);
 
     const relevantCourseIds = Array.from(new Set([
-      ...(creatorCourses || []).map(c => c.id),
+      ...(createdCourses || []).map(c => c.id),
       ...(sharedCourses || []).map(s => s.course_id),
       ...(systemCourses || []).map(c => c.id)
-    ]))
+    ]));
 
-    let qaPendingCount = 0
+    // 4. Get pending Q&A moderation count
+    let qaPendingCount = 0;
     if (relevantCourseIds.length > 0) {
-      // Count pending questions
       const { count: pendingQuestions } = await supabase
         .from('qa_questions')
         .select('*', { count: 'exact', head: true })
         .in('course_id', relevantCourseIds)
         .eq('status', 'pending_moderation')
-        .is('deleted_at', null)
+        .is('deleted_at', null);
 
-      // Count pending replies for these courses
-      // First get question IDs for these courses to filter replies
-      const { data: courseQuestions } = await supabase
-        .from('qa_questions')
-        .select('id')
-        .in('course_id', relevantCourseIds)
-        .is('deleted_at', null)
+      // Pending replies are for questions in these courses
+      const { count: pendingReplies } = await supabase
+        .from('qa_replies')
+        .select('*, qa_questions!inner(course_id)', { count: 'exact', head: true })
+        .in('qa_questions.course_id', relevantCourseIds)
+        .eq('status', 'pending_moderation')
+        .is('deleted_at', null);
 
-      const qIds = (courseQuestions || []).map(q => q.id)
-
-      let pendingRepliesCount = 0
-      if (qIds.length > 0) {
-        const { count } = await supabase
-          .from('qa_replies')
-          .select('*', { count: 'exact', head: true })
-          .in('question_id', qIds)
-          .eq('status', 'pending_moderation')
-          .is('deleted_at', null)
-        pendingRepliesCount = count || 0
-      }
-
-      qaPendingCount = (pendingQuestions || 0) + pendingRepliesCount
+      qaPendingCount = (pendingQuestions || 0) + (pendingReplies || 0);
     }
 
-    // Get pending grading count for teacher's classes
-    let pendingGradingCount = 0
-    if (classIdList.length > 0) {
-      // Find shared courses for these classes
-      const { data: sharedCourses } = await supabase
-        .from('teacher_shared_courses')
-        .select('course_id')
-        .in('class_id', classIdList)
-        .is('deleted_at', null)
-
-      const sharedCourseIds = Array.from(new Set((sharedCourses || []).map(sc => sc.course_id)))
-
-      if (sharedCourseIds.length > 0) {
-        // Find assessment attempts in those courses that are submitted but not graded
-        const { count: pendingGrading } = await supabase
-          .from('student_assessment_attempts')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'submitted')
-          .in('assessment_id', (
-            await supabase
-              .from('assessments')
-              .select('id')
-              .in('module_id', (
-                await supabase
-                  .from('modules')
-                  .select('id')
-                  .in('course_id', sharedCourseIds)
-                  .is('deleted_at', null)
-              ).data?.map(m => m.id) || [])
-              .is('deleted_at', null)
-          ).data?.map(a => a.id) || [])
-          .is('deleted_at', null)
-        
-        pendingGradingCount = pendingGrading || 0
-      }
+    // 5. Get pending grading count
+    // Count all attempts with status='submitted' in relevant courses
+    // This is much faster than the previous nested logic and covers all owned courses.
+    let pendingGradingCount = 0;
+    if (relevantCourseIds.length > 0) {
+      const { count } = await supabase
+        .from('student_assessment_attempts')
+        .select('*, assessments!inner(modules!inner(course_id))', { count: 'exact', head: true })
+        .eq('status', 'submitted')
+        .in('assessments.modules.course_id', relevantCourseIds)
+        .is('deleted_at', null);
+      
+      pendingGradingCount = count || 0;
     }
 
     const stats: TeacherDashboardStats = {
@@ -1653,14 +1611,15 @@ export async function getTeacherDashboardStats(
       total_students: totalStudents || 0,
       pending_grading: pendingGradingCount,
       qa_pending_moderation: qaPendingCount,
-    }
+    };
 
-    return { data: stats, error: null }
+    return { data: stats, error: null };
   } catch (err) {
+    console.error('Error in getTeacherDashboardStats:', err);
     return {
       data: null,
       error: err instanceof Error ? err : new Error('Unknown error'),
-    }
+    };
   }
 }
 

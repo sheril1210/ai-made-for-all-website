@@ -106,9 +106,16 @@ export async function syncCompletionState(userId: string, courseId: string) {
 
                     if (hasAdvanced) {
                         const newStage = await calculateCurrentStage(userId);
+                        const formattedStage = newStage.charAt(0).toUpperCase() + newStage.slice(1);
+                        
+                        // Notify Parent
                         await notifyParentsOfChildMilestone(userId, 'stage_advanced', {
-                            newStage: newStage.charAt(0).toUpperCase() + newStage.slice(1)
+                            newStage: formattedStage
                         });
+
+                        // Notify Student (FR107)
+                        const { notifyStageAdvanced } = await import('@/lib/services/notificationService');
+                        await notifyStageAdvanced(userId, formattedStage, '/dashboard');
                     }
                 }
             } catch (notifyError) {

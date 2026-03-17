@@ -2,6 +2,7 @@
 
 import { createSessionClient, createAdminClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
+import { notifyRelevantTeachersOfSubmission } from '@/lib/services/notificationService'
 
 export async function startAssessmentAction(
     courseId: string,
@@ -328,6 +329,22 @@ export async function submitAssessmentAction(
         if (submitError) {
             console.error('Error submitting attempt:', submitError)
             return { success: false, error: 'Failed to submit assessment' }
+        }
+
+        // 7. Notify Teacher (FR108) if manual grading is required
+        if (hasManualGrading) {
+            // Fetch assessment title for the notification
+            const { data: assessmentMeta } = await adminClient
+                .from('assessments')
+                .select('title')
+                .eq('id', assessmentId)
+                .single()
+            
+            await notifyRelevantTeachersOfSubmission(
+                user.id,
+                courseId,
+                assessmentMeta?.title || 'An assessment'
+            )
         }
 
         // 7. Update Dreyfus Progression (if passed)

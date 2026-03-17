@@ -3,6 +3,7 @@
 import { createClient, createSessionClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { notifyRelevantTeachersOfSubmission } from '@/lib/services/notificationService'
 // import {
 //     createAssessmentAttempt,
 //     upsertStudentAnswer,
@@ -328,6 +329,22 @@ export async function submitAssessmentAction(
         if (submitError) {
             console.error('Error submitting attempt:', submitError)
             return { success: false, error: 'Failed to submit assessment' }
+        }
+
+        // Notify Teacher if manual grading is required
+        if (requiresManualGrading) {
+            // Fetch assessment title
+            const { data: assessmentMeta } = await supabase
+                .from('assessments')
+                .select('title')
+                .eq('id', assessmentId)
+                .single()
+
+            await notifyRelevantTeachersOfSubmission(
+                user.id,
+                courseId,
+                assessmentMeta?.title || 'An assessment'
+            )
         }
 
         if (passed) {

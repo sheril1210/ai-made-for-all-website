@@ -108,7 +108,12 @@ async function shouldSendEmail(userId: string, type: NotificationType): Promise<
 export async function createNotification(payload: NotificationPayload): Promise<string | null> {
   const supabase = createAdminClient();
   try {
-    const { data, error } = await supabase
+    // Story 9.8 Schema Alignment:
+    // The database may still have old column names if migration 20260317150000 hasn't been applied.
+    // We try the NEW schema first, then fallback to OLD schema if it fails.
+    
+    // Attempt 1: New Schema (type, message, link, read)
+    const { data: newData, error: newError } = await supabase
       .from('notifications')
       .insert({
         user_id: payload.userId,
@@ -118,30 +123,56 @@ export async function createNotification(payload: NotificationPayload): Promise<
         link: payload.link || null,
         read: false
       })
-      .select('*')
+      .select('id')
       .single();
 
-    if (error) {
-      console.error('Failed to insert notification into database:', error);
-      return null;
-    }
-
-    console.log('[DEBUG] createNotification result:', { data, error });
-
-    console.log(`Notification created successfully (ID: ${data?.id}) for user ${payload.userId}`);
-
-    // Send email if requested AND allowed by preferences
-    if (payload.sendEmail) {
-      const allowed = await shouldSendEmail(payload.userId, payload.type);
-      if (allowed) {
-        console.log(`Sending email for notification ${data?.id}`);
-        await sendEmailNotification(payload);
-      } else {
-        console.log(`Email suppressed for notification ${data?.id} based on preferences`);
+    if (!newError) {
+      console.log(`Notification created (New Schema) ID: ${newData?.id} for user ${payload.userId}`);
+      
+      if (payload.sendEmail) {
+        const allowed = await shouldSendEmail(payload.userId, payload.type);
+        if (allowed) {
+          await sendEmailNotification(payload);
+        }
       }
+      return newData?.id || null;
     }
 
-    return data?.id || null;
+    // Attempt 2: Old Schema fallback (notification_type, body, link_url, read_at)
+    // If it's a "column does not exist" error, we try the old schema
+    if (newError.message.includes('column') || newError.code === '42703') {
+      console.log('New schema columns not found, falling back to old schema...');
+      const { data: oldData, error: oldError } = await supabase
+        .from('notifications')
+        .insert({
+          user_id: payload.userId,
+          notification_type: payload.type,
+          title: payload.title,
+          body: payload.message,
+          link_url: payload.link || null,
+          read_at: null // In old schema, read_at IS NULL means unread
+        })
+        .select('id')
+        .single();
+
+      if (oldError) {
+        console.error('Failed to insert notification (Old Schema):', oldError);
+        return null;
+      }
+
+      console.log(`Notification created (Old Schema) ID: ${oldData?.id} for user ${payload.userId}`);
+      
+      if (payload.sendEmail) {
+        const allowed = await shouldSendEmail(payload.userId, payload.type);
+        if (allowed) {
+          await sendEmailNotification(payload);
+        }
+      }
+      return oldData?.id || null;
+    }
+
+    console.error('Failed to insert notification into database:', newError);
+    return null;
   } catch (error) {
     console.error('Unexpected error in createNotification:', error);
     return null;
@@ -377,10 +408,61 @@ export async function notifyAssessmentsPending(
     userId: teacherId,
     type: 'reminder',
     title: 'Assessments Pending Review',
-    message: `You have ${count} assessments waiting for review.`,
+    message: `You have ${count} assessment(s) waiting for review.`,
     link,
     sendEmail: true,
   });
+}
+
+/**
+ * Identify and notify relevant teachers when an assessment is submitted
+ * FR108 Alignment
+ */
+export async function notifyRelevantTeachersOfSubmission(
+  studentId: string,
+  courseId: string,
+  assessmentTitle: string
+): Promise<void> {
+  try {
+    const supabase = createAdminClient();
+    
+    // 1. Find teachers of classes this student is in where this course is shared
+    const { data: sharedTeachers } = await supabase
+      .from('teacher_shared_courses')
+      .select('shared_by, class_id, teacher_class_students!inner(student_id)')
+      .eq('course_id', courseId)
+      .eq('teacher_class_students.student_id', studentId)
+      .is('deleted_at', null);
+
+    // 2. Find course creator (if they are a teacher)
+    const { data: course } = await supabase
+      .from('courses')
+      .select('created_by')
+      .eq('id', courseId)
+      .single();
+
+    const teacherIds = new Set<string>();
+    
+    if (sharedTeachers) {
+      sharedTeachers.forEach(s => teacherIds.add(s.shared_by));
+    }
+    
+    if (course?.created_by) {
+      teacherIds.add(course.created_by);
+    }
+
+    // 3. Trigger notification for each unique teacher
+    if (teacherIds.size > 0) {
+      console.log(`[Notification] Notifying ${teacherIds.size} teachers about submission of "${assessmentTitle}"`);
+      await Promise.all(
+        Array.from(teacherIds).map(tId => 
+          notifyAssessmentsPending(tId, 1, '/teacher/grading-queue')
+        )
+      );
+    }
+  } catch (error) {
+    console.error('Error in notifyRelevantTeachersOfSubmission:', error);
+  }
 }
 
 /**
