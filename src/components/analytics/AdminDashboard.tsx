@@ -228,6 +228,15 @@ export function AdminDashboard() {
             {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             Export PDF
           </Button>
+          <Link href="/admin/reports">
+            <Button 
+              size="sm"
+              className="bg-indigo-600 hover:bg-indigo-700 gap-2 h-9 shadow-sm"
+            >
+              <FileText className="w-4 h-4" />
+              Generate Reports
+            </Button>
+          </Link>
         </div>
       </div>
 
