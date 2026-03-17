@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createSessionClient } from '@/lib/supabase/server';
 
 /**
  * GET /api/reports/download/[id]
@@ -13,7 +13,7 @@ export async function GET(
 ) {
   try {
     // Get and verify user
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();

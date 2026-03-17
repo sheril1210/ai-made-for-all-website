@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createSessionClient } from '@/lib/supabase/server';
 import { generateReportData, generatePDF } from '@/lib/reports/reportGenerator';
 
 /**
@@ -24,7 +24,7 @@ import { generateReportData, generatePDF } from '@/lib/reports/reportGenerator';
 export async function POST(request: NextRequest) {
   try {
     // Get and verify user
-    const supabase = createClient();
+    const supabase = createSessionClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -173,7 +173,7 @@ export async function POST(request: NextRequest) {
  * List available report types and filters
  */
 export async function GET(request: NextRequest) {
-  const supabase = createClient();
+  const supabase = createSessionClient();
   return NextResponse.json({
     reportTypes: [
       {

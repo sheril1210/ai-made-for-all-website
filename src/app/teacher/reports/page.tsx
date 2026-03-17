@@ -1,6 +1,6 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createSessionClient } from '@/lib/supabase/server';
 import { ReportGenerator } from '@/components/analytics/ReportGenerator';
 
 /**
@@ -16,7 +16,7 @@ export const metadata = {
 };
 
 export default async function TeacherReportsPage() {
-  const supabase = createClient();
+  const supabase = createSessionClient();
 
   // Get current user
   const {
