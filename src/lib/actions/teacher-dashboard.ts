@@ -53,16 +53,42 @@ export async function getTeacherDashboardStats(
     }
 
     // 3. Identify all courses relevant to this teacher
-    const [ { data: createdCourses }, { data: sharedCourses }, { data: systemCourses } ] = await Promise.all([
+    const [ 
+      { data: createdCourses }, 
+      { data: classSharedCourses }, 
+      { data: systemCourses },
+      { data: adminCreatedCourses }
+    ] = await Promise.all([
+      // Courses teacher created
       supabaseAdmin.from('courses').select('id').eq('created_by', teacherId).is('deleted_at', null),
-      supabaseAdmin.from('teacher_shared_courses').select('course_id').eq('shared_by', teacherId).is('deleted_at', null),
-      supabaseAdmin.from('courses').select('id').is('created_by', null).is('deleted_at', null)
+      
+      // Courses shared with any of the teacher's classes
+      supabaseAdmin.from('teacher_classes')
+        .select('teacher_shared_courses!inner(course_id)')
+        .eq('teacher_id', teacherId)
+        .is('deleted_at', null)
+        .is('teacher_shared_courses.deleted_at', null),
+      
+      // Truly system courses (no creator)
+      supabaseAdmin.from('courses').select('id').is('created_by', null).is('deleted_at', null),
+      
+      // Courses created by ANY admin
+      supabaseAdmin.from('courses')
+        .select('id, profiles!inner(profile_roles!inner(roles!inner(name)))')
+        .eq('profiles.profile_roles.roles.name', 'admin')
+        .is('deleted_at', null)
+        .is('profiles.deleted_at', null)
+        .is('profiles.profile_roles.deleted_at', null)
     ]);
+
+    const classSharedCourseIds = (classSharedCourses || [])
+      .flatMap(c => (c.teacher_shared_courses as any[] || []).map(sc => sc.course_id));
 
     const relevantCourseIds = Array.from(new Set([
       ...(createdCourses || []).map(c => c.id),
-      ...(sharedCourses || []).map(s => s.course_id),
-      ...(systemCourses || []).map(c => c.id)
+      ...classSharedCourseIds,
+      ...(systemCourses || []).map(c => c.id),
+      ...(adminCreatedCourses || []).map(c => c.id)
     ]));
 
     // 4. Get pending Q&A moderation count
@@ -95,6 +121,9 @@ export async function getTeacherDashboardStats(
         .is('deleted_at', null);
 
       if (allSubmitted) {
+        console.log('DEBUG: allSubmitted length:', allSubmitted.length);
+        console.log('DEBUG: first submission:', JSON.stringify(allSubmitted[0], null, 2));
+        console.log('DEBUG: relevantCourseIds:', relevantCourseIds);
         pendingGradingCount = allSubmitted.filter(a => {
             const assessment = Array.isArray(a.assessments) ? a.assessments[0] : a.assessments;
             const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;

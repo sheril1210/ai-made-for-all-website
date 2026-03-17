@@ -308,7 +308,7 @@ export function ModuleContent({
                             <Button
                                 size="lg"
                                 className="bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest px-8 py-6 rounded-2xl shadow-xl shadow-indigo-100 transition-all hover:-translate-y-1"
-                                onClick={() => router.push(`/courses/${courseSlug}/assessments/${assessments[0].id}/attempt`)}
+                                onClick={() => router.push(`/courses/${courseSlug}/assessments/${assessments[0].id}`)}
                             >
                                 Take Quiz Now
                                 <ArrowRight size={18} className="ml-2" />

@@ -1,0 +1,78 @@
+﻿Students in Vimal's classes: [
+  {
+    "student_id": "9acc506b-2bbf-4439-969c-99635f05f7cb",
+    "profiles": {
+      "full_name": "deepak"
+    }
+  },
+  {
+    "student_id": "77a890e2-73a5-4efd-bd09-45bf159ba52f",
+    "profiles": {
+      "full_name": "manoj"
+    }
+  },
+  {
+    "student_id": "7028bb65-3d78-4a50-ac98-cabda783787c",
+    "profiles": {
+      "full_name": "ragul"
+    }
+  },
+  {
+    "student_id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+    "profiles": {
+      "full_name": "sherilragul"
+    }
+  }
+]
+
+Submissions from Vimal's students: [
+  {
+    "id": "d137f085-f18f-4633-8737-efe30b2561d9",
+    "user_id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+    "status": "submitted",
+    "submitted_at": "2026-03-17T16:56:02.352+00:00",
+    "assessments": {
+      "title": "introduction to AI ethics MCQ 2",
+      "modules": {
+        "courses": {
+          "title": "Introduction to AI"
+        },
+        "course_id": "24630437-33ce-49de-a7b2-5ed152626802"
+      }
+    }
+  },
+  {
+    "id": "1a56d663-32df-4485-997f-8ebf80dd4528",
+    "user_id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+    "status": "submitted",
+    "submitted_at": "2026-03-17T18:32:33.825+00:00",
+    "assessments": {
+      "title": "data science short answer",
+      "modules": {
+        "courses": {
+          "title": "Data Science Fundamentals"
+        },
+        "course_id": "ff994de1-fbfc-458b-9bbe-741a5d01281d"
+      }
+    }
+  }
+]
+
+Shared courses for Vimal's classes (raw): [
+  {
+    id: '81770914-3684-4f06-824e-bb344de2ff48',
+    class_id: 'a1de0b49-309c-479d-a803-222dad315f05',
+    course_id: 'a6333cbc-a538-4f54-8f18-7ba87d61a8b8',
+    shared_by: 'd073abd7-3a03-4937-a6da-4813fc19fab9',
+    shared_at: '2026-03-15T06:26:21.778736+00:00',
+    deleted_at: null
+  },
+  {
+    id: 'b2f0aa91-25b1-44ec-a465-c9e0f77597db',
+    class_id: 'c643bd6b-8738-4997-9f80-87a253119a0d',
+    course_id: 'a6333cbc-a538-4f54-8f18-7ba87d61a8b8',
+    shared_by: 'd073abd7-3a03-4937-a6da-4813fc19fab9',
+    shared_at: '2026-03-15T05:53:25.9624+00:00',
+    deleted_at: null
+  }
+]

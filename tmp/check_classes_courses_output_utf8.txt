@@ -1,0 +1,82 @@
+﻿Classes: [
+  {
+    id: 'a1de0b49-309c-479d-a803-222dad315f05',
+    class_name: 'grade 9 - Fundamentals of AI'
+  },
+  {
+    id: 'c643bd6b-8738-4997-9f80-87a253119a0d',
+    class_name: 'Grade 7- machine learning'
+  }
+]
+
+Shared Courses for these classes: [
+  {
+    "id": "81770914-3684-4f06-824e-bb344de2ff48",
+    "class_id": "a1de0b49-309c-479d-a803-222dad315f05",
+    "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+    "shared_by": "d073abd7-3a03-4937-a6da-4813fc19fab9",
+    "shared_at": "2026-03-15T06:26:21.778736+00:00",
+    "deleted_at": null,
+    "courses": {
+      "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "title": "Fundamentals of AI"
+    }
+  },
+  {
+    "id": "b2f0aa91-25b1-44ec-a465-c9e0f77597db",
+    "class_id": "c643bd6b-8738-4997-9f80-87a253119a0d",
+    "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+    "shared_by": "d073abd7-3a03-4937-a6da-4813fc19fab9",
+    "shared_at": "2026-03-15T05:53:25.9624+00:00",
+    "deleted_at": null,
+    "courses": {
+      "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "title": "Fundamentals of AI"
+    }
+  }
+]
+
+All Courses (first 10): [
+  {
+    "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+    "title": "Fundamentals of AI",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  },
+  {
+    "id": "a8762187-7734-4274-8125-913f5928392a",
+    "title": "Neural Networks and Deep Learning",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  },
+  {
+    "id": "24630437-33ce-49de-a7b2-5ed152626802",
+    "title": "Introduction to AI",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  },
+  {
+    "id": "1dc09e97-5391-4748-9966-6cff82e8465a",
+    "title": "Machine Learning Algorithms",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  },
+  {
+    "id": "bc84c71e-cd5a-44b6-89ec-3c798a0076fb",
+    "title": "Model Performance and Tuning",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  },
+  {
+    "id": "ff994de1-fbfc-458b-9bbe-741a5d01281d",
+    "title": "Data Science Fundamentals",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  },
+  {
+    "id": "b0abd066-2b8f-45f5-8f2e-e26dc9befb4f",
+    "title": "Unsupervised Learning Fundamentals",
+    "created_by": "d2642c93-1b04-4556-aa8d-726419afcbde",
+    "status": "published"
+  }
+]

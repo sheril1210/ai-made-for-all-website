@@ -3,7 +3,7 @@ import { getTeacherDashboardStats } from '../lib/actions/teacher-dashboard';
 import { getPendingModerationQueue } from '../lib/db/qa';
 
 async function verify() {
-    const vimalId = 'a4f341ce-d68a-4761-be46-3472ae895cda';
+    const vimalId = 'd073abd7-3a03-4937-a6da-4813fc19fab9';
 
     console.log('--- Checking Dashboard Stats for Vimal ---');
     const stats = await getTeacherDashboardStats(vimalId);

@@ -1,0 +1,22 @@
+﻿--- DIAGNOSTICS FOR vimalprince (d073abd7-3a03-4937-a6da-4813fc19fab9) ---
+
+[1] Relevant Course Count: 0
+Created: []
+Shared entries: null
+System courses: []
+
+[2] Fetching ALL submitted assessments in system...
+Total submitted assessments found: 2
+- Attempt d137f085-f18f-4633-8737-efe30b2561d9: Assessment "introduction to AI ethics MCQ 2", Module Course 24630437-33ce-49de-a7b2-5ed152626802 -> Included? false
+- Attempt 1a56d663-32df-4485-997f-8ebf80dd4528: Assessment "data science short answer", Module Course ff994de1-fbfc-458b-9bbe-741a5d01281d -> Included? false
+
+[3] Classes for teacher: [
+  {
+    id: 'a1de0b49-309c-479d-a803-222dad315f05',
+    class_name: 'grade 9 - Fundamentals of AI'
+  },
+  {
+    id: 'c643bd6b-8738-4997-9f80-87a253119a0d',
+    class_name: 'Grade 7- machine learning'
+  }
+]

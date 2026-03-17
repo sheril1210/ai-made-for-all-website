@@ -1,0 +1,17 @@
+﻿{
+    "value":  [
+                  {
+                      "id":  "d137f085-f18f-4633-8737-efe30b2561d9",
+                      "assessments":  {
+                                          "modules":  "@{course_id=24630437-33ce-49de-a7b2-5ed152626802}"
+                                      }
+                  },
+                  {
+                      "id":  "1a56d663-32df-4485-997f-8ebf80dd4528",
+                      "assessments":  {
+                                          "modules":  "@{course_id=ff994de1-fbfc-458b-9bbe-741a5d01281d}"
+                                      }
+                  }
+              ],
+    "Count":  2
+}

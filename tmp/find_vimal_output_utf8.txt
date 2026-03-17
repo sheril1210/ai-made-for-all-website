@@ -1,0 +1,39 @@
+﻿--- FOUND PROFILES matching "vimal" ---
+[
+  {
+    "id": "a4f341ce-d68a-4761-be46-3472ae895cda",
+    "full_name": "vimal ",
+    "email": "vimal1210@gmail.com"
+  },
+  {
+    "id": "8c723054-0c57-4440-8974-83ef899f920d",
+    "full_name": "vimal ",
+    "email": "vimal1210@gmail.com"
+  },
+  {
+    "id": "7d89b664-28dd-4a9b-909d-9d4c60b74937",
+    "full_name": "vimal ",
+    "email": "vimal1210@gmail.com"
+  },
+  {
+    "id": "4dd328a0-843b-4700-98d8-4983021ed211",
+    "full_name": "vimal ",
+    "email": "vimal1210@gmail.com"
+  },
+  {
+    "id": "c710cf6b-af6f-4d38-ade5-4fd0d927cbac",
+    "full_name": "vimal ",
+    "email": "vimal1210@gmail.com"
+  },
+  {
+    "id": "d073abd7-3a03-4937-a6da-4813fc19fab9",
+    "full_name": "vimalprince",
+    "email": "vimalprince1212@gmail.com"
+  }
+]
+Profile vimal  (a4f341ce-d68a-4761-be46-3472ae895cda) has 0 classes.
+Profile vimal  (8c723054-0c57-4440-8974-83ef899f920d) has 0 classes.
+Profile vimal  (7d89b664-28dd-4a9b-909d-9d4c60b74937) has 0 classes.
+Profile vimal  (4dd328a0-843b-4700-98d8-4983021ed211) has 0 classes.
+Profile vimal  (c710cf6b-af6f-4d38-ade5-4fd0d927cbac) has 0 classes.
+Profile vimalprince (d073abd7-3a03-4937-a6da-4813fc19fab9) has 2 classes.

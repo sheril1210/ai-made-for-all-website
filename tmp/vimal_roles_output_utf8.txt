@@ -1,0 +1,12 @@
+﻿Roles for Vimal: [
+  {
+    "id": "fdf6a422-bd80-4fa8-b31e-8577ef338f1d",
+    "user_id": "d073abd7-3a03-4937-a6da-4813fc19fab9",
+    "role_id": "6bd51a99-094b-4050-a779-806c87fce183",
+    "created_at": "2026-03-14T06:12:39.616601+00:00",
+    "deleted_at": null,
+    "roles": {
+      "name": "teacher"
+    }
+  }
+]

@@ -1,0 +1,287 @@
+﻿--- Checking Dashboard Stats for Vimal ---
+DEBUG: allSubmitted length: 2
+DEBUG: first submission: {
+  "id": "d137f085-f18f-4633-8737-efe30b2561d9",
+  "assessments": {
+    "modules": {
+      "course_id": "24630437-33ce-49de-a7b2-5ed152626802"
+    }
+  }
+}
+DEBUG: relevantCourseIds: [ 'a6333cbc-a538-4f54-8f18-7ba87d61a8b8' ]
+{
+  "data": {
+    "total_classes": 2,
+    "total_students": 4,
+    "pending_grading": 0,
+    "qa_pending_moderation": 15
+  },
+  "error": null
+}
+
+--- Checking Moderation Queue for Vimal ---
+{
+  "data": [
+    {
+      "id": "080f47fd-cba9-4ca6-b295-6d635249abe9",
+      "title": "What is the role of activation functions in neural networks?",
+      "body": "I understand that neural networks use weights and biases, but I am not clear about why activation functions are necessary. What happens if we do not use an activation function? Please explain in simple terms.",
+      "status": "pending_moderation",
+      "created_at": "2026-02-21T14:53:39.604963+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "9acc506b-2bbf-4439-969c-99635f05f7cb",
+        "username": "deepak"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "90cd3238-a997-4e7d-b076-b0962d26f408",
+      "body": "useState is used to store state in a component,\nwhile useEffect is used for side effects like API calls.",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T12:17:13.750408+00:00",
+      "question_id": "c7b159bd-65eb-49de-ba98-d6e080cddb09",
+      "question": {
+        "id": "c7b159bd-65eb-49de-ba98-d6e080cddb09",
+        "title": "What is the difference between useState and useEffect in React?",
+        "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8"
+      },
+      "user": {
+        "id": "ad47ebd9-7226-4e65-a232-34f41ad9f485",
+        "username": "sherilraj"
+      },
+      "type": "reply",
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "What is the difference between useState and useEffect in React?"
+      },
+      "question_title": "What is the difference between useState and useEffect in React?"
+    },
+    {
+      "id": "68daca2a-8e8f-4222-87e9-e67d74a8a1d0",
+      "title": "<p>I have a doubt about this lesson</p> <script>alert(\"hack\")</script> <a href=\"https://google.com\">Google</a>",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T13:03:17.922362+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "dfdb105a-73c8-4a38-aeb7-459743e4cfcc",
+      "title": "<p>I have a doubt about this lesson</p> <script>alert(\"hack\")</script> <a href=\"https://google.com\">Google</a>",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T13:41:14.986427+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "12b41378-2bb1-455f-b098-da19ee44c7f2",
+      "title": "I have a doubt about this lesson alert(\"hack\") Google",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:02:30.364883+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "a6aa4edf-86ae-4a0c-a515-09ccedd9b35f",
+      "title": "I have a doubt about this lesson Google",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:11:10.339537+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "4e01962e-67df-45b5-ba87-2891d8edd891",
+      "title": "Hello",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:12:49.425018+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "f2b04260-7dfd-4f32-bdb1-0cb376cb8b83",
+      "title": "This is my question",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:13:22.586849+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "04ae7dd4-8422-4b6d-a23c-206a229b81e9",
+      "title": "Hello",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:14:33.165964+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "70fe467d-929f-4209-ae76-cfcf7058e5f5",
+      "title": "This lesson is stupid",
+      "body": "This lesson is stupid",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:18:40.156577+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "10dbeb0c-96ae-4bcf-95e0-231f3add3e9c",
+      "title": "This lesson is stupid",
+      "body": "This lesson is stupid",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:38:26.909396+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "9ac460e4-3136-4eac-944c-5d986b30f085",
+      "title": "This lesson is stupid",
+      "body": "this lesson is very nonsence",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:39:18.363422+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "8448512e-7dda-43a3-a9e5-8b78cdcb8186",
+      "title": "AI is important",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:51:39.977366+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "3855313a-b189-4026-b2ff-c6a204d2011e",
+      "title": "AI is important",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:52:02.69678+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    },
+    {
+      "id": "ab85e56d-4d91-4de5-955f-b0a007734894",
+      "title": "AI is important",
+      "body": "explain this",
+      "status": "pending_moderation",
+      "created_at": "2026-03-14T14:53:11.664965+00:00",
+      "course_id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+      "user": {
+        "id": "edfa592c-0e55-458f-a679-5b0648188c9c",
+        "username": "sherilragul"
+      },
+      "course": {
+        "id": "a6333cbc-a538-4f54-8f18-7ba87d61a8b8",
+        "title": "Fundamentals of AI"
+      },
+      "type": "question"
+    }
+  ],
+  "total": 15
+}
