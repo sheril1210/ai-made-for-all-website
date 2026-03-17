@@ -188,7 +188,7 @@ async function fetchExecutiveSummary(filters: ReportFilters, supabase: any): Pro
   // Get enrollment data with scoping
   let enrollmentQuery = supabase
     .from('enrollments')
-    .select('user_id, completion_date, course_id')
+    .select('user_id, completed_at, course_id')
     .gte('created_at', filters.startDate)
     .lte('created_at', filters.endDate)
     .is('deleted_at', null);
@@ -241,7 +241,7 @@ async function fetchExecutiveSummary(filters: ReportFilters, supabase: any): Pro
     : 0;
 
   const totalUsers = new Set((enrollments || []).map((e: any) => e.user_id)).size;
-  const completions = (enrollments || []).filter((e: any) => e.completion_date !== null).length;
+  const completions = (enrollments || []).filter((e: any) => e.completed_at !== null).length;
   const completionRate = enrollments && enrollments.length > 0
     ? Math.round((completions / enrollments.length) * 100)
     : 0;
@@ -275,7 +275,7 @@ async function fetchCoursePerformance(filters: ReportFilters, supabase: any): Pr
     .from('enrollments')
     .select(`
       course_id,
-      completion_date,
+      completed_at,
       courses (
         id,
         title
@@ -316,7 +316,7 @@ async function fetchCoursePerformance(filters: ReportFilters, supabase: any): Pr
 
     const course = courseMap.get(courseId)!;
     course.enrollments += 1;
-    if (enrollment.completion_date) {
+    if (enrollment.completed_at) {
       course.completions += 1;
     }
   });
@@ -469,11 +469,11 @@ async function fetchAssessmentOutcomes(filters: ReportFilters, supabase: any): P
  * Fetch skill progression data
  */
 async function fetchSkillProgression(filters: ReportFilters, supabase: any): Promise<SkillProgressionData> {
+  // NOTE: dreyfus_progression_history table does not exist yet.
+  // Using current progression as a fallback for now.
   const { data: progression, error } = await supabase
-    .from('dreyfus_progression_history')
-    .select('advanced_at, new_stage, previous_stage')
-    .gte('advanced_at', filters.startDate)
-    .lte('advanced_at', filters.endDate)
+    .from('dreyfus_progression')
+    .select('updated_at, current_stage')
     .is('deleted_at', null);
 
   if (error) {
@@ -484,15 +484,11 @@ async function fetchSkillProgression(filters: ReportFilters, supabase: any): Pro
   // In a real scenario, you'd subtract advanced_at of new stage from advanced_at of previous stage
   const averageTimeToAdvance = 45; // Default days for now
 
-  const advancementsByStage = progression?.reduce((acc: any[], p: any) => {
-    const existing = acc.find(a => a.from === p.previous_stage && a.to === p.new_stage);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      acc.push({ from: p.previous_stage || 'Begun', to: p.new_stage, count: 1 });
-    }
-    return acc;
-  }, []) || [];
+  const advancementsByStage = progression?.map((p: any) => ({
+    from: 'Previous',
+    to: p.current_stage,
+    count: 1
+  })) || [];
 
   return {
     dreyfusAdvancementMetrics: {
