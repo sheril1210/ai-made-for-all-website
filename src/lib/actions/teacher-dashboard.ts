@@ -34,25 +34,22 @@ export async function getTeacherDashboardStats(
       .is('deleted_at', null);
 
     // 2. Get all student IDs in teacher's classes
-    const { data: classes } = await supabaseAdmin
+    const { data: classStudentsData } = await supabaseAdmin
       .from('teacher_classes')
-      .select('id')
+      .select('teacher_class_students(student_id)')
       .eq('teacher_id', teacherId)
-      .is('deleted_at', null);
+      .is('deleted_at', null)
+      .is('teacher_class_students.deleted_at', null);
 
-    const classIdList = (classes || []).map(c => c.id);
+    const studentIds = Array.from(new Set(
+      (classStudentsData || [])
+        .flatMap(cs => (cs.teacher_class_students as any[] || []).map(s => s.student_id))
+    ));
+    
+    const totalStudents = studentIds.length;
 
-    let totalStudents = 0;
-    if (classIdList.length > 0) {
-      const { count } = await supabaseAdmin
-        .from('teacher_class_students')
-        .select('*', { count: 'exact', head: true })
-        .in('class_id', classIdList)
-        .is('deleted_at', null);
-      totalStudents = count || 0;
-    }
-
-    // 3. Identify all courses relevant to this teacher
+    // 3. Identify all courses relevant to this teacher for Q&A moderation
+    // (We still need this for moderation, but grading will be student-based)
     const [ 
       { data: createdCourses }, 
       { data: classSharedCourses }, 
@@ -111,25 +108,17 @@ export async function getTeacherDashboardStats(
       qaPendingCount = (pendingQuestions || 0) + (pendingReplies || 0);
     }
 
-    // 5. Get pending grading count
+    // 5. Get pending grading count (Student-based: more accurate for teacher dashboard)
     let pendingGradingCount = 0;
-    if (relevantCourseIds.length > 0) {
-      const { data: allSubmitted } = await supabaseAdmin
+    if (studentIds.length > 0) {
+      const { count: studentPendingCount } = await supabaseAdmin
         .from('student_assessment_attempts')
-        .select('id, assessments!inner(modules!inner(course_id))')
+        .select('*', { count: 'exact', head: true })
+        .in('user_id', studentIds)
         .eq('status', 'submitted')
         .is('deleted_at', null);
-
-      if (allSubmitted) {
-        console.log('DEBUG: allSubmitted length:', allSubmitted.length);
-        console.log('DEBUG: first submission:', JSON.stringify(allSubmitted[0], null, 2));
-        console.log('DEBUG: relevantCourseIds:', relevantCourseIds);
-        pendingGradingCount = allSubmitted.filter(a => {
-            const assessment = Array.isArray(a.assessments) ? a.assessments[0] : a.assessments;
-            const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;
-            return relevantCourseIds.includes(module?.course_id);
-        }).length;
-      }
+      
+      pendingGradingCount = studentPendingCount || 0;
     }
 
     const stats: TeacherDashboardStats = {
