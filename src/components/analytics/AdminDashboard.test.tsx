@@ -188,7 +188,7 @@ describe('AdminDashboard', () => {
         </QueryClientProvider>
       );
 
-      expect(screen.getByText('Platform Analytics')).toBeInTheDocument();
+      expect(screen.getByText('Platform-Wide Analytics')).toBeInTheDocument();
       expect(screen.getByText(/Monitor health, engagement/i)).toBeInTheDocument();
     });
 
@@ -386,7 +386,7 @@ describe('AdminDashboard', () => {
       );
 
       const mainHeading = screen.getByRole('heading', { level: 1 });
-      expect(mainHeading).toHaveTextContent('Platform Analytics');
+      expect(mainHeading).toHaveTextContent(/Platform-Wide Analytics/i);
     });
 
     it('should have descriptive status badges', async () => {
@@ -398,7 +398,9 @@ describe('AdminDashboard', () => {
       );
 
       await waitFor(() => {
-        const badges = screen.getAllByText(/Good|Warn|Crit/i);
+        const title = screen.queryByText(/Real-Time System Health/i);
+        expect(title).toBeInTheDocument();
+        const badges = screen.queryAllByText(/Good|Warn|Crit/i);
         expect(badges.length).toBeGreaterThan(0);
       });
     });

@@ -114,6 +114,7 @@ export interface DreyfusDistribution {
   stage_name: string;
   user_count: number;
   percentage: number;
+  color?: string; // Add optional color for distribution charts
 }
 
 export interface DreyfusAdvancementTrend {
@@ -278,8 +279,8 @@ export function useAdminDreyfusAdvancementTrends() {
       if (error) throw new Error(`Failed to fetch Dreyfus advancement trends: ${error.message}`);
       return data || [];
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes (stabler view)
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000, // Story 9.6: Auto-refresh every 5m
   });
 }
 
@@ -301,7 +302,7 @@ export function useAdminCertificateTrends() {
       return data || [];
     },
     staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000, // Story 9.6: Auto-refresh every 5m
   });
 }
 

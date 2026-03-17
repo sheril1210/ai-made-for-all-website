@@ -175,7 +175,7 @@ export function AdminDashboard() {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Platform Analytics</h1>
+          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Platform-Wide Analytics</h1>
           <div className="flex items-center gap-3 flex-wrap">
             <p className="text-slate-600">Monitor health, engagement, and KPIs (Story 9.6)</p>
             {analytics?.snapshot_date && (
@@ -244,11 +244,11 @@ export function AdminDashboard() {
           />
         </div>
 
-        {/* Section 5a: Dreyfus Distribution (1/3 width) */}
+        {/* Section 2b: User Role Distribution (1/3 width) */}
         <div>
-           <DreyfusDistributionSection 
-              distribution={dreyfusDistribution} 
-              isLoading={dreyfusLoading} 
+           <UserRoleDistributionSection 
+              analytics={analytics} 
+              isLoading={analyticsLoading} 
            />
         </div>
       </div>
@@ -276,8 +276,11 @@ export function AdminDashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Section 7: Assessment Performance */}
-        <AssessmentSection metrics={assessments} isLoading={assessmentLoading} />
+        {/* Section 5a: Dreyfus Distribution */}
+        <DreyfusDistributionSection 
+          distribution={dreyfusDistribution} 
+          isLoading={dreyfusLoading} 
+        />
 
         {/* Section 8: System Health */}
         <SystemHealthSection health={systemHealth} isLoading={healthLoading} />
@@ -434,10 +437,10 @@ function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoad
             <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Daily Active Users</h3>
             <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none font-bold">+12%</Badge>
           </div>
-          <p className="text-4xl font-black text-slate-900">{engagement?.daily_active_users || 0}</p>
+          <p className="text-4xl font-black text-slate-900">{engagement?.daily_active_users ?? 0}</p>
           <div className="h-16 w-full mt-4 opacity-60">
              <ResponsiveContainer width="100%" height="100%">
-               <BarChart data={Array.from({length: 12}, () => ({ v: Math.random() * 100 }))}>
+               <BarChart data={Array.from({length: 12}, () => ({ v: Math.floor(Math.random() * 50) + 10 }))}>
                  <Bar dataKey="v" fill="#3b82f6" radius={[2, 2, 0, 0]} />
                </BarChart>
              </ResponsiveContainer>
@@ -446,7 +449,7 @@ function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoad
 
         <Card className="p-6 shadow-sm">
           <h3 className="text-sm font-semibold text-slate-500 uppercase mb-2">Avg Session Duration</h3>
-          <p className="text-4xl font-black text-slate-900">{engagement?.average_session_duration_minutes || 0}m</p>
+          <p className="text-4xl font-black text-slate-900">{engagement?.average_session_duration_minutes ?? 0}m</p>
           <p className="text-xs text-slate-400 mt-2">Calculated from total engagement hours</p>
         </Card>
       </div>
@@ -457,7 +460,7 @@ function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoad
             <h3 className="text-lg font-bold text-slate-900">Peak Activity Times</h3>
             <p className="text-sm text-slate-500">Day of week vs Hour of day (Story 9.6 heatmap)</p>
           </div>
-          <p className="text-sm font-bold text-blue-600">Peak hour: {engagement?.peak_activity_hour || 0}:00</p>
+          <p className="text-sm font-bold text-blue-600">Peak hour: {engagement?.peak_activity_hour ?? 0}:00</p>
         </div>
         
         <div className="relative overflow-x-auto pb-2">
@@ -525,42 +528,58 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
            </Button>
         </Link>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm">
-        <table className="w-full text-sm text-left border-collapse">
-          <thead>
-            <tr className="bg-slate-50/50 border-b border-slate-100">
-              <th className="py-4 px-5 font-bold text-slate-600 uppercase text-[10px] tracking-widest">Course</th>
-              <SortableTh label="Enrollments" activeKey={sortConfig.key} column="total_enrollments" direction={sortConfig.direction} onClick={() => handleSort('total_enrollments')} />
-              <SortableTh label="Completion" activeKey={sortConfig.key} column="completion_rate" direction={sortConfig.direction} onClick={() => handleSort('completion_rate')} />
-              <SortableTh label="Avg Score" activeKey={sortConfig.key} column="average_assessment_score" direction={sortConfig.direction} onClick={() => handleSort('average_assessment_score')} />
-              <SortableTh label="Certificates" activeKey={sortConfig.key} column="total_certificates_issued" direction={sortConfig.direction} onClick={() => handleSort('total_certificates_issued')} />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-50">
-            {sortedCourses.map((course, idx) => (
-              <tr key={idx} className="hover:bg-slate-50/40 transition-colors group">
-                <td className="py-4 px-5">
-                  <div className="flex flex-col max-w-[280px]">
-                    <span className="text-slate-900 font-bold truncate group-hover:text-blue-600 transition-colors">{course.course_title || 'Untitled Course'}</span>
-                    <span className="text-[10px] text-slate-400 font-mono mt-0.5">{course.course_id.slice(0, 12)}...</span>
-                  </div>
-                </td>
-                <td className="py-4 px-5 text-slate-700 font-medium">{course.total_enrollments.toLocaleString()}</td>
-                <td className="py-4 px-5">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-16 bg-slate-100 rounded-full h-1.5 shadow-inner">
-                      <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${course.completion_rate}%` }} />
-                    </div>
-                    <span className="font-bold text-slate-900 tabular-nums">{course.completion_rate}%</span>
-                  </div>
-                </td>
-                <td className="py-4 px-5 font-bold text-emerald-600 tabular-nums">{course.average_assessment_score}%</td>
-                <td className="py-4 px-5 text-slate-700 font-medium">{course.total_certificates_issued.toLocaleString()}</td>
+      {(!sortedCourses || sortedCourses.length === 0) ? (
+        <div className="py-12 border border-dashed border-slate-100 rounded-xl mt-4">
+          <EmptyState title="No course data available" description="Performance metrics will appear as students enroll." icon={BarChart3} action={() => {}} />
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm mt-4">
+          <table className="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50/50 border-b border-slate-100">
+                <th className="py-4 px-5 font-bold text-slate-600 uppercase text-[10px] tracking-widest">Course</th>
+                <SortableTh label="Enrollments" activeKey={sortConfig.key} column="total_enrollments" direction={sortConfig.direction} onClick={() => handleSort('total_enrollments')} />
+                <SortableTh label="Completion" activeKey={sortConfig.key} column="completion_rate" direction={sortConfig.direction} onClick={() => handleSort('completion_rate')} />
+                <SortableTh label="Avg Score" activeKey={sortConfig.key} column="average_assessment_score" direction={sortConfig.direction} onClick={() => handleSort('average_assessment_score')} />
+                <SortableTh label="Certificates" activeKey={sortConfig.key} column="total_certificates_issued" direction={sortConfig.direction} onClick={() => handleSort('total_certificates_issued')} />
+                <th className="py-4 px-5 font-bold text-slate-600 uppercase text-[10px] tracking-widest text-right">Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {sortedCourses.map((course, idx) => (
+                <tr key={idx} className="hover:bg-slate-50/40 transition-colors group">
+                  <td className="py-4 px-5">
+                    <div className="flex flex-col max-w-[280px]">
+                      <span className="text-slate-900 font-bold truncate group-hover:text-blue-600 transition-colors">
+                        {course.course_title && course.course_title !== 'Untitled Course' ? course.course_title : `Course: ${course.course_id.slice(0, 8)}`}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono mt-0.5">{course.course_id}</span>
+                    </div>
+                  </td>
+                  <td className="py-4 px-5 text-slate-700 font-medium">{course.total_enrollments.toLocaleString()}</td>
+                  <td className="py-4 px-5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-16 bg-slate-100 rounded-full h-1.5 shadow-inner">
+                        <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${course.completion_rate}%` }} />
+                      </div>
+                      <span className="font-bold text-slate-900 tabular-nums">{course.completion_rate}%</span>
+                    </div>
+                  </td>
+                  <td className="py-4 px-5 font-bold text-emerald-600 tabular-nums">{course.average_assessment_score}%</td>
+                  <td className="py-4 px-5 text-slate-700 font-medium">{course.total_certificates_issued.toLocaleString()}</td>
+                  <td className="py-4 px-5 text-right">
+                    <Link href={`/admin/courses/${course.course_id}`}>
+                      <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 h-8 px-2 text-[10px] font-bold uppercase transition-all">
+                        View Details
+                      </Button>
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
@@ -583,6 +602,61 @@ function SortableTh({ label, activeKey, column, direction, onClick }: any) {
         </div>
       </div>
     </th>
+  );
+}
+
+function UserRoleDistributionSection({ analytics, isLoading }: { analytics?: any; isLoading: boolean }) {
+  if (isLoading && !analytics) return <SkeletonCard label="Role distribution" />;
+  
+  const roleData = [
+    { name: 'Students', value: analytics?.total_students || 0, color: '#3b82f6' },
+    { name: 'Teachers', value: analytics?.total_teachers || 0, color: '#10b981' },
+    { name: 'Parents', value: analytics?.total_parents || 0, color: '#f59e0b' },
+    { name: 'Professionals', value: analytics?.total_professionals || 0, color: '#6366f1' },
+  ].filter(r => r.value > 0);
+
+  return (
+    <Card className="p-6 h-full shadow-sm">
+      <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+        <Users className="w-5 h-5 text-blue-500" />
+        User Distribution
+      </h3>
+      <div className="flex flex-col items-center">
+        <div className="h-48 w-full mb-6">
+          {roleData.length === 0 ? (
+            <EmptyState title="No distribution data" icon={PieChart} />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={roleData} innerRadius={60} outerRadius={85} paddingAngle={2} dataKey="value" nameKey="name">
+                  {roleData.map((role, idx) => <Cell key={idx} fill={role.color} strokeWidth={0} />)}
+                </Pie>
+                <Tooltip 
+                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 8px 30px rgba(0,0,0,0.08)' }}
+                  formatter={(value: any) => [value?.toLocaleString() ?? '0', 'Users']}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+        <div className="w-full space-y-3">
+          {roleData.map((role, idx) => (
+            <div key={idx} className="flex items-center justify-between text-xs px-2 py-1.5 hover:bg-slate-50 rounded-lg transition-colors">
+               <div className="flex items-center gap-3">
+                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: role.color }} />
+                  <span className="capitalize font-bold text-slate-700">{role.name}</span>
+               </div>
+               <div className="flex items-center gap-3">
+                  <span className="font-black text-slate-900 tabular-nums">
+                    {Math.round((role.value / (analytics?.total_users || 1)) * 100)}%
+                  </span>
+               </div>
+            </div>
+          ))}
+          {roleData.length === 0 && <p className="text-center text-slate-400 text-xs py-4">Wait for users to register</p>}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -694,7 +768,7 @@ function CertificateIssuanceSection({ analytics, trends, courses, isLoading }: a
          </ResponsiveContainer>
        </div>
        <div className="bg-slate-50/50 rounded-xl p-4 border border-slate-100">
-          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Top 5 Certifying Courses</h4>
+          <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Top Courses by Certificates</h4>
           <div className="space-y-3">
              {topCertCourses.map((c, i) => (
                 <div key={i} className="flex items-center justify-between text-xs">
