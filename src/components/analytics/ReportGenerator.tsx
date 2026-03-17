@@ -41,6 +41,7 @@ export function ReportGenerator() {
   const [selectedAgeGroups, setSelectedAgeGroups] = useState<string[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStatus, setGenerationStatus] = useState<'idle' | 'generating' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [filterOptions, setFilterOptions] = useState<{
     courses: { id: string; title: string }[];
     dreyfusStages: string[];
@@ -122,7 +123,8 @@ export function ReportGenerator() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to generate report');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to generate report');
       }
 
       const data = await response.json();
@@ -146,6 +148,7 @@ export function ReportGenerator() {
       setTimeout(() => setGenerationStatus('idle'), 3000);
     } catch (error) {
       console.error('Report generation error:', error);
+      setErrorMessage(error instanceof Error ? error.message : 'An unexpected error occurred');
       setGenerationStatus('error');
     } finally {
       setIsGenerating(false);
@@ -325,7 +328,7 @@ export function ReportGenerator() {
           {generationStatus === 'error' && (
             <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-red-600" />
-              <p className="text-red-900">Failed to generate report. Please try again.</p>
+              <p className="text-red-900">{errorMessage || 'Failed to generate report. Please try again.'}</p>
             </div>
           )}
 

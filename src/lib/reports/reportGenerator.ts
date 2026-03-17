@@ -263,11 +263,11 @@ async function fetchExecutiveSummary(filters: ReportFilters, supabase: any): Pro
       assessmentQuery = assessmentQuery.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
     }
   }
-
   const { data: assessments } = await assessmentQuery;
 
-  const avgScore = assessments && assessments.length > 0
-    ? Math.round(assessments.reduce((sum: number, a: any) => sum + (a.score || 0), 0) / assessments.length)
+  const assessmentsArr = assessments || [];
+  const avgScore = assessmentsArr.length > 0
+    ? Math.round(assessmentsArr.reduce((sum: number, a: any) => sum + (a.score || 0), 0) / assessmentsArr.length)
     : 0;
 
   const totalUsers = new Set((enrollments || []).map((e: any) => e.user_id)).size;
@@ -388,12 +388,16 @@ async function fetchCoursePerformance(filters: ReportFilters, supabase: any): Pr
       assessmentQuery = assessmentQuery.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
     }
   }
-
-
   const { data: assessments } = await assessmentQuery;
+  const assessmentsArr = assessments || [];
 
-  (assessments || []).forEach((attempt: any) => {
-    const courseId = attempt.assessments?.modules?.course_id;
+  assessmentsArr.forEach((attempt: any) => {
+    // Handle both object and array results for nested joins
+    const moduleData = Array.isArray(attempt.assessments?.modules) 
+      ? attempt.assessments.modules[0] 
+      : attempt.assessments?.modules;
+    
+    const courseId = moduleData?.course_id;
     if (courseId && courseMap.has(courseId)) {
       const course = courseMap.get(courseId);
       course.totalScore += attempt.score;
@@ -508,8 +512,13 @@ async function fetchAssessmentOutcomes(filters: ReportFilters, supabase: any): P
   const attemptMap = new Map<string, number>(); // key: user-assessment
 
   attempts.forEach((a: any) => {
-    const courseId = (a.assessments as any)?.modules?.course_id;
-    const courseTitle = (a.assessments as any)?.modules?.courses?.title || 'Unknown Course';
+    // Handle both object and array results for nested joins
+    const moduleData = Array.isArray((a.assessments as any)?.modules) 
+      ? (a.assessments as any).modules[0] 
+      : (a.assessments as any)?.modules;
+      
+    const courseId = moduleData?.course_id;
+    const courseTitle = moduleData?.courses?.title || 'Unknown Course';
     
     if (courseId) {
       if (!scoreByCourseMap.has(courseId)) {
