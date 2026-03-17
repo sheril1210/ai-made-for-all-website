@@ -316,13 +316,16 @@ export async function submitAssessmentAction(
             passed = scorePercentage >= assessment.passing_score
         }
 
+        const finalStatus = hasManualGrading ? 'submitted' : 'graded'
+        const passedFinal = hasManualGrading ? null : (finalScore >= assessment.passing_score)
+
         const { error: submitError } = await adminClient
             .from('student_assessment_attempts')
             .update({
-                status: 'submitted',
+                status: finalStatus,
                 submitted_at: new Date().toISOString(),
                 score: finalScore,
-                passed: passed
+                passed: passedFinal
             })
             .eq('id', attemptId)
 

@@ -1527,16 +1527,19 @@ export async function getStudentDetailedAnalytics(
 export async function getTeacherDashboardStats(
   teacherId: string
 ): Promise<{ data: TeacherDashboardStats | null; error: Error | null }> {
+  const { createAdminClient } = await import('@/lib/supabase/server')
+  const supabaseAdmin = createAdminClient()
+  
   try {
     // 1. Get total classes
-    const { count: totalClasses } = await supabase
+    const { count: totalClasses } = await supabaseAdmin
       .from('teacher_classes')
       .select('*', { count: 'exact', head: true })
       .eq('teacher_id', teacherId)
       .is('deleted_at', null);
 
     // 2. Get all student IDs in teacher's classes
-    const { data: classes } = await supabase
+    const { data: classes } = await supabaseAdmin
       .from('teacher_classes')
       .select('id')
       .eq('teacher_id', teacherId)
@@ -1546,7 +1549,7 @@ export async function getTeacherDashboardStats(
 
     let totalStudents = 0;
     if (classIdList.length > 0) {
-      const { count } = await supabase
+      const { count } = await supabaseAdmin
         .from('teacher_class_students')
         .select('*', { count: 'exact', head: true })
         .in('class_id', classIdList)
@@ -1559,9 +1562,9 @@ export async function getTeacherDashboardStats(
     // - Courses specifically shared by this teacher
     // - System-wide default courses (created_by is null)
     const [ { data: createdCourses }, { data: sharedCourses }, { data: systemCourses } ] = await Promise.all([
-      supabase.from('courses').select('id').eq('created_by', teacherId).is('deleted_at', null),
-      supabase.from('teacher_shared_courses').select('course_id').eq('shared_by', teacherId).is('deleted_at', null),
-      supabase.from('courses').select('id').is('created_by', null).is('deleted_at', null)
+      supabaseAdmin.from('courses').select('id').eq('created_by', teacherId).is('deleted_at', null),
+      supabaseAdmin.from('teacher_shared_courses').select('course_id').eq('shared_by', teacherId).is('deleted_at', null),
+      supabaseAdmin.from('courses').select('id').is('created_by', null).is('deleted_at', null)
     ]);
 
     const relevantCourseIds = Array.from(new Set([
@@ -1573,7 +1576,7 @@ export async function getTeacherDashboardStats(
     // 4. Get pending Q&A moderation count
     let qaPendingCount = 0;
     if (relevantCourseIds.length > 0) {
-      const { count: pendingQuestions } = await supabase
+      const { count: pendingQuestions } = await supabaseAdmin
         .from('qa_questions')
         .select('*', { count: 'exact', head: true })
         .in('course_id', relevantCourseIds)
@@ -1581,7 +1584,7 @@ export async function getTeacherDashboardStats(
         .is('deleted_at', null);
 
       // Pending replies are for questions in these courses
-      const { count: pendingReplies } = await supabase
+      const { count: pendingReplies } = await supabaseAdmin
         .from('qa_replies')
         .select('*, qa_questions!inner(course_id)', { count: 'exact', head: true })
         .in('qa_questions.course_id', relevantCourseIds)
@@ -1596,14 +1599,36 @@ export async function getTeacherDashboardStats(
     // This is much faster than the previous nested logic and covers all owned courses.
     let pendingGradingCount = 0;
     if (relevantCourseIds.length > 0) {
-      const { count } = await supabase
+      const { count } = await supabaseAdmin
         .from('student_assessment_attempts')
-        .select('*, assessments!inner(modules!inner(course_id))', { count: 'exact', head: true })
+        .select('*, assessments!inner(module_id)', { count: 'exact', head: true })
         .eq('status', 'submitted')
-        .in('assessments.modules.course_id', relevantCourseIds)
         .is('deleted_at', null);
       
-      pendingGradingCount = count || 0;
+      // Since filtering by deeply nested fields with !inner and .in() can be tricky in PostgREST counts,
+      // we'll use a more robust approach if possible, but let's try to fix the relationship path first.
+      // assessments!inner(modules!inner(course_id)) was ambiguous.
+      // Actually, we can just get all 'submitted' attempts and filter in JS if the count is small,
+      // OR use a flattened view if available.
+      
+      // Let's try explicit relationship name if known, but assessments!inner(modules!inner(course_id)) 
+      // might be hitting a limitation with head: true.
+      
+      // Let's use a simpler query: Get all submitted attempts and filter by course_id in JS for accuracy
+      // if relevantCourseIds is small.
+      const { data: allSubmitted } = await supabaseAdmin
+        .from('student_assessment_attempts')
+        .select('id, assessments!inner(modules!inner(course_id))')
+        .eq('status', 'submitted')
+        .is('deleted_at', null);
+
+      if (allSubmitted) {
+        pendingGradingCount = allSubmitted.filter(a => {
+            const assessment = Array.isArray(a.assessments) ? a.assessments[0] : a.assessments;
+            const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;
+            return relevantCourseIds.includes(module?.course_id);
+        }).length;
+      }
     }
 
     const stats: TeacherDashboardStats = {
