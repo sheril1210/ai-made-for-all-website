@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
     if (saveError) {
       console.error('Error saving report metadata:', saveError);
       return NextResponse.json(
-        { error: 'Failed to save report metadata' },
+        { error: `Database Error: Failed to save report metadata: ${saveError.message}` },
         { status: 500 }
       );
     }

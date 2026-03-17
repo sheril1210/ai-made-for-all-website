@@ -50,6 +50,11 @@ FOR UPDATE
 USING (auth.uid() = user_id)
 WITH CHECK (auth.uid() = user_id);
 
+-- Users can insert their own reports
+CREATE POLICY insert_own_reports ON generated_reports
+FOR INSERT
+WITH CHECK (auth.uid() = user_id);
+
 -- 4. Grant access
 GRANT SELECT, INSERT, UPDATE ON generated_reports TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON generated_reports TO service_role;
