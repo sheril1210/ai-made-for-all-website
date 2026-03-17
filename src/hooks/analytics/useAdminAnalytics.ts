@@ -59,7 +59,10 @@ export function useAdminPlatformAnalytics() {
         .limit(1)
         .single();
 
-      if (error) throw new Error(`Failed to fetch platform analytics: ${error.message}`);
+      if (error) {
+        console.error('Platform Analytics Error:', error);
+        throw new Error(`Failed to fetch platform analytics: ${error.message}`);
+      }
       return data;
     },
     staleTime: 5 * 60 * 1000,      // 5 minutes
@@ -224,13 +227,15 @@ export function useAdminEngagementMetrics() {
         weeklyMatrix[day][hour]++;
       });
 
+      const avgSessionMinutes = snapshot?.average_engagement_hours && uniqueDaily > 0
+        ? Math.round((snapshot.average_engagement_hours * 60) / uniqueDaily)
+        : 0;
+
       return {
         daily_active_users: uniqueDaily,
         weekly_active_users: uniqueWeekly,
         monthly_active_users: snapshot?.monthly_active_users || 0,
-        average_session_duration_minutes: snapshot?.average_engagement_hours 
-          ? Math.round(snapshot.average_engagement_hours * 60 / (uniqueDaily || 1))
-          : 0,
+        average_session_duration_minutes: avgSessionMinutes,
         peak_activity_hour: peakHour >= 0 && Math.max(...hourCounts) > 0 ? peakHour : 14,
         weekly_activity_matrix: weeklyMatrix,
       };
