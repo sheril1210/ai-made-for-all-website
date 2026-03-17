@@ -30,7 +30,7 @@ export default function StudentDashboard() {
             setUserId(id);
 
             if (id) {
-                // Check for un-celebrated certificates
+                // 1. Initial check for un-celebrated certificates
                 supabase
                     .from('certificates')
                     .select('*')
@@ -43,6 +43,28 @@ export default function StudentDashboard() {
                             setCelebrationCert(certs[0]);
                         }
                     });
+
+                // 2. Real-time subscription for new certificates
+                const channel = supabase
+                    .channel(`certificates-celebration-${id}`)
+                    .on(
+                        'postgres_changes',
+                        {
+                            event: 'INSERT',
+                            schema: 'public',
+                            table: 'certificates',
+                            filter: `user_id=eq.${id}`
+                        },
+                        (payload) => {
+                            console.log('Real-time certificate earned!', payload);
+                            setCelebrationCert(payload.new);
+                        }
+                    )
+                    .subscribe();
+
+                return () => {
+                    supabase.removeChannel(channel);
+                };
             }
         });
     }, [supabase]);

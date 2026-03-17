@@ -13,6 +13,7 @@
  * @see Story 9.8: Notification System for Activity Alerts
  */
 
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 
@@ -44,6 +45,36 @@ export function useNotifications(
   filter: 'all' | 'read' | 'unread' = 'all',
   options: { enabled?: boolean } = {}
 ) {
+  const queryClient = useQueryClient();
+
+  // Implement Realtime subscription
+  useEffect(() => {
+    if (!userId || !options.enabled) return;
+
+    // Subscribe to new notifications for this user
+    const channel = supabase
+      .channel(`notifications-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${userId}`
+        },
+        () => {
+          // Invalidate queries to fetch new data
+          queryClient.invalidateQueries({ queryKey: ['notifications', userId] });
+          queryClient.invalidateQueries({ queryKey: ['notifications-unread-count', userId] });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, options.enabled, queryClient]);
+
   return useQuery<Notification[]>({
     enabled: options.enabled,
     queryKey: ['notifications', userId, limit, offset, filter],
