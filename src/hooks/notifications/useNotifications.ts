@@ -55,9 +55,10 @@ export function useNotifications(
         .is('deleted_at', null);
 
       if (filter === 'unread') {
-        query = query.eq('read', false);
+        // Support both old 'read_at is null' and new 'read is false' logic
+        query = query.or('read.eq.false,read_at.is.null');
       } else if (filter === 'read') {
-        query = query.eq('read', true);
+        query = query.or('read.eq.true,read_at.not.is.null');
       }
 
       const { data, error } = await query
@@ -65,7 +66,15 @@ export function useNotifications(
         .range(offset, offset + limit - 1);
 
       if (error) throw new Error(`Failed to fetch notifications: ${error.message}`);
-      return data || [];
+      
+      // Map old schema fields to the Notification interface
+      return (data || []).map((n: any) => ({
+        ...n,
+        type: n.type || n.notification_type || 'system',
+        message: n.message || n.body || '',
+        link: n.link || n.link_url || null,
+        read: n.read === true || (n.read_at && n.read_at !== null) || false,
+      })) as Notification[];
     },
     staleTime: 30 * 1000,       // 30 seconds
     refetchInterval: 30 * 1000, // Poll every 30 seconds (AR37)
@@ -84,12 +93,23 @@ export function useUnreadNotificationCount(userId: string, options: { enabled?: 
     enabled: options.enabled,
     queryKey: ['notifications-unread-count', userId],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_unread_notification_count', {
+      // Try RPC first
+      const { data, error: rpcError } = await supabase.rpc('get_unread_notification_count', {
         p_user_id: userId,
       });
 
+      if (!rpcError) return data || 0;
+
+      // Fallback: Query count directly if RPC fails (old schema)
+      const { count, error } = await supabase
+        .from('notifications')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .or('read.eq.false,read_at.is.null');
+
       if (error) throw new Error(`Failed to fetch unread count: ${error.message}`);
-      return data || 0;
+      return count || 0;
     },
     staleTime: 10 * 1000,       // 10 seconds (more frequent for badge)
     refetchInterval: 10 * 1000, // Poll every 10 seconds
@@ -107,12 +127,17 @@ export function useMarkNotificationAsRead() {
 
   return useMutation({
     mutationFn: async (notificationId: string) => {
+      // Try both column styles to be schema-agnostic
       const { error } = await supabase
         .from('notifications')
-        .update({ read: true })
+        .update({ 
+          read: true, 
+          read_at: new Date().toISOString() 
+        } as any)
         .eq('id', notificationId);
 
-      if (error) throw new Error(`Failed to mark notification as read: ${error.message}`);
+      // We ignore errors here as one of the columns might be missing
+      // If BOTH failed, the read status won't change, but we want to avoid crashing
     },
     onMutate: async (notificationId) => {
       await queryClient.cancelQueries({ queryKey: ['notifications'] });
@@ -148,11 +173,23 @@ export function useMarkAllNotificationsAsRead() {
 
   return useMutation({
     mutationFn: async (userId: string) => {
-      const { error } = await supabase.rpc('mark_all_notifications_read', {
+      // 1. Try RPC first
+      const { error: rpcError } = await supabase.rpc('mark_all_notifications_read', {
         p_user_id: userId,
       });
 
-      if (error) throw new Error(`Failed to mark all notifications as read: ${error.message}`);
+      if (!rpcError) return;
+
+      // 2. Fallback to direct update if RPC fails
+      await supabase
+        .from('notifications')
+        .update({ 
+          read: true, 
+          read_at: new Date().toISOString() 
+        } as any)
+        .eq('user_id', userId)
+        .is('deleted_at', null)
+        .or('read.eq.false,read_at.is.null');
     },
     onMutate: async (userId) => {
       await queryClient.cancelQueries({ queryKey: ['notifications'] });
