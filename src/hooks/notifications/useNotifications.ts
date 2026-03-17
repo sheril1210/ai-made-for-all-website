@@ -19,11 +19,11 @@ import { supabase } from '@/lib/supabase/client';
 export interface Notification {
   id: string;
   user_id: string;
-  notification_type: 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system';
+  type: 'certificate_earned' | 'assessment_graded' | 'course_completed' | 'child_activity' | 'question_posted' | 'stage_advanced' | 'reminder' | 'teacher_message' | 'system';
   title: string;
-  body: string | null;
-  link_url: string | null;
-  read_at: string | null;
+  message: string;
+  link: string | null;
+  read: boolean;
   created_at: string;
   deleted_at: string | null;
 }
@@ -34,18 +34,33 @@ export interface Notification {
  * @param userId - User ID
  * @param limit - Number of notifications to fetch (default: 10)
  * @param offset - Pagination offset (default: 0)
+ * @param filter - Filter by read status ('all', 'read', 'unread')
  * @returns React Query result with notifications
  */
-export function useNotifications(userId: string, limit = 10, offset = 0, options: { enabled?: boolean } = {}) {
+export function useNotifications(
+  userId: string, 
+  limit = 20, 
+  offset = 0, 
+  filter: 'all' | 'read' | 'unread' = 'all',
+  options: { enabled?: boolean } = {}
+) {
   return useQuery<Notification[]>({
     enabled: options.enabled,
-    queryKey: ['notifications', userId, limit, offset],
+    queryKey: ['notifications', userId, limit, offset, filter],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('notifications')
         .select('*')
         .eq('user_id', userId)
-        .is('deleted_at', null)
+        .is('deleted_at', null);
+
+      if (filter === 'unread') {
+        query = query.eq('read', false);
+      } else if (filter === 'read') {
+        query = query.eq('read', true);
+      }
+
+      const { data, error } = await query
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
 
@@ -94,7 +109,7 @@ export function useMarkNotificationAsRead() {
     mutationFn: async (notificationId: string) => {
       const { error } = await supabase
         .from('notifications')
-        .update({ read_at: new Date().toISOString() })
+        .update({ read: true })
         .eq('id', notificationId);
 
       if (error) throw new Error(`Failed to mark notification as read: ${error.message}`);

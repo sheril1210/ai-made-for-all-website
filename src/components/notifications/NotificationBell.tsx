@@ -63,13 +63,13 @@ export function NotificationBell() {
 
   const handleNotificationClick = async (notification: Notification) => {
     // Mark as read
-    if (!notification.read_at) {
+    if (!notification.read) {
       await markAsReadMutation.mutateAsync(notification.id);
     }
 
     // Navigate to link if provided
-    if (notification.link_url) {
-      router.push(notification.link_url);
+    if (notification.link) {
+      router.push(notification.link);
       setIsOpen(false);
     }
   };
@@ -134,38 +134,38 @@ export function NotificationBell() {
                     onClick={() => handleNotificationClick(notification)}
                     className={cn(
                       'px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-l-4',
-                      !notification.read_at ? 'bg-indigo-50/50 border-indigo-600' : 'bg-transparent border-transparent'
+                      !notification.read ? 'bg-indigo-50/50 border-indigo-600' : 'bg-transparent border-transparent'
                     )}
                   >
                     <div className="flex gap-3">
                       <div className={cn(
                         "mt-1 p-2 rounded-full",
-                        notification.notification_type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : "bg-indigo-100 text-indigo-600"
+                        notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : "bg-indigo-100 text-indigo-600"
                       )}>
-                        {notification.notification_type === 'certificate_earned' ? <Award className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                        {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start">
                           <p className={cn(
                             'text-sm',
-                            !notification.read_at ? 'font-bold text-slate-900' : 'font-medium text-slate-700'
+                            !notification.read ? 'font-bold text-slate-900' : 'font-medium text-slate-700'
                           )}>
                             {notification.title}
                           </p>
-                          {!notification.read_at && (
+                          {!notification.read && (
                             <div className="w-2 h-2 bg-indigo-600 rounded-full flex-shrink-0 mt-1.5" />
                           )}
                         </div>
-                        {notification.body && (
+                        {notification.message && (
                           <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
-                            {notification.body}
+                            {notification.message}
                           </p>
                         )}
                         <div className="flex justify-between items-center mt-2">
                           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                             {formatRelativeTime(notification.created_at)}
                           </p>
-                          {notification.notification_type === 'certificate_earned' && (
+                          {notification.type === 'certificate_earned' && (
                             <span className="text-[10px] font-bold text-indigo-600 flex items-center gap-1 hover:underline">
                               View Certificate <ExternalLink className="w-3 h-3" />
                             </span>

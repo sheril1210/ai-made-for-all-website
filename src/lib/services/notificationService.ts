@@ -14,14 +14,27 @@
 
 import { createAdminClient } from '@/lib/supabase/server';
 
-export type NotificationType = 'assessment_result' | 'certificate_earned' | 'child_activity' | 'teacher_message' | 'system' | 'question_reply' | 'reply_helpful' | 'question_upvote' | 'content_moderated';
+export type NotificationType = 
+  | 'certificate_earned' 
+  | 'assessment_graded' 
+  | 'course_completed' 
+  | 'child_activity' 
+  | 'question_posted' 
+  | 'stage_advanced' 
+  | 'reminder'
+  | 'teacher_message' // Keep for legacy/internal
+  | 'system'
+  | 'question_reply' 
+  | 'reply_helpful' 
+  | 'question_upvote' 
+  | 'content_moderated';
 
 export interface NotificationPayload {
   userId: string;
   type: NotificationType;
   title: string;
-  body?: string;
-  linkUrl?: string;
+  message: string;
+  link?: string;
   sendEmail?: boolean;
 }
 
@@ -57,7 +70,7 @@ async function shouldSendEmail(userId: string, type: NotificationType): Promise<
 
     // Check specific types
     switch (type) {
-      case 'assessment_result':
+      case 'assessment_graded':
         return !!preferences.assessment_results;
       case 'certificate_earned':
         return !!preferences.certificate_earned;
@@ -92,10 +105,10 @@ export async function createNotification(payload: NotificationPayload): Promise<
       .from('notifications')
       .insert({
         user_id: payload.userId,
-        notification_type: payload.type,
+        type: payload.type,
         title: payload.title,
-        body: payload.body || null,
-        link_url: payload.linkUrl || null,
+        message: payload.message,
+        link: payload.link || null,
       })
       .select('id')
       .single();
@@ -135,15 +148,15 @@ export async function notifyAssessmentGraded(
   assessmentTitle: string,
   score: number,
   passed: boolean,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId,
-    type: 'assessment_result',
+    type: 'assessment_graded',
     title: `Assessment Graded: ${assessmentTitle}`,
-    body: `Your score: ${score}% - ${passed ? 'Passed' : 'Failed'}`,
-    linkUrl,
-    sendEmail: true, // High-priority assumption, filtered by createNotification
+    message: `Your ${assessmentTitle} has been graded. Score: ${score}%`,
+    link,
+    sendEmail: true,
   });
 }
 
@@ -158,15 +171,15 @@ export async function notifyAssessmentGraded(
 export async function notifyCertificateEarned(
   userId: string,
   courseTitle: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId,
     type: 'certificate_earned',
     title: `Certificate Earned: ${courseTitle}`,
-    body: `Congratulations! You've successfully completed ${courseTitle} and earned your certificate.`,
-    linkUrl,
-    sendEmail: true, // High-priority notification
+    message: `Congratulations! You've earned your ${courseTitle} certificate.`,
+    link,
+    sendEmail: true,
   });
 }
 
@@ -181,14 +194,14 @@ export async function notifyCertificateEarned(
 export async function notifyStageAdvanced(
   userId: string,
   newStage: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId,
-    type: 'assessment_result',
+    type: 'stage_advanced',
     title: 'Stage Advanced',
-    body: `You've advanced to ${newStage}! Keep up the great work.`,
-    linkUrl,
+    message: `You've advanced to ${newStage}! Keep up the great work.`,
+    link,
     sendEmail: true,
   });
 }
@@ -202,10 +215,10 @@ export async function notifyStageAdvanced(
 export async function notifyCourseReminder(userId: string): Promise<string | null> {
   return createNotification({
     userId,
-    type: 'system',
+    type: 'reminder',
     title: 'Continue Your Learning',
-    body: "You haven't logged in for 7 days. Continue your learning journey!",
-    sendEmail: false, // Low-priority - in-app only
+    message: "You haven't logged in for 7 days. Continue your learning journey!",
+    sendEmail: false,
   });
 }
 
@@ -222,14 +235,14 @@ export async function notifyChildActivity(
   parentUserId: string,
   childName: string,
   activity: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: parentUserId,
     type: 'child_activity',
     title: `${childName} Activity`,
-    body: activity,
-    linkUrl,
+    message: activity,
+    link,
     sendEmail: false,
   });
 }
@@ -247,14 +260,14 @@ export async function notifyChildCourseCompleted(
   parentUserId: string,
   childName: string,
   courseTitle: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: parentUserId,
-    type: 'child_activity',
+    type: 'course_completed',
     title: 'Course Completed',
-    body: `🎉 ${childName} has completed the "${courseTitle}" course.`,
-    linkUrl,
+    message: `Your child ${childName} completed ${courseTitle}!`,
+    link,
     sendEmail: true,
   });
 }
@@ -272,14 +285,14 @@ export async function notifyChildCertificateEarned(
   parentUserId: string,
   childName: string,
   courseTitle: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: parentUserId,
     type: 'certificate_earned',
     title: 'Child Certificate Earned',
-    body: `🏆 ${childName} earned the "${courseTitle}" certificate.`,
-    linkUrl,
+    message: `Your child ${childName} earned a certificate for ${courseTitle}!`,
+    link,
     sendEmail: true,
   });
 }
@@ -297,14 +310,14 @@ export async function notifyChildStageAdvanced(
   parentUserId: string,
   childName: string,
   newStage: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: parentUserId,
-    type: 'child_activity',
+    type: 'stage_advanced',
     title: 'Child Stage Advanced',
-    body: `🚀 ${childName} has advanced to the ${newStage} skill stage.`,
-    linkUrl,
+    message: `Your child ${childName} advanced to ${newStage}!`,
+    link,
     sendEmail: true,
   });
 }
@@ -320,14 +333,14 @@ export async function notifyChildStageAdvanced(
 export async function notifyQuestionModeration(
   teacherId: string,
   courseTitle: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: teacherId,
-    type: 'teacher_message',
+    type: 'question_posted',
     title: 'Question Review Needed',
-    body: `A new question in ${courseTitle} requires your review.`,
-    linkUrl,
+    message: `A new question in ${courseTitle} requires your review.`,
+    link,
     sendEmail: true,
   });
 }
@@ -343,14 +356,14 @@ export async function notifyQuestionModeration(
 export async function notifyAssessmentsPending(
   teacherId: string,
   count: number,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: teacherId,
-    type: 'teacher_message',
+    type: 'reminder',
     title: 'Assessments Pending Review',
-    body: `You have ${count} assessments waiting for review.`,
-    linkUrl,
+    message: `You have ${count} assessments waiting for review.`,
+    link,
     sendEmail: true,
   });
 }
@@ -366,14 +379,14 @@ export async function notifyAssessmentsPending(
 export async function notifyStudentAtRisk(
   teacherId: string,
   studentName: string,
-  linkUrl: string
+  link: string
 ): Promise<string | null> {
   return createNotification({
     userId: teacherId,
-    type: 'teacher_message',
+    type: 'reminder',
     title: 'Student At Risk',
-    body: `${studentName} has been inactive for 7 days.`,
-    linkUrl,
+    message: `${studentName} has been inactive for 7 days.`,
+    link,
     sendEmail: true,
   });
 }
@@ -394,13 +407,13 @@ async function sendEmailNotification(payload: NotificationPayload): Promise<void
       subject: "Congratulations! You've earned a certificate",
       content: {
         title: "Congratulations! You've earned a certificate",
-        body: payload.body,
+        body: payload.message,
         certificate_preview: "[Image Link]",
         completion_date: "[Date]",
         certificate_number: "[Cert Number]",
         actions: [
-          { text: "View Certificate", url: payload.linkUrl },
-          { text: "Download PDF", url: `${payload.linkUrl}/pdf` }
+          { text: "View Certificate", url: payload.link },
+          { text: "Download PDF", url: `${payload.link}/pdf` }
         ]
       }
     });
@@ -434,7 +447,7 @@ export async function markNotificationAsRead(notificationId: string): Promise<an
   try {
     const { data, error } = await supabase
       .from('notifications')
-      .update({ read_at: new Date().toISOString() })
+      .update({ read: true })
       .eq('id', notificationId)
       .select()
       .single();
@@ -464,7 +477,7 @@ export async function getUnreadNotifications(userId: string): Promise<any[]> {
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
-      .is('read_at', null)
+      .eq('read', false)
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
 
@@ -493,7 +506,7 @@ export async function getUnreadNotificationCount(userId: string): Promise<number
       .from('notifications')
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
-      .is('read_at', null)
+      .eq('read', false)
       .is('deleted_at', null);
 
     if (error) {
@@ -598,8 +611,8 @@ export async function notifyQuestionReply(
     userId,
     type: 'question_reply',
     title: 'New Reply to Your Question',
-    body: `${replyAuthorName} replied to "${truncateText(questionTitle, 50)}"`,
-    linkUrl,
+    message: `${replyAuthorName} replied to "${truncateText(questionTitle, 50)}"`,
+    link: linkUrl,
     sendEmail: true,
   });
 }
@@ -620,8 +633,8 @@ export async function notifyReplyHelpful(
     userId,
     type: 'reply_helpful',
     title: 'Your Reply Was Marked Helpful!',
-    body: `Your reply to "${truncateText(questionTitle, 50)}" was marked as helpful.`,
-    linkUrl,
+    message: `Your reply to "${truncateText(questionTitle, 50)}" was marked as helpful.`,
+    link: linkUrl,
     sendEmail: true,
   });
 }
@@ -661,8 +674,8 @@ export async function notifyQuestionUpvote(
     userId,
     type: 'question_upvote',
     title,
-    body,
-    linkUrl,
+    message: body,
+    link: linkUrl,
     sendEmail: false,
   });
 }
@@ -683,8 +696,8 @@ export async function notifyContentApproved(
     userId,
     type: 'content_moderated',
     title: 'Content Approved',
-    body: `Your ${contentType} has been approved and is now visible.`,
-    linkUrl,
+    message: `Your ${contentType} has been approved and is now visible.`,
+    link: linkUrl,
     sendEmail: true,
   });
 }
@@ -707,8 +720,8 @@ export async function notifyContentRejected(
     userId,
     type: 'content_moderated',
     title: 'Content Not Approved',
-    body: `Your ${contentType} was not approved. Reason: ${reason}`,
-    linkUrl,
+    message: `Your ${contentType} was not approved. Reason: ${reason}`,
+    link: linkUrl,
     sendEmail: true,
   });
 }
@@ -729,8 +742,8 @@ export async function notifyContentRemoved(
     userId,
     type: 'content_moderated',
     title: 'Content Removed',
-    body: `Your ${contentType} was removed due to community flags.`,
-    linkUrl,
+    message: `Your ${contentType} was removed due to community flags.`,
+    link: linkUrl,
     sendEmail: true,
   });
 }
@@ -754,10 +767,10 @@ export async function notifyContentFlagged(
     moderatorIds.map((userId) =>
       createNotification({
         userId,
-        type: 'teacher_message',
+        type: 'reminder',
         title: 'Content Flagged for Review',
-        body: `A ${contentType} has been flagged by users and requires moderation.`,
-        linkUrl,
+        message: `A ${contentType} has been flagged by users and requires moderation.`,
+        link: linkUrl,
         sendEmail: true,
       })
     )
@@ -784,8 +797,8 @@ export async function sendTeacherMessage(
     userId: studentId,
     type: 'teacher_message',
     title: subject,
-    body: message,
-    linkUrl: linkUrl || undefined,
+    message: message,
+    link: linkUrl || undefined,
     sendEmail: true, // Teachers messages usually high priority
   });
 }
@@ -795,20 +808,16 @@ function truncateText(text: string, maxLength: number): string {
   return text.slice(0, maxLength).trim() + '...';
 }
 
-/**
- * Trigger milestones notifications for a child's parents (Story 9.3)
- * Note: This must only be called from server-side code.
- */
 export async function notifyParentsOfChildMilestone(
   childId: string,
   milestoneType: 'course_completed' | 'certificate_earned' | 'stage_advanced',
   data: {
-    childName?: string;
     courseTitle?: string;
     newStage?: string;
-    linkUrl?: string;
+    link: string;
+    childName?: string;
   }
-) {
+): Promise<void> {
   try {
     const adminSupabase = createAdminClient();
 
@@ -847,21 +856,21 @@ export async function notifyParentsOfChildMilestone(
                 link.parent_id,
                 childName!,
                 data.courseTitle || 'Course',
-                data.linkUrl || `/dashboard/parent?childId=${childId}`
+                data.link || `/dashboard/parent?childId=${childId}`
               );
             case 'certificate_earned':
               return notifyChildCertificateEarned(
                 link.parent_id,
                 childName!,
                 data.courseTitle || 'Course',
-                data.linkUrl || `/my-learning/certificates`
+                data.link || `/my-learning/certificates`
               );
             case 'stage_advanced':
               return notifyChildStageAdvanced(
                 link.parent_id,
                 childName!,
                 data.newStage || 'Next',
-                data.linkUrl || `/dashboard/parent?childId=${childId}`
+                data.link || `/dashboard/parent?childId=${childId}`
               );
           }
         });
