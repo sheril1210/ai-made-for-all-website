@@ -234,6 +234,36 @@ async function fetchExecutiveSummary(filters: ReportFilters, supabase: any): Pro
     .not('score', 'is', null)
     .is('deleted_at', null);
 
+  // Filter assessments by course if needed
+  if (filters.courseIds && filters.courseIds.length > 0) {
+    // Get assessment IDs for these courses
+    const { data: moduleData } = await supabase
+      .from('modules')
+      .select('id')
+      .in('course_id', filters.courseIds)
+      .is('deleted_at', null);
+    
+    const moduleIds = moduleData?.map((m: any) => m.id) || [];
+    
+    if (moduleIds.length > 0) {
+      const { data: assessmentData } = await supabase
+        .from('assessments')
+        .select('id')
+        .in('module_id', moduleIds)
+        .is('deleted_at', null);
+        
+      const assessmentIds = assessmentData?.map((a: any) => a.id) || [];
+      if (assessmentIds.length > 0) {
+        assessmentQuery = assessmentQuery.in('assessment_id', assessmentIds);
+      } else {
+        // No assessments found for these courses
+        assessmentQuery = assessmentQuery.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
+      }
+    } else {
+      assessmentQuery = assessmentQuery.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
+    }
+  }
+
   const { data: assessments } = await assessmentQuery;
 
   const avgScore = assessments && assessments.length > 0
@@ -324,21 +354,48 @@ async function fetchCoursePerformance(filters: ReportFilters, supabase: any): Pr
   // Get assessment scores with filters
   let assessmentQuery = supabase
     .from('student_assessment_attempts')
-    .select('score, assessment_id, assessments(course_id)')
+    .select('score, assessment_id, assessments(modules(course_id))')
     .gte('submitted_at', filters.startDate)
     .lte('submitted_at', filters.endDate)
     .not('score', 'is', null)
     .is('deleted_at', null);
 
+  // Filter assessments by course if needed
   if (filters.courseIds && filters.courseIds.length > 0) {
-    // This is more complex because we need to filter by course_id in the joined table
-    // For now, fetch and filter in memory if courseIds is small
+    // Get assessment IDs for these courses
+    const { data: moduleData } = await supabase
+      .from('modules')
+      .select('id')
+      .in('course_id', filters.courseIds)
+      .is('deleted_at', null);
+    
+    const moduleIds = moduleData?.map((m: any) => m.id) || [];
+    
+    if (moduleIds.length > 0) {
+      const { data: assessmentData } = await supabase
+        .from('assessments')
+        .select('id')
+        .in('module_id', moduleIds)
+        .is('deleted_at', null);
+        
+      const assessmentIds = assessmentData?.map((a: any) => a.id) || [];
+      if (assessmentIds.length > 0) {
+        assessmentQuery = assessmentQuery.in('assessment_id', assessmentIds);
+      } else {
+        assessmentQuery = assessmentQuery.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
+      }
+    } else {
+      assessmentQuery = assessmentQuery.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
+    }
   }
+
+  // Define select with correct nested structure
+  assessmentQuery = assessmentQuery.select('score, assessment_id, assessments(modules(course_id))');
 
   const { data: assessments } = await assessmentQuery;
 
   (assessments || []).forEach((attempt: any) => {
-    const courseId = attempt.assessments?.course_id;
+    const courseId = attempt.assessments?.modules?.course_id;
     if (courseId && courseMap.has(courseId)) {
       const course = courseMap.get(courseId);
       course.totalScore += attempt.score;
@@ -393,8 +450,10 @@ async function fetchAssessmentOutcomes(filters: ReportFilters, supabase: any): P
       user_id,
       assessments (
         title,
-        course_id,
-        courses (title)
+        modules (
+          course_id,
+          courses (title)
+        )
       )
     `)
     .gte('submitted_at', filters.startDate)
@@ -403,7 +462,31 @@ async function fetchAssessmentOutcomes(filters: ReportFilters, supabase: any): P
     .is('deleted_at', null);
 
   if (filters.courseIds && filters.courseIds.length > 0) {
-    // Again, nested filter in Supabase is tricky with just .in()
+    // Get assessment IDs for these courses
+    const { data: moduleData } = await supabase
+      .from('modules')
+      .select('id')
+      .in('course_id', filters.courseIds)
+      .is('deleted_at', null);
+    
+    const moduleIds = moduleData?.map((m: any) => m.id) || [];
+    
+    if (moduleIds.length > 0) {
+      const { data: assessmentData } = await supabase
+        .from('assessments')
+        .select('id')
+        .in('module_id', moduleIds)
+        .is('deleted_at', null);
+        
+      const assessmentIds = assessmentData?.map((a: any) => a.id) || [];
+      if (assessmentIds.length > 0) {
+        query = query.in('assessment_id', assessmentIds);
+      } else {
+        query = query.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
+      }
+    } else {
+      query = query.eq('assessment_id', '00000000-0000-0000-0000-000000000000');
+    }
   }
 
   const { data: attempts, error } = await query;
@@ -427,8 +510,8 @@ async function fetchAssessmentOutcomes(filters: ReportFilters, supabase: any): P
   const attemptMap = new Map<string, number>(); // key: user-assessment
 
   attempts.forEach((a: any) => {
-    const courseId = a.assessments?.course_id;
-    const courseTitle = a.assessments?.courses?.title || 'Unknown Course';
+    const courseId = (a.assessments as any)?.modules?.course_id;
+    const courseTitle = (a.assessments as any)?.modules?.courses?.title || 'Unknown Course';
     
     if (courseId) {
       if (!scoreByCourseMap.has(courseId)) {
@@ -578,8 +661,9 @@ export async function generatePDF(data: ReportData): Promise<Uint8Array> {
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   // Helper for text
-  const drawText = (page: any, text: string, x: number, y: number, size = 12, fontObj = font) => {
-    page.drawText(text, { x, y, size, font: fontObj, color: rgb(0.1, 0.1, 0.1) });
+  const drawText = (page: any, text: any, x: number, y: number, size = 12, fontObj = font) => {
+    const textStr = (text === null || text === undefined) ? '' : String(text);
+    page.drawText(textStr, { x, y, size, font: fontObj, color: rgb(0.1, 0.1, 0.1) });
   };
 
   // Page 1: Executive Summary

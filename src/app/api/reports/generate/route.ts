@@ -72,9 +72,10 @@ export async function POST(request: NextRequest) {
     }
 
     // For teachers, restrict to their own class/students
-    if (isTeacher && !isAdmin && !teacherId) {
+    let effectiveTeacherId = teacherId;
+    if (isTeacher && !isAdmin && !effectiveTeacherId) {
       // Use teacher's own ID
-      const teacherId = user.id;
+      effectiveTeacherId = user.id;
     }
 
     // Generate report data
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
       startDate,
       endDate,
       courseIds,
-      teacherId,
+      teacherId: effectiveTeacherId,
       studentId,
       classId,
       dreyfusStages,
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
             startDate,
             endDate,
             courseIds,
-            teacherId,
+            teacherId: effectiveTeacherId,
             studentId,
             classId,
             dreyfusStages,
