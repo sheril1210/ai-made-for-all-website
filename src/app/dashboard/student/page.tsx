@@ -68,7 +68,7 @@ export default function StudentDashboard() {
                 />
             )}
 
-            <main id="main-content" className="max-w-7xl mx-auto py-12 px-6">
+            <main className="max-w-7xl mx-auto py-12 px-6">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                     <div>
                         <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
