@@ -54,66 +54,133 @@ export async function getGradingQueue(
     const supabaseAdmin = createAdminClient()
 
     try {
-        // Simplified Query:
-        // Get all submitted and graded attempts.
-        // In a real prod app, we'd strictly filter by teacher's students/courses.
+        // 0. Get Teacher Context (Owned courses, Class Students, Shared Courses)
+        const [ 
+            { data: createdCourses }, 
+            { data: classStudentsData },
+            { data: classSharedCourses }
+        ] = await Promise.all([
+            supabaseAdmin.from('courses').select('id').eq('created_by', teacherId).is('deleted_at', null),
+            supabaseAdmin.from('teacher_classes')
+                .select('teacher_class_students(student_id)')
+                .eq('teacher_id', teacherId)
+                .is('deleted_at', null)
+                .is('teacher_class_students.deleted_at', null),
+            supabaseAdmin.from('teacher_classes')
+                .select('teacher_shared_courses!inner(course_id)')
+                .eq('teacher_id', teacherId)
+                .is('deleted_at', null)
+                .is('teacher_shared_courses.deleted_at', null)
+        ]);
 
-        let query = supabaseAdmin
+        const ownedCourseIds = (createdCourses || []).map(c => c.id);
+        const studentIds = Array.from(new Set(
+            (classStudentsData || [])
+                .flatMap(cs => (cs.teacher_class_students as any[] || []).map(s => s.student_id))
+        ));
+        const sharedCourseIds = Array.from(new Set(
+            (classSharedCourses || [])
+                .flatMap(c => (c.teacher_shared_courses as any[] || []).map(sc => sc.course_id))
+        ));
+
+        // 1. Fetch from Owned Courses (All Students)
+        let ownedQuery = supabaseAdmin
             .from('student_assessment_attempts')
             .select(`
-        id,
-        status,
-        submitted_at,
-        user_id,
-        assessment_id,
-        profiles:profiles!student_assessment_attempts_user_id_fkey (
-          full_name,
-          email,
-          students (
-            age_group
-          ),
-          dreyfus_progression (
-            current_stage
-          )
-        ),
-        assessments:assessments!student_assessment_attempts_assessment_id_fkey (
-          title,
-          module_id,
-          modules:modules!assessments_module_id_fkey (
-            course_id,
-            courses:courses!modules_course_id_fkey (
-              id,
-              title
-            )
-          )
-        ),
-        student_answers:student_answers!student_answers_attempt_id_fkey (
-          id,
-          points_awarded,
-          amount: points_awarded,
-          points_awarded,
-          graded_at,
-          graded_by,
-          feedback,
-          question_id,
-          questions:questions!student_answers_question_id_fkey (
-            question_type
-          )
-        )
-      `)
+                id,
+                status,
+                submitted_at,
+                user_id,
+                assessment_id,
+                profiles:profiles!student_assessment_attempts_user_id_fkey (
+                    full_name,
+                    email,
+                    students (age_group),
+                    dreyfus_progression (current_stage)
+                ),
+                assessments:assessments!student_assessment_attempts_assessment_id_fkey (
+                    title,
+                    module_id,
+                    modules:modules!assessments_module_id_fkey (
+                        course_id,
+                        courses:courses!modules_course_id_fkey (id, title)
+                    )
+                ),
+                student_answers:student_answers!student_answers_attempt_id_fkey (
+                    id,
+                    graded_at,
+                    graded_by,
+                    question_id,
+                    questions:questions!student_answers_question_id_fkey (question_type)
+                )
+            `)
             .in('status', ['submitted', 'graded'])
             .is('deleted_at', null)
-            .order('submitted_at', { ascending: true })
 
-        // Execute query
-        const { data: attempts, error } = await query
-
-        if (error) {
-            console.error('Error fetching grading queue:', error)
-            throw new Error(error.message)
+        if (ownedCourseIds.length > 0) {
+            ownedQuery = ownedQuery.in('assessments.modules.course_id', ownedCourseIds);
+        } else {
+            // No owned courses? Force zero results for this part
+            ownedQuery = ownedQuery.eq('id', '00000000-0000-0000-0000-000000000000');
         }
 
-        if (!attempts) return { data: [], error: null }
+        // 2. Fetch from Shared/Other Courses (Only Teacher's Students)
+        const otherCourseIds = sharedCourseIds.filter(id => !ownedCourseIds.includes(id));
+        let sharedQuery = supabaseAdmin
+            .from('student_assessment_attempts')
+            .select(`
+                id,
+                status,
+                submitted_at,
+                user_id,
+                assessment_id,
+                profiles:profiles!student_assessment_attempts_user_id_fkey (
+                    full_name,
+                    email,
+                    students (age_group),
+                    dreyfus_progression (current_stage)
+                ),
+                assessments:assessments!student_assessment_attempts_assessment_id_fkey (
+                    title,
+                    module_id,
+                    modules:modules!assessments_module_id_fkey (
+                        course_id,
+                        courses:courses!modules_course_id_fkey (id, title)
+                    )
+                ),
+                student_answers:student_answers!student_answers_attempt_id_fkey (
+                    id,
+                    graded_at,
+                    graded_by,
+                    question_id,
+                    questions:questions!student_answers_question_id_fkey (question_type)
+                )
+            `)
+            .in('status', ['submitted', 'graded'])
+            .is('deleted_at', null)
+
+        if (otherCourseIds.length > 0 && studentIds.length > 0) {
+            sharedQuery = sharedQuery
+                .in('assessments.modules.course_id', otherCourseIds)
+                .in('user_id', studentIds);
+        } else {
+            sharedQuery = sharedQuery.eq('id', '00000000-0000-0000-0000-000000000000');
+        }
+
+        // Execute queries in parallel
+        const [ownedResults, sharedResults] = await Promise.all([
+            ownedQuery.order('submitted_at', { ascending: true }),
+            sharedQuery.order('submitted_at', { ascending: true })
+        ]);
+
+        if (ownedResults.error) throw new Error(ownedResults.error.message);
+        if (sharedResults.error) throw new Error(sharedResults.error.message);
+
+        // Merge results and remove duplicates (though IDs should be unique across disjoint course sets)
+        const attempts = [...(ownedResults.data || []), ...(sharedResults.data || [])];
+        
+        if (attempts.length === 0) return { data: [], error: null }
+
 
         // Transform and Filter in JS
         const queueItems = attempts.map((attempt: any) => {

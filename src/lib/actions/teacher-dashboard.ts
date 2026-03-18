@@ -108,18 +108,39 @@ export async function getTeacherDashboardStats(
       qaPendingCount = (pendingQuestions || 0) + (pendingReplies || 0);
     }
 
-    // 5. Get pending grading count (Course-based: consistent with moderation logic, more accurate for teacher dashboard)
+    // 5. Get pending grading count (Strict Requirement Compliance)
+    // Part A: Submissions for courses created by this teacher (All students)
+    // Part B: Submissions for other relevant courses (Only students in teacher's classes)
+    const ownedCourseIds = (createdCourses || []).map(c => c.id);
+    const otherCourseIds = relevantCourseIds.filter(id => !ownedCourseIds.includes(id));
+
     let pendingGradingCount = 0;
-    if (relevantCourseIds.length > 0) {
-      const { count: coursePendingCount } = await supabaseAdmin
-        .from('student_assessment_attempts')
-        .select('*, assessments!inner(modules!inner(course_id))', { count: 'exact', head: true })
-        .in('assessments.modules.course_id', relevantCourseIds)
-        .eq('status', 'submitted')
-        .is('deleted_at', null);
+
+    // Execute Part A & B in parallel
+    const [ownedResults, sharedResults] = await Promise.all([
+      // Part A: Owned Course Submissions
+      ownedCourseIds.length > 0 
+        ? supabaseAdmin
+            .from('student_assessment_attempts')
+            .select('id, assessments!inner(modules!inner(course_id))', { count: 'exact', head: true })
+            .in('assessments.modules.course_id', ownedCourseIds)
+            .eq('status', 'submitted')
+            .is('deleted_at', null)
+        : Promise.resolve({ count: 0 }),
       
-      pendingGradingCount = coursePendingCount || 0;
-    }
+      // Part B: Shared/Other Course Submissions (Filtered by Student IDs)
+      (otherCourseIds.length > 0 && studentIds.length > 0)
+        ? supabaseAdmin
+            .from('student_assessment_attempts')
+            .select('id, assessments!inner(modules!inner(course_id))', { count: 'exact', head: true })
+            .in('assessments.modules.course_id', otherCourseIds)
+            .in('user_id', studentIds)
+            .eq('status', 'submitted')
+            .is('deleted_at', null)
+        : Promise.resolve({ count: 0 })
+    ]);
+
+    pendingGradingCount = (ownedResults.count || 0) + (sharedResults.count || 0);
 
     const stats: TeacherDashboardStats = {
       total_classes: totalClasses || 0,
