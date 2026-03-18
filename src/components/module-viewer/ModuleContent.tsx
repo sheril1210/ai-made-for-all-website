@@ -19,6 +19,7 @@ import { useStudentProfile } from '@/hooks/useStudentProfile'
 import { getAgeGroupStyles } from '@/lib/styles/age-styles'
 import { cn } from '@/lib/utils'
 import { MilestoneCelebration } from '@/components/ui/MilestoneCelebration'
+import { supabase } from '@/lib/supabase/client'
 
 interface ModuleContentProps {
     module: Module
@@ -331,12 +332,11 @@ export function ModuleContent({
                                     key={file.id}
                                     onClick={async () => {
                                         // Mark as viewed immediately
-                                        await markSupplementaryViewed({ moduleId: module.id, courseId });
+                                        markSupplementaryViewed({ moduleId: module.id, courseId });
                                         setSupplementaryCompleted(true);
 
                                         // Handle signed URL download
                                         try {
-                                            const { supabase } = await import('@/lib/supabase/client');
                                             const { data, error } = await supabase.storage
                                                 .from('course-documents')
                                                 .createSignedUrl(file.file_url, 3600);
@@ -344,12 +344,8 @@ export function ModuleContent({
                                             if (error) throw error;
                                             if (!data?.signedUrl) throw new Error('Failed to generate download URL');
 
-                                            const link = document.createElement('a');
-                                            link.href = data.signedUrl;
-                                            link.download = file.file_name;
-                                            document.body.appendChild(link);
-                                            link.click();
-                                            document.body.removeChild(link);
+                                            // Open in new tab which is more reliable for viewing
+                                            window.open(data.signedUrl, '_blank');
                                         } catch (error) {
                                             console.error('Download error:', error);
                                             toast.error('Failed to download file');
