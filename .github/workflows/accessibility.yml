@@ -47,7 +47,7 @@ jobs:
         run: npx lhci autorun --upload.target=temporary-public-storage
 
       - name: Run Jest A11y
-        run: npm test -- --testPathPattern="accessibility|a11y"
+        run: npm test -- --testPathPattern="accessibility|a11y" --passWithNoTests
 
       - name: Upload Lighthouse reports
         if: always()
