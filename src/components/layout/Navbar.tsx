@@ -135,9 +135,9 @@ export function Navbar() {
                                     </Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem asChild>
-                                    <Link href="/settings/notifications" className="cursor-pointer w-full flex items-center">
+                                    <Link href="/settings" className="cursor-pointer w-full flex items-center">
                                         <Settings className="mr-2 h-4 w-4" />
-                                        <span>Notification Settings</span>
+                                        <span>Settings</span>
                                     </Link>
                                 </DropdownMenuItem>
                                 {profile.role === 'admin' && (
@@ -241,12 +241,12 @@ export function Navbar() {
                                 Profile
                             </Link>
                             <Link
-                                href="/settings/notifications"
+                                href="/settings"
                                 className="flex items-center gap-3 text-lg font-bold text-slate-600"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 <Settings className="w-6 h-6" />
-                                Notification Settings
+                                Settings
                             </Link>
                             <button
                                 onClick={() => {
