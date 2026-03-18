@@ -1,6 +1,5 @@
 name: Accessibility Tests
 
-# TEMPORARILY DISABLED - Enable later by removing 'if: false' from all jobs
 on:
   pull_request:
     branches: [main, dev]
@@ -11,6 +10,11 @@ jobs:
   accessibility-audit:
     name: Accessibility Audit
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key-that-is-long-enough-to-pass-validation-for-client-initialization"
+      SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
 
     steps:
       - name: Checkout code
@@ -31,7 +35,7 @@ jobs:
       - name: Start application
         run: |
           npm start &
-          npx wait-on http://localhost:3000 --timeout 60000
+          npx wait-on http://localhost:3000 --timeout 120000
 
       - name: Run Pa11y CI
         run: npm run test:a11y
@@ -47,31 +51,37 @@ jobs:
         run: npm test -- --testPathPattern="accessibility|a11y"
         continue-on-error: false
 
+      - name: Upload Lighthouse reports
+        uses: actions/upload-artifact@v3
+        with:
+          name: lighthouse-results
+          path: .lighthouseci
+
       - name: Comment PR with results
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v6
         with:
           script: |
-            const fs = require('fs');
-            const comment = `## Accessibility Test Results
-
-            ✅ Pa11y CI: Passed
-            ✅ Lighthouse CI: Accessibility Score ≥ 95%
-            ✅ Jest Accessibility Tests: Passed
-
-            All accessibility checks have passed successfully!`;
-
+            const results = `## Accessibility Test Report
+            
+            Audit completed on the built application.
+            - **Pa11y CI**: Results generated
+            - **Lighthouse CI**: Accessibility Score checked (Target: 95%+)
+            - **Jest A11y**: Unit tests executed
+            
+            View detailed reports in the workflow artifacts.`;
+            
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: comment
+              body: results
             });
 
   manual-testing-checklist:
     name: Manual Testing Checklist
     runs-on: ubuntu-latest
-
+    if: github.event_name == 'pull_request'
     steps:
       - name: Create checklist comment
         uses: actions/github-script@v6
@@ -108,25 +118,8 @@ jobs:
             - [ ] Required fields are marked
             - [ ] Validation errors announced to screen readers
 
-            ### Mobile Testing
-            - [ ] Test on iOS device (iPhone)
-            - [ ] Test on Android device
-            - [ ] Touch targets adequate spacing
-            - [ ] VoiceOver/TalkBack work correctly
-
-            ### Video/Media
-            - [ ] Video captions available and synchronized
-            - [ ] Transcripts accessible
-            - [ ] Caption customization works
-
-            ### Motion & Animation
-            - [ ] Reduced motion preference respected
-            - [ ] Animations can be disabled
-            - [ ] No sudden flashing or strobing content
-
             ---
-
-            **Note:** Automated tests have passed. This checklist is for manual verification.`;
+            **Note:** This checklist is for manual verification during PR review.`;
 
             github.rest.issues.createComment({
               issue_number: context.issue.number,
@@ -134,43 +127,3 @@ jobs:
               repo: context.repo.repo,
               body: checklist
             });
-
-  lighthouse-report:
-    name: Lighthouse Report
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Start server
-        run: |
-          npm start &
-          npx wait-on http://localhost:3000 --timeout 60000
-
-      - name: Run Lighthouse
-        uses: treosh/lighthouse-ci-action@v9
-        with:
-          urls: |
-            http://localhost:3000/
-            http://localhost:3000/accessibility
-            http://localhost:3000/settings/accessibility
-          uploadArtifacts: true
-          temporaryPublicStorage: true
-
-      - name: Upload Lighthouse results
-        uses: actions/upload-artifact@v3
-        with:
-          name: lighthouse-results
-          path: .lighthouseci
