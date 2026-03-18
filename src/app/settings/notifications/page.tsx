@@ -78,10 +78,33 @@ export default function NotificationPreferencesPage() {
 
   const handleToggle = (field: keyof NotificationPreferences, value: boolean) => {
     if (!formData) return;
-    setFormData({
+    
+    // Create new form data object
+    const newFormData: any = {
       ...formData,
       [field]: value,
-    });
+    };
+
+    // Story 9.9 Improvement: Behavior of Email Master Toggle
+    // If user turns ON email notifications, ensure the standard types are also enabled
+    // if they were all previously off (to provide a better starting point)
+    if (field === 'email_notifications' && value === true) {
+      const emailFields: (keyof NotificationPreferences)[] = [
+        'email_assessment_results',
+        'email_certificate_earned',
+        'email_stage_advancement'
+      ];
+      
+      // If all relevant email sub-fields are currently off, turn them on
+      const allOff = emailFields.every(f => !formData[f]);
+      if (allOff) {
+        emailFields.forEach(f => {
+          newFormData[f] = true;
+        });
+      }
+    }
+
+    setFormData(newFormData);
   };
 
   const handleSave = async () => {
@@ -94,7 +117,10 @@ export default function NotificationPreferencesPage() {
         preferences: formData,
       });
 
-      toast.success('Notification preferences saved');
+      // Show success feedback
+      toast.success('Notification preferences saved', {
+        description: 'Your changes have been applied successfully.'
+      });
     } catch (error) {
       console.error('Failed to save preferences:', error);
       toast.error('Failed to save preferences');
@@ -323,7 +349,7 @@ export default function NotificationPreferencesPage() {
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-7">
               <div className="space-y-1">
                 <CardTitle className="text-xl font-black flex items-center gap-2">
-                  Master Email Toggle
+                  Enable Email Notifications
                 </CardTitle>
                 <CardDescription className="text-slate-500 font-medium leading-relaxed max-w-md">
                   Enable this to receive high-priority updates and summaries via email. 
