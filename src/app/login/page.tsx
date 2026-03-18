@@ -224,6 +224,7 @@ function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} method="POST" noValidate className="space-y-6">
+      {generalError && (
         <div 
           className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake"
           role="alert"
@@ -232,6 +233,7 @@ function LoginForm() {
           <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-sm font-bold text-rose-700 leading-snug">{generalError}</p>
         </div>
+      )}
 
       <div className="space-y-3">
         <Label htmlFor="email" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
