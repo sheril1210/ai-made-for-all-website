@@ -39,6 +39,56 @@ export interface NotificationPayload {
 }
 
 /**
+ * Check if a specific in-app notification type should be created based on user preferences.
+ */
+async function shouldCreateInAppNotification(userId: string, type: NotificationType, title: string): Promise<boolean> {
+  const supabase = createAdminClient();
+  try {
+    const { data: preferences, error } = await supabase
+      .from('notification_preferences')
+      .select('*')
+      .eq('user_id', userId)
+      .single();
+
+    // Default to TRUE for in-app notifications if no record exists
+    if (error && error.code === 'PGRST116') {
+      return true;
+    }
+
+    if (!preferences) return true;
+
+    // Map notification type to preference column
+    switch (type) {
+      case 'assessment_graded':
+        return preferences.assessment_results !== false;
+      case 'certificate_earned':
+      case 'course_completed':
+        return preferences.certificate_earned !== false;
+      case 'stage_advanced':
+        return preferences.stage_advancement !== false;
+      case 'reminder':
+        if (title.includes('Learning')) return preferences.course_reminders !== false;
+        if (title.includes('Pending')) return preferences.grading_queue_alerts !== false;
+        if (title.includes('Risk')) return preferences.at_risk_student_alerts !== false;
+        return preferences.course_reminders !== false;
+      case 'child_activity':
+        return preferences.child_activity_updates !== false;
+      case 'question_reply':
+      case 'reply_helpful':
+      case 'question_upvote':
+        return preferences.qa_notifications !== false;
+      case 'question_posted':
+        return preferences.student_questions !== false;
+      default:
+        return true;
+    }
+  } catch (err) {
+    console.error('Error checking in-app notification preferences:', err);
+    return true; // Fail safe to creating notification
+  }
+}
+
+/**
  * Check if email should be sent based on user preferences
  */
 async function shouldSendEmail(userId: string, type: NotificationType): Promise<boolean> {
@@ -50,52 +100,32 @@ async function shouldSendEmail(userId: string, type: NotificationType): Promise<
       .eq('user_id', userId)
       .single();
 
-    // If no preferences record exists, default to TRUE for important notifications
+    // Default to FALSE for email notifications if no record exists (Opt-in)
     if (error && error.code === 'PGRST116') {
-      console.log(`Creating default notification preferences for user ${userId}`);
-      // Create defaults
-      await supabase.from('notification_preferences').insert({
-        user_id: userId,
-        email_notifications: true,
-        assessment_results: true,
-        certificate_earned: true,
-        child_activity: true,
-        teacher_messages: true,
-      });
-      return true; // Default is ON
-    }
-
-    if (!preferences) {
-      console.warn(`No notification preferences found for user ${userId}, defaulting to true`);
-      return true; 
-    }
-
-    if (!preferences.email_notifications) {
-      console.log(`Email notifications disabled for user ${userId}`);
       return false;
     }
 
-    // Check specific types
+    if (!preferences || !preferences.email_notifications) {
+      return false;
+    }
+
+    // Check specific specific email toggles
     switch (type) {
       case 'assessment_graded':
-        return !!preferences.assessment_results;
+        return !!preferences.email_assessment_results;
       case 'certificate_earned':
-        return !!preferences.certificate_earned;
-      case 'child_activity':
-        return !!preferences.child_activity;
-      case 'teacher_message':
-        return !!preferences.teacher_messages;
-      case 'question_reply':
-      case 'reply_helpful':
-      case 'question_upvote':
-      case 'content_moderated':
-        return !!preferences.qa_notifications;
+      case 'course_completed':
+        return !!preferences.email_certificate_earned;
+      case 'stage_advanced':
+        return !!preferences.email_stage_advancement;
       default:
+        // Weekly summary is handled by digest logic (not yet implemented)
+        // High priority system notifications fallback to master toggle
         return true;
     }
   } catch (err) {
     console.error('Error checking notification preferences:', err);
-    return true; // Fail safe to sending important info
+    return false; // Fail safe to NOT sending email if preferences are uncertain
   }
 }
 
@@ -112,79 +142,94 @@ export async function createNotification(payload: NotificationPayload): Promise<
     // The database may still have old column names if migration 20260317150000 hasn't been applied.
     // We try the NEW schema first, then fallback to OLD schema if it fails.
     
-    // Attempt 1: New Schema (type, message, link, read)
-    const { data: newData, error: newError } = await supabase
-      .from('notifications')
-      .insert({
-        user_id: payload.userId,
-        type: payload.type,
-        title: payload.title,
-        message: payload.message,
-        link: payload.link || null,
-        read: false
-      })
-      .select('id')
-      .single();
+    // Story 9.9 Alignment: Check In-App Preferences
+    const inAppAllowed = await shouldCreateInAppNotification(payload.userId, payload.type, payload.title);
+    
+    // Even if in-app is disabled, we might still send the email if requested and allowed
+    if (inAppAllowed) {
+      // Attempt 1: New Schema (type, message, link, read)
+      const { data: newData, error: newError } = await supabase
+        .from('notifications')
+        .insert({
+          user_id: payload.userId,
+          type: payload.type,
+          title: payload.title,
+          message: payload.message,
+          link: payload.link || null,
+          read: false
+        })
+        .select('id')
+        .single();
 
-    if (!newError) {
-      console.log(`Notification created (New Schema) ID: ${newData?.id} for user ${payload.userId}`);
+      if (!newError) {
+        console.log(`Notification created (New Schema) ID: ${newData?.id} for user ${payload.userId}`);
+        
+        if (payload.sendEmail) {
+          const allowed = await shouldSendEmail(payload.userId, payload.type);
+          if (allowed) {
+            await sendEmailNotification(payload);
+          }
+        }
+        return newData?.id || null;
+      }
       
+      // Attempt 2: Old Schema fallback (notification_type, body, link_url, read_at)
+      // We fall back if NEW columns are missing OR if Attempt 1 failed for any reason that might be schema-related
+      console.log(`New schema insert failed (${newError.code}): ${newError.message}. Trying old schema fallback...`);
+      
+      // Type Fallback: If 'assessment_graded' or other new types are not in the DB enum yet, 
+      // we use legacy naming conventions.
+      let legacyType: string = payload.type;
+      
+      if (payload.type === 'assessment_graded') {
+        legacyType = 'assessment_result';
+      } else if (['course_completed', 'stage_advanced'].includes(payload.type)) {
+        legacyType = 'certificate_earned';
+      } else if (payload.type === 'reminder') {
+        legacyType = 'system';
+      }
+
+      const { data: oldData, error: oldError } = await supabase
+        .from('notifications')
+        .insert({
+          user_id: payload.userId,
+          notification_type: legacyType,
+          title: payload.title,
+          body: payload.message,
+          link_url: payload.link || null,
+          read_at: null
+        })
+        .select('id')
+        .single();
+
+      if (!oldError) {
+        console.log(`Notification created (Old Schema fallback with type ${legacyType}) ID: ${oldData?.id} for user ${payload.userId}`);
+        if (payload.sendEmail) {
+          const allowed = await shouldSendEmail(payload.userId, payload.type);
+          if (allowed) {
+            await sendEmailNotification(payload);
+          }
+        }
+        return oldData?.id || null;
+      }
+
+      console.error('Failed to insert notification into database (both schemas failed):', {
+        newError,
+        oldError
+      });
+      return null;
+    } else {
+      console.log(`In-app notification type ${payload.type} disabled by user preference for ${payload.userId}`);
+      
+      // Still send email if requested even if in-app is disabled
       if (payload.sendEmail) {
         const allowed = await shouldSendEmail(payload.userId, payload.type);
         if (allowed) {
           await sendEmailNotification(payload);
         }
       }
-      return newData?.id || null;
+      return 'hidden_by_preference';
     }
-
-    // Attempt 2: Old Schema fallback (notification_type, body, link_url, read_at)
-    // We fall back if NEW columns are missing OR if Attempt 1 failed for any reason that might be schema-related
-    console.log(`New schema insert failed (${newError.code}): ${newError.message}. Trying old schema fallback...`);
-    
-    // Type Fallback: If 'assessment_graded' or other new types are not in the DB enum yet, 
-    // we use legacy naming conventions.
-    // Migration 20251211 used 'assessment_result'. Migration 20260317 adds 'assessment_graded'.
-    let legacyType: string = payload.type;
-    
-    if (payload.type === 'assessment_graded') {
-      // Try 'assessment_result' first as it was the original Epic 9 name
-      legacyType = 'assessment_result';
-    } else if (['course_completed', 'stage_advanced'].includes(payload.type)) {
-      legacyType = 'certificate_earned'; // Nearest match for old schema
-    } else if (payload.type === 'reminder') {
-      legacyType = 'system'; // Old schema used 'system' for reminders
-    }
-
-    const { data: oldData, error: oldError } = await supabase
-      .from('notifications')
-      .insert({
-        user_id: payload.userId,
-        notification_type: legacyType,
-        title: payload.title,
-        body: payload.message,
-        link_url: payload.link || null,
-        read_at: null // In old schema, read_at IS NULL means unread
-      })
-      .select('id')
-      .single();
-
-    if (!oldError) {
-      console.log(`Notification created (Old Schema fallback with type ${legacyType}) ID: ${oldData?.id} for user ${payload.userId}`);
-      if (payload.sendEmail) {
-        const allowed = await shouldSendEmail(payload.userId, payload.type);
-        if (allowed) {
-          await sendEmailNotification(payload);
-        }
-      }
-      return oldData?.id || null;
-    }
-
-    console.error('Failed to insert notification into database (both schemas failed):', {
-      newError,
-      oldError
-    });
-    return null;
   } catch (error) {
     console.error('Unexpected error in createNotification:', error);
     return null;
@@ -693,12 +738,19 @@ export async function updateNotificationPreferences(
   try {
     // Map camelCase to snake_case for common fields if they exist
     const mappedPrefs: any = { ...preferences };
-    if (preferences.emailEnabled !== undefined) mappedPrefs.email_enabled = preferences.emailEnabled;
+    if (preferences.emailEnabled !== undefined) mappedPrefs.email_notifications = preferences.emailEnabled;
+    if (preferences.emailNotifications !== undefined) mappedPrefs.email_notifications = preferences.emailNotifications;
     if (preferences.assessmentResults !== undefined) mappedPrefs.assessment_results = preferences.assessmentResults;
     if (preferences.certificateEarned !== undefined) mappedPrefs.certificate_earned = preferences.certificateEarned;
     if (preferences.stageAdvancement !== undefined) mappedPrefs.stage_advancement = preferences.stageAdvancement;
     if (preferences.childActivityUpdates !== undefined) mappedPrefs.child_activity_updates = preferences.childActivityUpdates;
     if (preferences.qaNotifications !== undefined) mappedPrefs.qa_notifications = preferences.qaNotifications;
+    
+    // Email sub-preferences
+    if (preferences.emailAssessmentResults !== undefined) mappedPrefs.email_assessment_results = preferences.emailAssessmentResults;
+    if (preferences.emailCertificateEarned !== undefined) mappedPrefs.email_certificate_earned = preferences.emailCertificateEarned;
+    if (preferences.emailStageAdvancement !== undefined) mappedPrefs.email_stage_advancement = preferences.emailStageAdvancement;
+    if (preferences.emailWeeklySummary !== undefined) mappedPrefs.email_weekly_summary = preferences.emailWeeklySummary;
 
     const { data, error } = await supabase
       .from('notification_preferences')

@@ -2,15 +2,7 @@
  * Notification Preferences Settings Page
  *
  * User can control which notifications they receive.
- *
- * Features:
- * - In-app notification toggles
- * - Email notification master toggle
- * - Role-specific sections (Parent, Teacher)
- * - Save/Cancel buttons
- * - Success toast on save
- *
- * @see Story 9.9: User Settings for Notification Preferences
+ * Matches Epic 9, Story 9.9 requirements and UI design.
  */
 
 'use client';
@@ -20,7 +12,8 @@ export const dynamic = 'force-dynamic';
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Bell, Mail, Info } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   useNotificationPreferences,
   useUpdateNotificationPreferences,
@@ -28,24 +21,46 @@ import {
 } from '@/hooks/notifications/useNotificationPreferences';
 import { useAuth } from '@/contexts/auth';
 import { cn } from '@/lib/utils';
-
-const TOAST_DURATION = 3000;
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { supabase } from '@/lib/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 
 export default function NotificationPreferencesPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  // Get user roles to determine which sections to show
-  const [isParent, setIsParent] = useState(false);
-  const [isTeacher, setIsTeacher] = useState(false);
+  // Fetch user roles to filter sections
+  const { data: userRoles } = useQuery({
+    queryKey: ['user-roles', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('profile_roles')
+        .select('roles!inner(name)')
+        .eq('user_id', user!.id)
+        .is('deleted_at', null);
+      
+      if (error) {
+        console.error('Error fetching roles:', error);
+        return [];
+      }
+      
+      return data.map((r: any) => r.roles.name);
+    },
+    enabled: !!user?.id,
+  });
 
-  // Middleware handles protection
-  useEffect(() => {
-    // No-op, reliance on middleware
-  }, []);
+  const isParent = userRoles?.includes('parent') || userRoles?.includes('admin');
+  const isTeacher = userRoles?.includes('teacher') || userRoles?.includes('admin');
 
   // Fetch preferences
   const { data: preferences, isLoading, error } = useNotificationPreferences(user?.id || '');
@@ -61,14 +76,11 @@ export default function NotificationPreferencesPage() {
     }
   }, [preferences]);
 
-  // TODO: Get user roles from Supabase auth metadata or profiles table
-  // For now, we'll show all sections as they are role-based in the UI
-
-  const handleToggle = (field: keyof NotificationPreferences) => {
+  const handleToggle = (field: keyof NotificationPreferences, value: boolean) => {
     if (!formData) return;
     setFormData({
       ...formData,
-      [field]: !formData[field],
+      [field]: value,
     });
   };
 
@@ -82,14 +94,10 @@ export default function NotificationPreferencesPage() {
         preferences: formData,
       });
 
-      setToastMessage('Notification preferences saved');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), TOAST_DURATION);
+      toast.success('Notification preferences saved');
     } catch (error) {
       console.error('Failed to save preferences:', error);
-      setToastMessage('Failed to save preferences');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), TOAST_DURATION);
+      toast.error('Failed to save preferences');
     } finally {
       setIsSaving(false);
     }
@@ -98,242 +106,319 @@ export default function NotificationPreferencesPage() {
   const handleCancel = () => {
     if (preferences) {
       setFormData(preferences);
+      toast.info('Changes discarded');
     }
   };
 
   if (!user) {
-    return <div>Redirecting...</div>;
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <p className="text-slate-600 font-medium">Please sign in to access settings.</p>
+      </div>
+    );
   }
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <p className="text-gray-600">Loading preferences...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-slate-600 font-medium">Loading your preferences...</p>
+        </div>
       </div>
     );
   }
 
   if (error || !formData) {
     return (
-      <div className="min-h-screen bg-gray-50">
-        <div className="max-w-2xl mx-auto px-4 py-8">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-            <p className="text-red-800 font-medium">Failed to load notification preferences</p>
-          </div>
-        </div>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <Card className="max-w-md w-full border-red-100 bg-red-50/30">
+          <CardHeader>
+            <CardTitle className="text-red-800 flex items-center gap-2">
+              <Info className="w-5 h-5" />
+              Error Loading Preferences
+            </CardTitle>
+            <CardDescription className="text-red-600/80">
+              We couldn&apos;t retrieve your notification settings. Please try again later.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button 
+              variant="outline" 
+              className="w-full border-red-200 text-red-700 hover:bg-red-50"
+              onClick={() => window.location.reload()}
+            >
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
-  const PreferenceToggle = ({
-    label,
+  const NotificationRow = ({
+    title,
     description,
     field,
   }: {
-    label: string;
+    title: string;
     description: string;
     field: keyof NotificationPreferences;
-  }) => {
-    const isEnabled = formData[field] === true;
-
-    return (
-      <div className="border border-gray-200 rounded-lg p-4 mb-4">
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <h3 className="font-medium text-gray-900">{label}</h3>
-            <p className="text-sm text-gray-600 mt-1">{description}</p>
-          </div>
-          <button
-            onClick={() => handleToggle(field)}
-            className={cn(
-              'relative inline-flex h-8 w-14 items-center rounded-full transition-colors',
-              isEnabled ? 'bg-blue-600' : 'bg-gray-300'
-            )}
-            role="switch"
-            aria-checked={isEnabled}
-            aria-label={label}
-          >
-            <span
-              className={cn(
-                'inline-block h-6 w-6 transform rounded-full bg-white transition-transform',
-                isEnabled ? 'translate-x-7' : 'translate-x-1'
-              )}
-            />
-          </button>
-        </div>
+  }) => (
+    <div className="flex items-center justify-between p-4 border rounded-xl bg-white shadow-sm hover:border-indigo-100 transition-all group">
+      <div className="space-y-0.5">
+        <Label htmlFor={field} className="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+          {title}
+        </Label>
+        <p className="text-sm text-slate-500 font-medium">
+          {description}
+        </p>
       </div>
-    );
-  };
+      <Switch 
+        id={field}
+        checked={!!formData[field]}
+        onCheckedChange={(checked) => handleToggle(field, checked)}
+        disabled={isSaving}
+        className="data-[state=checked]:bg-indigo-600"
+      />
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-2xl mx-auto px-4 py-6">
-          <div className="flex items-center gap-4 mb-2">
-            <button
-              onClick={() => router.back()}
-              className="text-gray-600 hover:text-gray-900"
-              aria-label="Go back"
+    <div className="min-h-screen bg-slate-50/50 pb-20">
+      {/* Header with Breadcrumbs */}
+      <header className="bg-white border-b border-slate-100 sticky top-0 z-10">
+        <div className="container mx-auto px-4 py-8 max-w-4xl">
+          <nav className="flex items-center gap-2 text-sm font-black uppercase tracking-widest text-slate-400 mb-4">
+            <button 
+              onClick={() => router.push('/settings')}
+              className="hover:text-indigo-600 transition-colors"
             >
-              <ChevronLeft className="w-6 h-6" />
+              Settings
             </button>
-            <h1 className="text-2xl font-bold text-gray-900">Notification Preferences</h1>
+            <span className="text-slate-200">/</span>
+            <span className="text-indigo-600">Notifications</span>
+          </nav>
+          
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                <div className="p-2 bg-indigo-600 rounded-xl shadow-lg shadow-indigo-100">
+                  <Bell className="w-6 h-6 text-white" />
+                </div>
+                Notification Preferences
+              </h1>
+              <p className="text-slate-500 font-medium mt-2 max-w-xl">
+                Control how and when you want to be notified about activity on the platform.
+              </p>
+            </div>
           </div>
-          <p className="text-gray-600 text-sm ml-10">Control which notifications you receive</p>
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        {/* Toast Notification */}
-        {showToast && (
-          <div className="fixed top-4 right-4 bg-green-100 border border-green-400 text-green-800 px-4 py-3 rounded-lg shadow-lg z-50">
-            {toastMessage}
-          </div>
-        )}
-
+      {/* Main Content Area */}
+      <main className="container mx-auto px-4 py-8 max-w-4xl space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
+        
         {/* In-App Notifications Section */}
-        <div className="mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">In-App Notifications</h2>
-
-          <PreferenceToggle
-            label="Assessment Results"
-            description="Get notified when your assessment is graded"
-            field="assessment_results"
-          />
-
-          <PreferenceToggle
-            label="Certificate Earned"
-            description="Celebrate when you earn a new certificate"
-            field="certificate_earned"
-          />
-
-          <PreferenceToggle
-            label="Stage Advancement"
-            description="Know when you advance to the next Dreyfus stage"
-            field="stage_advancement"
-          />
-
-          <PreferenceToggle
-            label="Course Reminders (Optional)"
-            description="Reminders to continue learning"
-            field="course_reminders"
-          />
-
-          <PreferenceToggle
-            label="Q&A Activity"
-            description="Get notified when your questions receive replies or upvotes"
-            field="qa_notifications"
-          />
-        </div>
-
-        {/* Parent-Specific Notifications */}
-        {isParent && (
-          <div className="mb-8 bg-purple-50 p-4 rounded-lg border border-purple-200">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Parent-Specific</h2>
-
-            <PreferenceToggle
-              label="Child Activity Updates"
-              description="Updates when your child completes activities"
-              field="child_activity_updates"
+        <section className="space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
+              <Bell className="w-4 h-4 text-indigo-600" />
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">In-App Notifications</h2>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <NotificationRow 
+              title="Assessment Results"
+              description="Know when your assessment is graded"
+              field="assessment_results"
             />
-
-            <PreferenceToggle
-              label="Child Achievements"
-              description="Celebrate your child's milestones"
-              field="child_achievements"
+            <NotificationRow 
+              title="Certificate Earned"
+              description="Celebrate when you earn a new certificate"
+              field="certificate_earned"
+            />
+            <NotificationRow 
+              title="Stage Advancement"
+              description="Know when you advance to the next Dreyfus stage"
+              field="stage_advancement"
+            />
+            <NotificationRow 
+              title="Course Reminders"
+              description="Stay on track with personalized learning prompts"
+              field="course_reminders"
+            />
+            <NotificationRow 
+              title="Q&A Activity"
+              description="Replies to your questions or upvotes"
+              field="qa_notifications"
             />
           </div>
-        )}
+        </section>
 
-        {/* Teacher-Specific Notifications */}
-        {isTeacher && (
-          <div className="mb-8 bg-orange-50 p-4 rounded-lg border border-orange-200">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Teacher-Specific</h2>
-
-            <PreferenceToggle
-              label="Grading Queue Alerts"
-              description="Know when assessments need grading"
-              field="grading_queue_alerts"
-            />
-
-            <PreferenceToggle
-              label="Student Questions"
-              description="Notified when students post Q&A questions"
-              field="student_questions"
-            />
-
-            <PreferenceToggle
-              label="At-Risk Student Alerts"
-              description="Early warning for students falling behind"
-              field="at_risk_student_alerts"
-            />
-          </div>
+        {/* Role-Specific Sections */}
+        {(isParent || isTeacher) && (
+          <section className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center">
+                <Info className="w-4 h-4 text-emerald-600" />
+              </div>
+              <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                {isParent ? 'Parent Settings' : 'Teacher Settings'}
+              </h2>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {isParent && (
+                <>
+                  <NotificationRow 
+                    title="Child Activity Updates"
+                    description="Updates when your child completes modules"
+                    field="child_activity_updates"
+                  />
+                  <NotificationRow 
+                    title="Child Achievements"
+                    description="Celebrate your child's milestones"
+                    field="child_achievements"
+                  />
+                </>
+              )}
+              {isTeacher && (
+                <>
+                  <NotificationRow 
+                    title="Grading Queue Alerts"
+                    description="Know when assessments need your review"
+                    field="grading_queue_alerts"
+                  />
+                  <NotificationRow 
+                    title="Student Questions"
+                    description="Notified when students post Q&A questions"
+                    field="student_questions"
+                  />
+                  <NotificationRow 
+                    title="At-Risk Student Alerts"
+                    description="Early warning for students falling behind"
+                    field="at_risk_student_alerts"
+                  />
+                </>
+              )}
+            </div>
+          </section>
         )}
 
         {/* Email Notifications Section */}
-        <div className="mb-8">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Email Notifications</h2>
-
-          <div className="border border-gray-200 rounded-lg p-4 mb-4">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="font-medium text-gray-900">Enable Email Notifications</h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  Receive notifications via email (Master Toggle)
-                </p>
-              </div>
-              <button
-                onClick={() => handleToggle('email_enabled')}
-                className={cn(
-                  'relative inline-flex h-8 w-14 items-center rounded-full transition-colors',
-                  formData.email_enabled ? 'bg-blue-600' : 'bg-gray-300'
-                )}
-                role="switch"
-                aria-checked={formData.email_enabled}
-                aria-label="Enable email notifications"
-              >
-                <span
-                  className={cn(
-                    'inline-block h-6 w-6 transform rounded-full bg-white transition-transform',
-                    formData.email_enabled ? 'translate-x-7' : 'translate-x-1'
-                  )}
-                />
-              </button>
+        <section className="space-y-6 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center">
+              <Mail className="w-4 h-4 text-amber-600" />
             </div>
-
-            {formData.email_enabled && (
-              <div className="bg-blue-50 border border-blue-200 rounded p-3 mt-4">
-                <p className="text-sm text-gray-700 font-medium mb-2">You'll receive emails for:</p>
-                <ul className="space-y-2 text-sm text-gray-600">
-                  <li>✓ Assessment results</li>
-                  <li>✓ Certificate earned</li>
-                  <li>✓ Stage advancement</li>
-                  <li>✓ Weekly progress summary (every Monday at 9am)</li>
-                </ul>
-              </div>
-            )}
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Email Notifications</h2>
           </div>
-        </div>
 
-        {/* Action Buttons */}
-        <div className="flex justify-end gap-3 mt-8 pt-6 border-t border-gray-200">
-          <button
+          <Card className={cn(
+            "border-2 transition-all duration-300 rounded-[2rem]",
+            formData.email_notifications ? "border-indigo-100 shadow-xl shadow-indigo-50" : "border-slate-100"
+          )}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-7">
+              <div className="space-y-1">
+                <CardTitle className="text-xl font-black flex items-center gap-2">
+                  Master Email Toggle
+                </CardTitle>
+                <CardDescription className="text-slate-500 font-medium leading-relaxed max-w-md">
+                  Enable this to receive high-priority updates and summaries via email. 
+                  You can fine-tune specific types below.
+                </CardDescription>
+              </div>
+              <Switch 
+                checked={!!formData.email_notifications}
+                onCheckedChange={(checked) => handleToggle('email_notifications', checked)}
+                disabled={isSaving}
+                className="scale-125 data-[state=checked]:bg-indigo-600"
+              />
+            </CardHeader>
+            
+            {formData.email_notifications && (
+              <CardContent className="space-y-8 animate-in slide-in-from-top-2 duration-300">
+                <div className="p-6 bg-slate-50/50 rounded-2xl border border-slate-100 space-y-6">
+                  <h3 className="text-sm font-black uppercase tracking-widest text-slate-400">Included Notifications</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <NotificationRow 
+                      title="Assessment Results"
+                      description="Grading notifications via email"
+                      field="email_assessment_results"
+                    />
+                    <NotificationRow 
+                      title="Certificate Earned"
+                      description="Earned rewards sent to your inbox"
+                      field="email_certificate_earned"
+                    />
+                    <NotificationRow 
+                      title="Stage Advancement"
+                      description="Progress updates delivered to you"
+                      field="email_stage_advancement"
+                    />
+                    <NotificationRow 
+                      title="Weekly Summary"
+                      description="Review of your learning progress every Monday"
+                      field="email_weekly_summary"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-4 p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100/50">
+                  <div className="p-2 bg-indigo-600 rounded-lg shrink-0 mt-0.5">
+                    <Info className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-indigo-900">Registered Email Address</h4>
+                    <p className="text-sm font-bold text-indigo-700/80 mb-2">{user?.email}</p>
+                    <p className="text-xs font-medium text-indigo-600/60 leading-relaxed">
+                      Emails are sent to your account email address. Weekly summaries are 
+                      sent every Monday at 9:00 AM UTC.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            )}
+          </Card>
+        </section>
+
+        {/* Form Actions */}
+        <section className="flex flex-col sm:flex-row items-center justify-end gap-3 pt-8 border-t border-slate-100">
+          <Button 
+            variant="ghost" 
             onClick={handleCancel}
-            className="px-6 py-2 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 transition-colors"
+            disabled={isSaving}
+            className="w-full sm:w-auto h-12 px-8 font-bold text-slate-500 hover:text-indigo-600 hover:bg-slate-50 rounded-2xl transition-all"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button 
             onClick={handleSave}
             disabled={isSaving || updateMutation.isPending}
-            className="px-6 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full sm:w-auto h-12 px-8 font-black bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl shadow-lg shadow-indigo-100 transition-all hover:-translate-y-0.5"
           >
-            {isSaving || updateMutation.isPending ? 'Saving...' : 'Save Changes'}
-          </button>
+            {isSaving ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                Saving Changes...
+              </>
+            ) : (
+              'Save Changes'
+            )}
+          </Button>
+        </section>
+      </main>
+
+      <footer className="mt-8 py-12 border-t border-slate-100 bg-white">
+        <div className="container mx-auto px-4 text-center">
+          <p className="text-slate-400 text-sm font-bold uppercase tracking-widest leading-loose">
+            AI Made For All &copy; 2026<br />
+            <span className="text-[10px] opacity-50">Manage your notifications to enhance your learning experience.</span>
+          </p>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }

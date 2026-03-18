@@ -19,7 +19,7 @@ export interface NotificationPreferences {
   user_id: string;
 
   // Email notifications
-  email_enabled: boolean;
+  email_notifications: boolean;
 
   // In-app notification types
   assessment_results: boolean;
@@ -29,19 +29,19 @@ export interface NotificationPreferences {
   qa_notifications: boolean;
 
   // Parent-specific
-  child_activity_updates?: boolean;
-  child_achievements?: boolean;
+  child_activity_updates: boolean;
+  child_achievements: boolean;
 
   // Teacher-specific
-  grading_queue_alerts?: boolean;
-  student_questions?: boolean;
-  at_risk_student_alerts?: boolean;
+  grading_queue_alerts: boolean;
+  student_questions: boolean;
+  at_risk_student_alerts: boolean;
 
-  // Email notification types
-  email_assessment_results?: boolean;
-  email_certificate_earned?: boolean;
-  email_stage_advancement?: boolean;
-  email_weekly_summary?: boolean;
+  // Email notification types (only relevant if email_notifications is true)
+  email_assessment_results: boolean;
+  email_certificate_earned: boolean;
+  email_stage_advancement: boolean;
+  email_weekly_summary: boolean;
 
   created_at: string;
   updated_at: string;
@@ -170,25 +170,25 @@ export function getDefaultPreferences(userId: string): NotificationPreferences {
     user_id: userId,
 
     // Email disabled by default (opt-in)
-    email_enabled: false,
+    email_notifications: false,
 
     // In-app notifications enabled by default
     assessment_results: true,
     certificate_earned: true,
     stage_advancement: true,
-    course_reminders: false, // Optional
-    qa_notifications: true, // New engagement feature
+    course_reminders: true,
+    qa_notifications: true,
 
-    // Parent-specific (will vary by role)
+    // Parent-specific
     child_activity_updates: true,
     child_achievements: true,
 
-    // Teacher-specific (will vary by role)
+    // Teacher-specific
     grading_queue_alerts: true,
     student_questions: true,
     at_risk_student_alerts: true,
 
-    // Email notification types (only relevant if email_enabled)
+    // Email notification types (only relevant if email_notifications)
     email_assessment_results: true,
     email_certificate_earned: true,
     email_stage_advancement: true,
