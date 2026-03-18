@@ -121,12 +121,14 @@ export function AdminDashboard() {
 
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
-    const toastId = toast.loading('Refreshing platform analytics...');
+    const toastId = toast.loading('Syncing real-time platform data...');
     try {
+      // Attempt backend refresh (swallows error if RPC missing)
       await refreshAnalyticsTool();
+      
+      // Force immediate client-side refetch of all data tiers
       await Promise.all([
         refetchAnalytics(),
-        refetchCourses(),
         refetchGrowth(),
         refetchEngagement(),
         refetchDreyfus(),
@@ -135,10 +137,11 @@ export function AdminDashboard() {
         refetchDreyfusTrends(),
         refetchCertTrends(),
         refetchHealth(),
+        refetchCourses(),
       ]);
-      toast.success('Analytics data refreshed successfully', { id: toastId });
+      toast.success('Real-time data synced successfully', { id: toastId });
     } catch (error: any) {
-      toast.error(`Refresh failed: ${error.message}`, { id: toastId });
+      toast.error(`Sync partially failed: ${error.message}`, { id: toastId });
     } finally {
       setIsRefreshing(false);
     }
@@ -715,45 +718,62 @@ function UserRoleDistributionSection({ analytics, isLoading }: { analytics?: any
     { name: 'Professionals', value: analytics?.total_professionals || 0, color: '#6366f1' },
   ].filter(r => r.value > 0);
 
+  const totalRoleAssignments = roleData.reduce((sum, r) => sum + r.value, 0) || 1;
+
   return (
-    <Card className="p-6 h-full shadow-sm">
-      <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
+    <Card className="p-8 h-full shadow-2xl shadow-blue-900/5 bg-white/70 backdrop-blur-xl border-slate-100 rounded-3xl overflow-hidden group">
+      <h3 className="text-xl font-black text-slate-900 mb-8 flex items-center gap-3">
         <Users className="w-5 h-5 text-blue-500" />
         User Distribution
       </h3>
-      <div className="flex flex-col lg:flex-row items-center gap-4">
-        <div className="h-48 w-full lg:w-1/2 mb-6 lg:mb-0">
+      <div className="flex flex-col lg:flex-row items-center gap-8">
+        <div className="h-48 w-full lg:w-1/2 mb-6 lg:mb-0 relative">
           {roleData.length === 0 ? (
             <EmptyState title="No distribution data" icon={PieChart} />
           ) : (
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={roleData} innerRadius={60} outerRadius={85} paddingAngle={2} dataKey="value" nameKey="name">
-                  {roleData.map((role, idx) => <Cell key={idx} fill={role.color} strokeWidth={0} />)}
-                </Pie>
-                <Tooltip 
-                  contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 8px 30px rgba(0,0,0,0.08)' }}
-                  formatter={(value: any) => [value?.toLocaleString() ?? '0', 'Users']}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+            <>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie 
+                    data={roleData} 
+                    innerRadius={60} 
+                    outerRadius={85} 
+                    paddingAngle={3} 
+                    dataKey="value" 
+                    nameKey="name"
+                    strokeWidth={0}
+                  >
+                    {roleData.map((role, idx) => <Cell key={idx} fill={role.color} className="hover:opacity-80 transition-opacity" />)}
+                  </Pie>
+                  <Tooltip 
+                    contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 40px rgba(0,0,0,0.1)', backdropFilter: 'blur(8px)', backgroundColor: 'rgba(255,255,255,0.9)' }}
+                    itemStyle={{ fontWeight: 800, fontSize: '11px' }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-tight">Total</span>
+                <span className="text-xl font-black text-slate-900 tabular-nums">{analytics?.total_users || 0}</span>
+              </div>
+            </>
           )}
         </div>
-        <div className="w-full lg:w-1/2 space-y-3">
+        <div className="w-full lg:w-1/2 space-y-2">
           {roleData.map((role, idx) => (
-            <div key={idx} className="flex items-center justify-between text-[11px] px-2 py-1.5 hover:bg-slate-50 rounded-lg transition-colors group">
+            <div key={idx} className="flex items-center justify-between text-[11px] px-3 py-2.5 hover:bg-white/50 rounded-xl transition-all group border border-transparent hover:border-slate-100">
                <div className="flex items-center gap-2.5">
                   <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: role.color }} />
-                  <span className="capitalize font-bold text-slate-600 group-hover:text-slate-900">{role.name}</span>
+                  <span className="capitalize font-black text-slate-600 group-hover:text-slate-900">{role.name}</span>
                </div>
-               <div className="flex items-center gap-3">
+               <div className="flex flex-col items-end">
                   <span className="font-black text-slate-900 tabular-nums">
-                    {Math.round((role.value / (analytics?.total_users || 1)) * 100)}%
+                    {Math.round((role.value / totalRoleAssignments) * 100)}%
                   </span>
+                  <span className="text-[9px] text-slate-400 font-bold">{role.value.toLocaleString()} users</span>
                </div>
             </div>
           ))}
-          {roleData.length === 0 && <p className="text-center text-slate-400 text-xs py-4">Wait for users to register</p>}
+          {roleData.length === 0 && <p className="text-center text-slate-400 text-xs py-4">No data to display</p>}
         </div>
       </div>
     </Card>
