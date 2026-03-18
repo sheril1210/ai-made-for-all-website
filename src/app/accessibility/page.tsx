@@ -9,7 +9,7 @@ import Link from 'next/link';
  */
 export default function AccessibilityStatementPage() {
   return (
-    <main id="main-content" className="container mx-auto p-6 max-w-4xl">
+    <div className="container mx-auto p-6 max-w-4xl">
       <h1 className="text-4xl font-bold mb-4">Accessibility Statement</h1>
       <p className="text-muted-foreground mb-8">
         Last updated: December 11, 2025
@@ -275,6 +275,6 @@ export default function AccessibilityStatementPage() {
           This statement was created on December 11, 2025, and is reviewed quarterly to ensure accuracy.
         </p>
       </section>
-    </main>
+    </div>
   );
 }

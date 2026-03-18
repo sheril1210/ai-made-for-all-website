@@ -45,12 +45,6 @@ export default function StudentDashboard() {
     return (
         <div className="min-h-screen bg-[#F8FAFF]">
             {/* Accessibility: Skip to Content */}
-            <a 
-                href="#main-content" 
-                className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-6 focus:py-3 focus:bg-indigo-600 focus:text-white focus:rounded-2xl focus:font-black focus:uppercase focus:tracking-widest focus:shadow-2xl focus:shadow-indigo-500/50"
-            >
-                Skip to Main Content
-            </a>
             <Navbar />
 
             {/* Celebration Modal */}
@@ -74,7 +68,7 @@ export default function StudentDashboard() {
                 />
             )}
 
-            <main id="main-content" className="max-w-7xl mx-auto py-12 px-6" tabIndex={-1}>
+            <div className="max-w-7xl mx-auto py-12 px-6">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                     <div>
                         <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
@@ -152,7 +146,7 @@ export default function StudentDashboard() {
                 </section>
 
 
-            </main>
+            </div>
         </div>
     );
 }

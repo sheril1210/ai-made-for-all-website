@@ -15,7 +15,7 @@ export default function AccessibilitySettingsPage() {
   const { settings, updateSettings, resetSettings } = useAccessibility();
 
   return (
-    <main id="main-content" className="container mx-auto p-6 max-w-4xl">
+    <div className="container mx-auto p-6 max-w-4xl">
       <h1 className="text-3xl font-bold mb-2">Accessibility Settings</h1>
       <p className="text-muted-foreground mb-8">
         Customize your experience to make the platform more accessible and comfortable for you.
@@ -260,6 +260,6 @@ export default function AccessibilitySettingsPage() {
           Settings are saved automatically and will persist across sessions
         </p>
       </div>
-    </main>
+    </div>
   );
 }
