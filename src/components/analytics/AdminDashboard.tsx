@@ -291,6 +291,9 @@ export function AdminDashboard() {
           isLoading={dreyfusLoading} 
         />
 
+        {/* Section 7: Assessment Performance */}
+        <AssessmentSection metrics={assessments} isLoading={assessmentLoading} />
+
         {/* Section 8: System Health */}
         <SystemHealthSection health={systemHealth} isLoading={healthLoading} />
       </div>
@@ -302,26 +305,71 @@ export function AdminDashboard() {
     try {
       const { PDFDocument, rgb, StandardFonts } = await import('pdf-lib');
       const pdfDoc = await PDFDocument.create();
-      const page = pdfDoc.addPage([600, 800]);
-      const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-      const regularFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      let page = pdfDoc.addPage([600, 800]);
+      const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
-      page.drawText('PLATFORM ANALYTICS REPORT', { x: 50, y: 750, size: 24, font, color: rgb(0.1, 0.2, 0.4) });
-      page.drawText(`Generated: ${new Date().toLocaleString()}`, { x: 50, y: 720, size: 10, font: regularFont });
-      
-      page.drawText('CORE METRICS', { x: 50, y: 680, size: 16, font });
-      page.drawText(`Total Users: ${analytics?.total_users || 0}`, { x: 50, y: 650, size: 12, font: regularFont });
-      page.drawText(`Monthly Active: ${analytics?.monthly_active_users || 0}`, { x: 50, y: 630, size: 12, font: regularFont });
-      page.drawText(`Total Courses: ${analytics?.total_courses || 0}`, { x: 50, y: 610, size: 12, font: regularFont });
-      
+      let y = 750;
+      const drawText = (text: string, size = 12, isBold = false, indent = 50) => {
+        page.drawText(text, { x: indent, y, size, font: isBold ? fontBold : fontRegular });
+        y -= size + 8;
+        if (y < 50) {
+          page = pdfDoc.addPage([600, 800]);
+          y = 750;
+        }
+      };
+
+      drawText('PLATFORM ANALYTICS DASHBOARD REPORT', 22, true);
+      drawText(`Generated on: ${new Date().toLocaleString()}`, 10);
+      y -= 20;
+
+      // Section 1: Key Metrics
+      drawText('SECTION 1: KEY PERFORMANCE INDICATORS', 16, true);
+      drawText(`- Total Users: ${analytics?.total_users.toLocaleString() || 0}`, 12);
+      drawText(`  - Students: ${analytics?.total_students.toLocaleString() || 0}`, 10);
+      drawText(`  - Teachers: ${analytics?.total_teachers.toLocaleString() || 0}`, 10);
+      drawText(`  - Parents: ${analytics?.total_parents.toLocaleString() || 0}`, 10);
+      drawText(`  - Professionals: ${analytics?.total_professionals.toLocaleString() || 0}`, 10);
+      drawText(`- Monthly Active Users: ${analytics?.monthly_active_users.toLocaleString() || 0}`, 12);
+      drawText(`- Total Courses Published: ${analytics?.total_courses.toLocaleString() || 0}`, 12);
+      drawText(`- Total Enrollments: ${analytics?.total_enrollments.toLocaleString() || 0}`, 12);
+      drawText(`- Total Certificates Issued: ${analytics?.total_certificates_issued.toLocaleString() || 0}`, 12);
+      drawText(`- Avg Engagement Hours: ${analytics?.average_engagement_hours || 0}h`, 12);
+      y -= 15;
+
+      // Section 2: Assessment Data
+      drawText('SECTION 2: ASSESSMENT PERFORMANCE', 16, true);
+      drawText(`- Avg Assessment Score: ${assessments?.platform_average_score || 0}%`, 12);
+      drawText(`- Pass Rate (1st Attempt): ${assessments?.pass_rate || 0}%`, 12);
+      drawText(`- retry Rate: ${assessments?.retry_rate || 0}%`, 12);
+      drawText(`- Total Assessments Taken: ${assessments?.total_assessments.toLocaleString() || 0}`, 12);
+      y -= 15;
+
+      // Section 3: Dreyfus Distribution
+      drawText('SECTION 3: DREYFUS STAGE DISTRIBUTION', 16, true);
+      dreyfusDistribution?.forEach(stage => {
+        drawText(`- ${stage.stage_name}: ${stage.user_count} users (${stage.percentage}%)`, 12);
+      });
+      y -= 15;
+
+      // Section 4: Course Performance
+      drawText('SECTION 4: TOP PERFORMING COURSES', 16, true);
+      courseAnalytics?.slice(0, 10).forEach((course, idx) => {
+        drawText(`${idx + 1}. ${course.course_title}`, 12, true);
+        drawText(`   Enrollments: ${course.total_enrollments} | Completions: ${course.total_completions} (${course.completion_rate}%)`, 10);
+        drawText(`   Avg Score: ${course.average_assessment_score}% | Certs: ${course.total_certificates_issued}`, 10);
+        y -= 5;
+      });
+
       const pdfBytes = await pdfDoc.save();
       const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `platform-analytics-${new Date().toISOString().split('T')[0]}.pdf`;
+      link.download = `platform_analytics_report_${new Date().toISOString().split('T')[0]}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
+      toast.success('PDF Report generated successfully');
     } catch (error) {
       console.error('Export failed:', error);
       toast.error('Failed to generate PDF report');
@@ -704,6 +752,13 @@ function DreyfusDistributionSection({ distribution, isLoading }: { distribution?
             </div>
           ))}
         </div>
+        <div className="mt-6 pt-4 border-t border-slate-50 w-full">
+           <Link href="/admin/analytics/dreyfus">
+             <Button variant="ghost" size="sm" className="w-full text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 text-[10px] font-bold uppercase tracking-wider gap-2">
+               View Detailed Dreyfus Analytics <ExternalLink className="w-3 h-3" />
+             </Button>
+           </Link>
+        </div>
       </div>
     </Card>
   );
@@ -757,12 +812,17 @@ function CertificateIssuanceSection({ analytics, trends, courses, isLoading }: a
   const chartData = trends?.map((item: any) => ({ name: format(new Date(item.period_month), 'MMM yy'), count: item.certificates_issued }));
   const topCertCourses = [...(courses || [])].sort((a, b) => b.total_certificates_issued - a.total_certificates_issued).slice(0, 5);
 
+  const lastMonthCount = trends && trends.length > 0 ? trends[trends.length - 1].certificates_issued : 0;
+
   return (
     <Card className="p-6 shadow-sm">
        <div className="flex items-center justify-between mb-8">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Certificate Issuance Trends</h3>
-            <p className="text-xs text-slate-500">Total Issued: <span className="font-bold text-slate-900">{analytics?.total_certificates_issued || 0}</span></p>
+            <div className="flex gap-4 mt-1">
+              <p className="text-xs text-slate-500">Total: <span className="font-bold text-slate-900">{analytics?.total_certificates_issued || 0}</span></p>
+              <p className="text-xs text-slate-500">This Month: <span className="font-bold text-blue-600">{lastMonthCount}</span></p>
+            </div>
           </div>
           <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100 px-3 font-bold">LTM Overview</Badge>
        </div>
@@ -798,7 +858,7 @@ function AssessmentSection({ metrics, isLoading }: { metrics?: any; isLoading: b
     <Card className="p-6 shadow-sm">
       <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
         <Activity className="w-5 h-5 text-emerald-500" />
-        Assessment Performance
+        Section 7: Assessment Performance
       </h3>
       <div className="grid grid-cols-2 gap-4">
         <ScoreTile label="Avg Score" value={`${metrics?.platform_average_score || 0}%`} color="bg-blue-50 text-blue-700" />

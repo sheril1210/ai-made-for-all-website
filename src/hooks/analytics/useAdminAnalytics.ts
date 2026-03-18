@@ -2,7 +2,7 @@
  * Admin Analytics Hook (Layer 2: Materialized Views)
  *
  * Data Source: platform_analytics_snapshot (5-min refresh)
- * Polling Frequency: 60 seconds
+ * Polling Frequency: 5 minutes (Story 9.6 requirement)
  * Target Latency: 5 minutes (acceptable for platform-wide metrics)
  *
  * Use Cases:
@@ -66,7 +66,7 @@ export function useAdminPlatformAnalytics() {
       return data;
     },
     staleTime: 60 * 1000,      // 60 seconds
-    refetchInterval: 60 * 1000, // Poll every 60 seconds (Story 9.10 requirement)
+    refetchInterval: 5 * 60 * 1000, // Poll every 5 minutes (Story 9.6 requirement)
   });
 }
 
@@ -91,7 +91,7 @@ export function useAdminCourseAnalytics() {
       return data || [];
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -176,7 +176,7 @@ export function useAdminUserGrowthTrends(days: number = 90) {
       return data || [];
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -241,7 +241,7 @@ export function useAdminEngagementMetrics() {
       };
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -263,7 +263,7 @@ export function useAdminDreyfusDistribution() {
       return data || [];
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
@@ -285,7 +285,7 @@ export function useAdminDreyfusAdvancementTrends() {
       return data || [];
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000, // Story 9.10: Auto-refresh every 60s
+    refetchInterval: 5 * 60 * 1000, // Story 9.6: Auto-refresh every 5 min
   });
 }
 
@@ -307,7 +307,7 @@ export function useAdminCertificateTrends() {
       return data || [];
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000, // Story 9.10: Auto-refresh every 60s
+    refetchInterval: 5 * 60 * 1000, // Story 9.6: Auto-refresh every 5 min
   });
 }
 
@@ -358,7 +358,7 @@ export function useAdminAssessmentMetrics() {
       };
     },
     staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
 }
 
