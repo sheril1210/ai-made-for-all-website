@@ -104,7 +104,7 @@ async function checkInactivityReminders() {
           .eq('id', userId)
           .single();
 
-        if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
+        if (studentData) {
           const { data: parentLinks } = await supabase
             .from('parent_child_links')
             .select('parent_id')

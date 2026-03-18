@@ -961,14 +961,13 @@ export async function notifyParentsOfChildMilestone(
       childName = profile?.full_name || 'Student';
     }
 
-    // 2. Check if student is < 18 (Parent links are for minors)
     const { data: studentData } = await adminSupabase
       .from('students')
       .select('age_group')
       .eq('id', childId)
       .single();
 
-    if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
+    if (studentData) {
       // 3. Find active parent links
       const { data: parentLinks } = await adminSupabase
         .from('parent_child_links')

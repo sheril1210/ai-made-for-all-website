@@ -404,15 +404,13 @@ export async function createCertificateRecord(
       certificateLink
     )
 
-    // 2. Notify Parent (if student is < 18 and has linked parents)
-    // First check student age group
     const { data: studentData } = await supabase
       .from('students')
       .select('age_group')
       .eq('id', input.user_id)
       .single()
 
-    if (studentData && (studentData.age_group === '10-13' || studentData.age_group === '14-17')) {
+    if (studentData) {
       // Find active parent links
       const { data: parentLinks } = await supabase
         .from('parent_child_links')

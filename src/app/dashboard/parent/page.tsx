@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { ConfirmationModal } from '@/components/parent/ConfirmationModal';
+import { ParentActivityFeed } from '@/components/parent/ParentActivityFeed';
 
 interface LinkedChild {
     linkId: string;
@@ -273,101 +274,99 @@ export default function ParentDashboard() {
                             </p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-1 gap-6">
-                            {linkedChildren.map((child) => (
-                                <Card key={child.linkId} className="border-none shadow-lg shadow-slate-200/50 rounded-[2rem] overflow-hidden hover:shadow-xl transition-all group">
-                                    <CardContent className="p-0">
-                                        <div className="flex flex-col md:flex-row items-stretch">
-                                            {/* Left Section: Child Info */}
-                                            <div className="p-8 flex-1 flex items-start gap-6 bg-white">
-                                                <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-blue-200 shrink-0">
-                                                    {child.childName.charAt(0)}
-                                                </div>
-                                                <div className="flex-1">
-                                                    <div className="flex items-center gap-3 mb-2">
-                                                        <h3 className="text-2xl font-black text-slate-900">{child.childName}</h3>
-                                                        <span
-                                                            className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider ${child.status === 'active'
-                                                                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                                                                : child.status === 'pending'
-                                                                    ? 'bg-amber-100 text-amber-700 border border-amber-200'
-                                                                    : 'bg-rose-100 text-rose-700 border border-rose-200'
-                                                                }`}
-                                                        >
-                                                            {child.status}
-                                                        </span>
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                            {/* Children List */}
+                            <div className="lg:col-span-12 xl:col-span-7 space-y-6">
+                                {linkedChildren.map((child) => (
+                                    <Card key={child.linkId} className="border-none shadow-lg shadow-slate-200/50 rounded-[2rem] overflow-hidden hover:shadow-xl transition-all group">
+                                        <CardContent className="p-0">
+                                            <div className="flex flex-col md:flex-row items-stretch">
+                                                {/* Left Section: Child Info */}
+                                                <div className="p-8 flex-1 flex items-start gap-6 bg-white">
+                                                    <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-blue-200 shrink-0">
+                                                        {child.childName.charAt(0)}
                                                     </div>
-                                                    <div className="flex flex-wrap gap-6 text-slate-500 font-bold text-sm">
-                                                        <span className="flex items-center gap-2">
-                                                            <User className="w-4 h-4 text-blue-500" />
-                                                            Age {child.age} ({child.ageGroup})
-                                                        </span>
-                                                        <span className="flex items-center gap-2">
-                                                            <Mail className="w-4 h-4 text-rose-500" />
-                                                            {child.childEmail}
-                                                        </span>
-                                                        <span className="flex items-center gap-2">
-                                                            <Calendar className="w-4 h-4 text-emerald-500" />
-                                                            {child.status === 'active' ? 'Linked on' : 'Request sent'}: {formatDate(child.linkedAt || child.createdAt)}
-                                                        </span>
+                                                    <div className="flex-1">
+                                                        <div className="flex items-center gap-3 mb-2">
+                                                            <h3 className="text-2xl font-black text-slate-900">{child.childName}</h3>
+                                                            <span
+                                                                className={`px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider ${child.status === 'active'
+                                                                    ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                                                    : child.status === 'pending'
+                                                                        ? 'bg-amber-100 text-amber-700 border border-amber-200'
+                                                                        : 'bg-rose-100 text-rose-700 border border-rose-200'
+                                                                    }`}
+                                                            >
+                                                                {child.status}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex flex-wrap gap-4 text-slate-500 font-bold text-sm">
+                                                            <span className="flex items-center gap-2">
+                                                                <User className="w-4 h-4 text-blue-500" />
+                                                                Age {child.age}
+                                                            </span>
+                                                            <span className="flex items-center gap-2">
+                                                                <Mail className="w-4 h-4 text-rose-500" />
+                                                                {child.childEmail.length > 20 ? child.childEmail.substring(0, 17) + '...' : child.childEmail}
+                                                            </span>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
 
-                                            {/* Right Section: Actions */}
-                                            <div className="bg-slate-50/50 p-8 border-t md:border-t-0 md:border-l border-slate-100 flex items-center gap-3 shrink-0">
-                                                {child.status === 'active' ? (
-                                                    <>
-                                                        <Button
-                                                            className="rounded-xl font-bold bg-white text-slate-900 border-2 border-slate-200 hover:bg-slate-100 h-12 px-6"
-                                                            onClick={() => window.location.href = `/dashboard/parent/child/${child.childId}`}
-                                                        >
-                                                            <ExternalLink className="w-4 h-4 mr-2" />
-                                                            View Progress
-                                                        </Button>
-                                                        <Button
-                                                            variant="outline"
-                                                            className="rounded-xl font-bold bg-white text-slate-900 border-2 border-slate-200 hover:bg-slate-100 h-12 w-12 p-0"
-                                                            title="Download certificates"
-                                                            onClick={() => window.location.href = `/parent/children/${child.childId}/certificates`}
-                                                        >
-                                                            <Download className="w-5 h-5" />
-                                                        </Button>
-                                                        <Button
-                                                            variant="ghost"
-                                                            className="rounded-xl font-bold text-slate-400 hover:text-slate-600 h-12 w-12 p-0"
-                                                        >
-                                                            <Settings className="w-5 h-5" />
-                                                        </Button>
-                                                    </>
-                                                ) : child.status === 'pending' ? (
-                                                    <>
+                                                {/* Right Section: Actions */}
+                                                <div className="bg-slate-50/50 p-6 border-t md:border-t-0 md:border-l border-slate-100 flex items-center gap-3 shrink-0">
+                                                    {child.status === 'active' ? (
+                                                        <>
+                                                            <Button
+                                                                className="rounded-xl font-bold bg-white text-slate-900 border-2 border-slate-200 hover:bg-slate-100 h-12 px-6"
+                                                                onClick={() => window.location.href = `/dashboard/parent/child/${child.childId}`}
+                                                            >
+                                                                <ExternalLink className="w-4 h-4 mr-2" />
+                                                                View
+                                                            </Button>
+                                                            <Button
+                                                                variant="outline"
+                                                                className="rounded-xl font-bold bg-white text-slate-900 border-2 border-slate-200 hover:bg-slate-100 h-12 w-12 p-0"
+                                                                title="Certificates"
+                                                                onClick={() => window.location.href = `/parent/children/${child.childId}/certificates`}
+                                                            >
+                                                                <Download className="w-5 h-5" />
+                                                            </Button>
+                                                        </>
+                                                    ) : child.status === 'pending' ? (
                                                         <Button
                                                             className="rounded-xl font-bold bg-blue-600 text-white hover:bg-blue-700 h-12 px-6 shadow-lg shadow-blue-100"
                                                             onClick={() => handleResendRequest(child)}
                                                         >
-                                                            Resend Request
+                                                            Resend
                                                         </Button>
+                                                    ) : (
                                                         <Button
-                                                            variant="ghost"
-                                                            className="rounded-xl font-bold text-rose-500 hover:bg-rose-50 h-12 px-6"
+                                                            variant="outline"
+                                                            className="rounded-xl font-bold text-slate-400 border-2 border-slate-200 h-12 px-6"
                                                         >
-                                                            Cancel
+                                                            Delete
                                                         </Button>
-                                                    </>
-                                                ) : (
-                                                    <Button
-                                                        variant="outline"
-                                                        className="rounded-xl font-bold text-slate-400 border-2 border-slate-200 h-12 px-6"
-                                                    >
-                                                        Delete Record
-                                                    </Button>
-                                                )}
+                                                    )}
+                                                </div>
                                             </div>
+                                        </CardContent>
+                                    </Card>
+                                ))}
+                            </div>
+
+                            {/* Recent Activity Sidebar */}
+                            <div className="lg:col-span-12 xl:col-span-5">
+                                <div className="bg-white/50 border border-slate-100 rounded-[2.5rem] p-8 h-full">
+                                    <div className="flex items-center gap-3 mb-8">
+                                        <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                                            <Clock className="w-5 h-5 text-white" />
                                         </div>
-                                    </CardContent>
-                                </Card>
-                            ))}
+                                        <h3 className="text-xl font-black text-slate-900 uppercase tracking-widest text-sm">Recent Family Activity</h3>
+                                    </div>
+                                    <ParentActivityFeed />
+                                </div>
+                            </div>
                         </div>
                     )}
                 </div>
