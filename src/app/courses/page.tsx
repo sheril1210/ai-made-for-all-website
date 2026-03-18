@@ -166,7 +166,7 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
   return (
     <>
       <Navbar />
-      <div className="catalog-container min-h-screen">
+      <main id="main-content" className="catalog-container min-h-screen">
         <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 relative z-10">
           <Link
             href="/dashboard/student"
@@ -254,7 +254,7 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
             currentPage={page}
           />
         </div>
-      </div>
+      </main>
     </>
   )
 }

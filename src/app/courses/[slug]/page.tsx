@@ -237,7 +237,7 @@ export default async function CourseDetailPage({ params, searchParams }: PagePro
                 </Link>
             </div>
 
-            <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
+            <main id="main-content" className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
                 <div className="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-12">
 
 

@@ -32,9 +32,7 @@ export default function RootLayout({
           <AuthProvider>
             <AccessibilityProvider>
               <RouteFocusManager />
-              <main id="main-content">
-                {children}
-              </main>
+              {children}
               <Toaster richColors closeButton position="top-center" />
             </AccessibilityProvider>
           </AuthProvider>

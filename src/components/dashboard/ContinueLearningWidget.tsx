@@ -126,7 +126,14 @@ export function ContinueLearningWidget({ userId, className }: ContinueLearningWi
             </p>
 
             <div className="flex items-center gap-4 max-w-md">
-              <div className="flex-1 h-3 rounded-full bg-slate-700/50 overflow-hidden backdrop-blur-sm">
+              <div 
+                className="flex-1 h-3 rounded-full bg-slate-700/50 overflow-hidden backdrop-blur-sm"
+                role="progressbar"
+                aria-valuenow={node.progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Course progress"
+              >
                 <div
                   className={cn(
                     "h-full rounded-full transition-all duration-1000 ease-out",

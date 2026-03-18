@@ -209,6 +209,7 @@ export function AdminDashboard() {
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as DateRange)}
             className="px-3 py-1.5 border border-slate-200 rounded-md text-sm bg-white hover:border-slate-300 transition-colors h-9"
+            aria-label="Select date range"
           >
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
@@ -668,12 +669,12 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
           <table className="w-full text-sm text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-100">
-                <th className="py-5 px-6 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] h-12">Course</th>
+                <th scope="col" className="py-5 px-6 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] h-12">Course</th>
                 <SortableTh label="Enrollments" activeKey={sortConfig.key} column="total_enrollments" direction={sortConfig.direction} onClick={() => handleSort('total_enrollments')} />
                 <SortableTh label="Completion" activeKey={sortConfig.key} column="completion_rate" direction={sortConfig.direction} onClick={() => handleSort('completion_rate')} />
                 <SortableTh label="Avg Score" activeKey={sortConfig.key} column="average_assessment_score" direction={sortConfig.direction} onClick={() => handleSort('average_assessment_score')} />
                 <SortableTh label="Certificates" activeKey={sortConfig.key} column="total_certificates_issued" direction={sortConfig.direction} onClick={() => handleSort('total_certificates_issued')} />
-                <th className="py-5 px-6 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] text-right">Actions</th>
+                <th scope="col" className="py-5 px-6 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100/50">
@@ -717,21 +718,28 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
 
 function SortableTh({ label, activeKey, column, direction, onClick }: any) {
   const isActive = activeKey === column;
+  const sortOrder = isActive ? (direction === 'asc' ? 'ascending' : 'descending') : 'none';
+  
   return (
     <th 
+      scope="col"
       className={cn(
         "py-5 px-6 font-black uppercase text-[10px] tracking-[0.2em] cursor-pointer transition-all hover:bg-blue-100/30",
         isActive ? "text-indigo-600 bg-indigo-50/50" : "text-slate-500"
       )}
       onClick={onClick}
+      aria-sort={isActive ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}
     >
-      <div className="flex items-center gap-2">
+      <button 
+        className="flex items-center gap-2 w-full h-full text-left bg-transparent border-none p-0"
+        aria-label={`Sort by ${label}${isActive ? ` (Sorted ${sortOrder})` : ''}`}
+      >
         {label}
-        <div className="flex flex-col text-[8px] opacity-40">
+        <div className="flex flex-col text-[8px] opacity-40" aria-hidden="true">
           <ChevronUp className={cn("w-2.5 h-2.5", isActive && direction === 'asc' && "text-indigo-600 opacity-100")} />
           <ChevronDown className={cn("w-2.5 h-2.5", isActive && direction === 'desc' && "text-indigo-600 opacity-100")} />
         </div>
-      </div>
+      </button>
     </th>
   );
 }

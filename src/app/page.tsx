@@ -27,7 +27,7 @@ export default async function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Navigation Header */}
-      <header className="border-b bg-white sticky top-0 z-50 shadow-sm">
+      <header role="banner" className="border-b bg-white sticky top-0 z-50 shadow-sm">
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -38,7 +38,7 @@ export default async function Home() {
               </div>
               <h1 className="text-2xl font-bold text-neutral-900">AI Made for All</h1>
             </div>
-            <nav className="hidden md:flex items-center gap-6">
+            <nav role="navigation" aria-label="Main navigation" className="hidden md:flex items-center gap-6">
               {isAdmin && (
                 <>
                   <Link href="/admin/users">
@@ -109,7 +109,7 @@ export default async function Home() {
       </header>
 
       {/* Hero Section */}
-      <div className="flex-1">
+      <main id="main-content" className="flex-1">
         <section className="bg-gradient-to-br from-blue-600 to-green-600 text-white">
           <div className="container mx-auto px-6 py-24">
             <div className="max-w-4xl mx-auto text-center">
@@ -161,15 +161,15 @@ export default async function Home() {
         <section className="container mx-auto px-6 py-16">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Link href="/courses" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
-              <h2 className="font-semibold text-lg mb-2">Browse Courses</h2>
+              <h3 className="font-semibold text-lg mb-2">Browse Courses</h3>
               <p className="text-neutral-700 text-sm">Explore our catalog of AI courses</p>
             </Link>
             <Link href={session ? "/dashboard" : "/login"} className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
-              <h2 className="font-semibold text-lg mb-2">{session ? "My Dashboard" : "Sign In"}</h2>
+              <h3 className="font-semibold text-lg mb-2">{session ? "My Dashboard" : "Sign In"}</h3>
               <p className="text-neutral-700 text-sm">{session ? "Access your learning overview" : "Access your learning dashboard"}</p>
             </Link>
             <Link href={session ? "/my-learning" : "/signup"} className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
-              <h2 className="font-semibold text-lg mb-2">{session ? "Learning History" : "Get Started"}</h2>
+              <h3 className="font-semibold text-lg mb-2">{session ? "Learning History" : "Get Started"}</h3>
               <p className="text-neutral-700 text-sm">{session ? "Track your progress and stats" : "Create your free account"}</p>
             </Link>
             <Link href="/verify" className="p-6 border rounded-lg hover:shadow-lg transition-shadow">
@@ -178,7 +178,14 @@ export default async function Home() {
             </Link>
           </div>
         </section>
-      </div>
+      </main>
+
+      {/* Footer */}
+      <footer role="contentinfo" className="bg-neutral-50 border-t py-12">
+        <div className="container mx-auto px-6 text-center text-neutral-600">
+          <p className="text-sm">&copy; {new Date().getFullYear()} AI Made for All. All rights reserved.</p>
+        </div>
+      </footer>
     </div>
   )
 }

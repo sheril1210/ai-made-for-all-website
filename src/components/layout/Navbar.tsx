@@ -64,7 +64,7 @@ export function Navbar() {
     };
 
     return (
-        <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-slate-100 shadow-sm">
+        <header role="banner" className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-slate-100 shadow-sm">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
                 {/* Logo Section */}
                 <Link 
@@ -82,7 +82,7 @@ export function Navbar() {
                 </Link>
 
                 {/* Desktop Navigation */}
-                <nav className="hidden md:flex items-center gap-8 px-8 py-2 bg-slate-50/50 rounded-2xl border border-slate-100">
+                <nav role="navigation" aria-label="Main navigation" className="hidden md:flex items-center gap-8 px-8 py-2 bg-slate-50/50 rounded-2xl border border-slate-100">
                     <Link href="/dashboard" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">Dashboard</Link>
                     <Link href="/courses" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">Courses</Link>
                     <Link href="/my-learning" className="text-sm font-black text-slate-600 hover:text-indigo-600 transition-colors uppercase tracking-widest">My Learning</Link>

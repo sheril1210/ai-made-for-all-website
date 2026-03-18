@@ -68,15 +68,19 @@ export function DreyfusStageIndicator({
                       : 'bg-gray-100 text-gray-500 border-2 border-gray-300 opacity-60'
                   }
                 `}
+                aria-label={`${capitalizeStage(stage)} - ${capitalizeStage(status)}`}
+                aria-current={status === 'current' ? 'step' : undefined}
               >
-                {status === 'completed' && '✅'}
-                {status === 'current' && '●'}
-                {status === 'locked' && '🔒'}
+                <span aria-hidden="true">
+                  {status === 'completed' && '✅'}
+                  {status === 'current' && '●'}
+                  {status === 'locked' && '🔒'}
+                </span>
               </div>
 
               {/* Emoji and stage name */}
               <div className="ml-3 flex-1">
-                <div className="text-2xl">{getStageEmoji(stage)}</div>
+                <div className="text-2xl" aria-hidden="true">{getStageEmoji(stage)}</div>
                 <div className="text-sm font-medium text-gray-700 mt-1">
                   {capitalizeStage(stage)}
                 </div>
@@ -89,6 +93,7 @@ export function DreyfusStageIndicator({
                   h-1 flex-1 mx-2 rounded-full
                   ${status === 'completed' ? 'bg-green-400' : 'bg-gray-300'}
                   `}
+                  aria-hidden="true"
                 />
               )}
             </div>
@@ -97,7 +102,7 @@ export function DreyfusStageIndicator({
       </div>
 
       {/* "You are here" indicator */}
-      <div className="text-center text-gray-600 text-sm">
+      <div className="text-center text-gray-600 text-sm" aria-hidden="true">
         <p>↑ You are here</p>
       </div>
     </div>

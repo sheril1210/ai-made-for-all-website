@@ -181,7 +181,14 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                         {enrollment.progress_percentage}%
                                     </span>
                                 </div>
-                                <div className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden">
+                                <div 
+                                    className="h-1.5 w-full bg-white/20 rounded-full overflow-hidden"
+                                    role="progressbar"
+                                    aria-valuenow={enrollment.progress_percentage}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-label={`${enrollment.courses?.title || 'Course'} progress`}
+                                >
                                     <div
                                         className="h-full bg-indigo-400 rounded-full transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(129,140,248,0.5)]"
                                         style={{ width: `${enrollment.progress_percentage}%` }}

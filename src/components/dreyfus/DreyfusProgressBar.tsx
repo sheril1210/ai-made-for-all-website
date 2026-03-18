@@ -33,7 +33,14 @@ export function DreyfusProgressBar({
 
   return (
     <div className="space-y-2">
-      <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+      <div 
+        className="w-full bg-gray-200 rounded-full h-3 overflow-hidden"
+        role="progressbar"
+        aria-valuenow={displayProgress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Dreyfus stage progression"
+      >
         <div
           className={`h-full rounded-full bg-gradient-to-r from-green-400 to-green-500 transition-all ${animated ? 'duration-200 ease-out' : 'duration-0'
             }`}

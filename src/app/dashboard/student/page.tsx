@@ -68,7 +68,7 @@ export default function StudentDashboard() {
                 />
             )}
 
-            <div className="max-w-7xl mx-auto py-12 px-6">
+            <main id="main-content" className="max-w-7xl mx-auto py-12 px-6">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                     <div>
                         <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
@@ -144,9 +144,7 @@ export default function StudentDashboard() {
                     <h2 id="shared-courses-heading" className="text-2xl font-black text-slate-900 mb-6">Shared with Me</h2>
                     <SharedCoursesList userId={userId} />
                 </section>
-
-
-            </div>
+            </main>
         </div>
     );
 }
