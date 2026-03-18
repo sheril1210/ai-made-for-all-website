@@ -1004,24 +1004,26 @@ export async function getSharedCoursesForStudent(
  * Story 8.6: Teacher Class Progress Dashboard
  */
 export async function getClassProgress(
-  classId: string
+  classId: string,
+  supabaseClient?: any
 ): Promise<{ data: ClassProgress | null; error: Error | null }> {
+  const client: any = supabaseClient || supabase
   try {
-    const { data: classStudents } = await supabase
+    const { data: classStudents } = await client
       .from('teacher_class_students')
       .select('student_id')
       .eq('class_id', classId)
       .is('deleted_at', null)
 
-    const studentIds = (classStudents || []).map(s => s.student_id)
+    const studentIds = (classStudents || []).map((s: any) => s.student_id)
     
-    const { data: sharedCourses } = await supabase
+    const { data: sharedCourses } = await client
       .from('teacher_shared_courses')
       .select('course_id')
       .eq('class_id', classId)
       .is('deleted_at', null)
 
-    const sharedCourseIds = (sharedCourses || []).map(sc => sc.course_id)
+    const sharedCourseIds = (sharedCourses || []).map((sc: any) => sc.course_id)
 
     if (studentIds.length === 0 || sharedCourseIds.length === 0) {
       return {
@@ -1037,7 +1039,7 @@ export async function getClassProgress(
     }
 
     // Progress
-    const { data: enrollments } = await supabase
+    const { data: enrollments } = await client
       .from('enrollments')
       .select('progress_percentage, user_id, last_accessed_at')
       .in('user_id', studentIds)
@@ -1047,11 +1049,11 @@ export async function getClassProgress(
     const enrollmentList = enrollments || []
     const totalEnrolled = enrollmentList.length
     const avgProgress = totalEnrolled > 0
-      ? Math.round(enrollmentList.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / totalEnrolled)
+      ? Math.round(enrollmentList.reduce((acc: number, curr: any) => acc + (curr.progress_percentage || 0), 0) / totalEnrolled)
       : 0
 
     // Assessment Scores
-    const { data: assessments } = await supabase
+    const { data: assessments } = await client
       .from('student_assessment_attempts')
       .select('score, user_id')
       .in('user_id', studentIds)
@@ -1060,23 +1062,23 @@ export async function getClassProgress(
     
     const gradedAttempts = assessments || []
     const avgScore = gradedAttempts.length > 0
-      ? Math.round(gradedAttempts.reduce((acc, curr) => acc + (curr.score || 0), 0) / gradedAttempts.length)
+      ? Math.round(gradedAttempts.reduce((acc: number, curr: any) => acc + (curr.score || 0), 0) / gradedAttempts.length)
       : 0
 
     // Students at risk: progress < 50% OR inactive 7+ days
     const sevenDaysAgo = new Date()
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
 
-    const atRiskCount = studentIds.filter(sid => {
-      const studentEnrolls = enrollmentList.filter(e => e.user_id === sid)
+    const atRiskCount = studentIds.filter((sid: any) => {
+      const studentEnrolls = enrollmentList.filter((e: any) => e.user_id === sid)
       if (studentEnrolls.length === 0) return false // No courses yet
       
-      const avgP = studentEnrolls.reduce((acc, curr) => acc + (curr.progress_percentage || 0), 0) / studentEnrolls.length
+      const avgP = studentEnrolls.reduce((acc: number, curr: any) => acc + (curr.progress_percentage || 0), 0) / studentEnrolls.length
       
       // If student is at 100% progress, they are not "at risk" regardless of inactivity
       if (avgP >= 100) return false
 
-      const lastActive = studentEnrolls.reduce((latest: Date | null, curr) => {
+      const lastActive = studentEnrolls.reduce((latest: Date | null, curr: any) => {
         if (!curr.last_accessed_at) return latest
         const d = new Date(curr.last_accessed_at)
         return !latest || d > latest ? d : latest

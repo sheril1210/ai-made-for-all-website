@@ -5,8 +5,7 @@
  * Story 8.9: Teacher Dashboard Overview with Class Widgets
  */
 
-import { createAdminClient } from '@/lib/supabase/server'
-import { supabase as clientSupabase } from '@/lib/supabase/client'
+import { createAdminClient, createSessionClient } from '@/lib/supabase/server'
 import { 
   TeacherDashboardStats, 
   ClassCard, 
@@ -165,10 +164,10 @@ export async function getTeacherDashboardStats(
 export async function getClassCardsForTeacher(
   teacherId: string
 ): Promise<{ data: ClassCard[]; error: Error | null }> {
+  const supabase = createSessionClient()
   try {
-    // We can use the client supabase here as it's a server action (running on server)
-    // but typically server actions use the server client for consistency with cookies/auth
-    const { data: classes, error } = await clientSupabase
+    // Correctly fetching teacher classes using session client that respects RLS
+    const { data: classes, error } = await supabase
       .from('teacher_classes')
       .select('*')
       .eq('teacher_id', teacherId)
@@ -181,13 +180,13 @@ export async function getClassCardsForTeacher(
 
     const classCards: ClassCard[] = await Promise.all(
       (classes || []).map(async (c: any) => {
-        const { count: studentCount } = await clientSupabase
+        const { count: studentCount } = await supabase
           .from('teacher_class_students')
           .select('*', { count: 'exact', head: true })
           .eq('class_id', c.id)
           .is('deleted_at', null)
 
-        const { data: progress } = await getClassProgress(c.id)
+        const { data: progress } = await getClassProgress(c.id, supabase)
 
         return {
           id: c.id,
@@ -215,8 +214,9 @@ export async function getRecentStudentActivity(
   teacherId: string,
   limit: number = 10
 ): Promise<{ data: StudentActivity[]; error: Error | null }> {
+  const supabase = createSessionClient()
   try {
-    const { data: classes } = await clientSupabase
+    const { data: classes } = await supabase
       .from('teacher_classes')
       .select('id')
       .eq('teacher_id', teacherId)
@@ -225,7 +225,7 @@ export async function getRecentStudentActivity(
     const classIds = (classes || []).map(c => c.id)
     if (classIds.length === 0) return { data: [], error: null }
 
-    const { data: classStudents } = await clientSupabase
+    const { data: classStudents } = await supabase
       .from('teacher_class_students')
       .select('student_id')
       .in('class_id', classIds)
@@ -236,7 +236,7 @@ export async function getRecentStudentActivity(
 
     // Fetch activities
     const [courseCompletions, assessmentPasses, certificates] = await Promise.all([
-      clientSupabase
+      supabase
         .from('enrollments')
         .select('user_id, updated_at, courses(title), profiles(full_name)')
         .in('user_id', studentIds)
@@ -244,7 +244,7 @@ export async function getRecentStudentActivity(
         .is('deleted_at', null)
         .order('updated_at', { ascending: false })
         .limit(limit),
-      clientSupabase
+      supabase
         .from('student_assessment_attempts')
         .select('id, user_id, submitted_at, passed, assessments(title), profiles(full_name)')
         .in('user_id', studentIds)
@@ -253,7 +253,7 @@ export async function getRecentStudentActivity(
         .is('deleted_at', null)
         .order('submitted_at', { ascending: false })
         .limit(limit),
-      clientSupabase
+      supabase
         .from('certificates')
         .select('id, user_id, created_at, course_id, courses(title), profiles(full_name)')
         .in('user_id', studentIds)
@@ -312,8 +312,9 @@ export async function getLessonPlanRecommendations(
   teacherId: string,
   limit: number = 3
 ): Promise<{ data: LessonPlan[]; contextMessage: string; error: Error | null }> {
+  const supabase = createSessionClient()
   try {
-    const { data: classes } = await clientSupabase
+    const { data: classes } = await supabase
       .from('teacher_classes')
       .select('id')
       .eq('teacher_id', teacherId)
@@ -325,7 +326,7 @@ export async function getLessonPlanRecommendations(
       return { data: data || [], contextMessage: "Check out our top lesson plans:", error: null }
     }
 
-    const { data: classStudents } = await clientSupabase
+    const { data: classStudents } = await supabase
       .from('teacher_class_students')
       .select('student_id')
       .in('class_id', classIds)
@@ -337,7 +338,7 @@ export async function getLessonPlanRecommendations(
       return { data: data || [], contextMessage: "Check out our top lesson plans:", error: null }
     }
 
-    const { data: enrollments } = await clientSupabase
+    const { data: enrollments } = await supabase
       .from('enrollments')
       .select('courses(subject)')
       .in('user_id', studentIds)
