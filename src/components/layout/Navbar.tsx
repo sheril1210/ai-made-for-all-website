@@ -55,7 +55,11 @@ export function Navbar() {
         <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-md border-b border-slate-100 shadow-sm">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
                 {/* Logo Section */}
-                <Link href="/dashboard" className="flex items-center gap-3 group transition-transform hover:scale-[1.02]">
+                <Link 
+                    href="/dashboard" 
+                    className="flex items-center gap-3 group transition-transform hover:scale-[1.02]"
+                    aria-label="AI MADE FOR ALL - Home"
+                >
                     <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
                         <Shield className="w-6 h-6 text-white" aria-hidden="true" />
                     </div>

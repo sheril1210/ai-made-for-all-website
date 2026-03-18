@@ -53,6 +53,8 @@ export function CoursePagination({ totalCount, pageSize, currentPage }: CoursePa
                     size="sm"
                     className="w-10"
                     onClick={() => handlePageChange(page)}
+                    aria-current={currentPage === page ? 'page' : undefined}
+                    aria-label={`Page ${page}`}
                 >
                     {page}
                 </Button>

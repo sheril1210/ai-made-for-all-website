@@ -109,7 +109,7 @@ export default async function Home() {
       </header>
 
       {/* Hero Section */}
-      <main className="flex-1">
+      <main id="main-content" className="flex-1" tabIndex={-1}>
         <section className="bg-gradient-to-br from-blue-600 to-green-600 text-white">
           <div className="container mx-auto px-6 py-24">
             <div className="max-w-4xl mx-auto text-center">

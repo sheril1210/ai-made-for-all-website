@@ -194,7 +194,7 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8">
+        <main id="main-content" className="mx-auto max-w-7xl px-4 pb-32 sm:px-6 lg:px-8" tabIndex={-1}>
           <div className="catalog-sticky-bar sticky top-0 z-30 -mx-4 px-4 py-6 rounded-3xl sm:-mx-8 sm:px-8 mb-12">
             <div className="space-y-8">
               <CourseSearch />
