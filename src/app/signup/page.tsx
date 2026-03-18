@@ -184,7 +184,7 @@ export default function SignupPage() {
         {/* Left Side: Branding/Visual */}
         <div className="hidden lg:flex flex-col space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium w-fit">
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
             <span>Join 10,000+ AI Learners</span>
           </div>
           <h1 className="text-5xl font-extrabold tracking-tight text-neutral-900 leading-tight">
@@ -192,7 +192,7 @@ export default function SignupPage() {
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-blue-600">AI Education</span> <br />
             is Here.
           </h1>
-          <p className="text-xl text-neutral-600 max-w-md">
+          <p className="text-xl text-neutral-700 max-w-md">
             Personalized learning paths for everyone, from middle school to professional careers.
           </p>
 
@@ -204,8 +204,8 @@ export default function SignupPage() {
               "Safe & COPPA compliant"
             ].map((feature, i) => (
               <div key={i} className="flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-secondary" />
-                <span className="text-neutral-700 font-medium">{feature}</span>
+                <CheckCircle2 className="w-5 h-5 text-secondary" aria-hidden="true" />
+                <span className="text-neutral-800 font-medium">{feature}</span>
               </div>
             ))}
           </div>
@@ -214,8 +214,8 @@ export default function SignupPage() {
         {/* Right Side: Signup Form */}
         <div className="w-full max-w-md mx-auto">
           <div className="text-center lg:hidden mb-8">
-            <h1 className="text-3xl font-bold">Join AI Made for All</h1>
-            <p className="text-neutral-500 mt-2">Start your journey today</p>
+            <p className="text-3xl font-bold">Join AI Made for All</p>
+            <p className="text-neutral-700 mt-2">Start your journey today</p>
           </div>
 
           <Card className="border-none shadow-[0_20px_50px_rgba(0,0,0,0.08)] bg-white/90 backdrop-blur-xl">
@@ -226,7 +226,7 @@ export default function SignupPage() {
                     onClick={() => setStep('role')}
                     className="flex items-center text-sm text-neutral-500 hover:text-primary transition-colors"
                   >
-                    <ArrowLeft className="w-4 h-4 mr-1" />
+                    <ArrowLeft className="w-4 h-4 mr-1" aria-hidden="true" />
                     Back
                   </button>
                 )}
@@ -256,20 +256,24 @@ export default function SignupPage() {
                       className="flex items-center p-4 border-2 border-neutral-100 rounded-2xl hover:border-primary hover:bg-primary/[0.02] transition-all group text-left"
                     >
                       <div className={`p-3 rounded-xl ${role.bg} ${role.color} mr-4 transition-transform group-hover:scale-110`}>
-                        <role.icon className="w-6 h-6" />
+                        <role.icon className="w-6 h-6" aria-hidden="true" />
                       </div>
                       <div className="flex-1">
                         <div className="font-bold text-neutral-900">{role.title}</div>
-                        <div className="text-xs text-neutral-500">{role.desc}</div>
+                        <div className="text-xs text-neutral-600">{role.desc}</div>
                       </div>
-                      <ArrowRight className="w-5 h-5 text-neutral-300 group-hover:text-primary transition-colors" />
+                      <ArrowRight className="w-5 h-5 text-neutral-400 group-hover:text-primary transition-colors" aria-hidden="true" />
                     </button>
                   ))}
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {generalError && (
-                    <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl animate-in fade-in slide-in-from-top-1">
+                    <div 
+                      className="p-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl animate-in fade-in slide-in-from-top-1"
+                      role="alert"
+                      aria-live="polite"
+                    >
                       {generalError}
                     </div>
                   )}
@@ -284,8 +288,10 @@ export default function SignupPage() {
                       onChange={handleChange}
                       className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
                       autoComplete="name"
+                      aria-invalid={!!errors.fullName}
+                      aria-describedby={errors.fullName ? "fullName-error" : undefined}
                     />
-                    {errors.fullName && <p className="text-xs text-red-500">{errors.fullName}</p>}
+                    {errors.fullName && <p id="fullName-error" className="text-xs text-red-600 font-bold">{errors.fullName}</p>}
                   </div>
 
                   <div className="space-y-2">
@@ -299,8 +305,10 @@ export default function SignupPage() {
                       onChange={handleChange}
                       className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
                       autoComplete="email"
+                      aria-invalid={!!errors.email}
+                      aria-describedby={errors.email ? "email-signup-error" : undefined}
                     />
-                    {errors.email && <p className="text-xs text-red-500">{errors.email}</p>}
+                    {errors.email && <p id="email-signup-error" className="text-xs text-red-600 font-bold">{errors.email}</p>}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -315,8 +323,10 @@ export default function SignupPage() {
                         onChange={handleChange}
                         className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
                         autoComplete="new-password"
+                        aria-invalid={!!errors.password}
+                        aria-describedby={errors.password ? "password-signup-error" : undefined}
                       />
-                      {errors.password && <p className="text-xs text-red-500">{errors.password}</p>}
+                      {errors.password && <p id="password-signup-error" className="text-xs text-red-600 font-bold">{errors.password}</p>}
                     </div>
 
                     <div className="space-y-2">
@@ -330,21 +340,23 @@ export default function SignupPage() {
                         onChange={handleChange}
                         className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
                         autoComplete="new-password"
+                        aria-invalid={!!errors.confirmPassword}
+                        aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
                       />
-                      {errors.confirmPassword && <p className="text-xs text-red-500">{errors.confirmPassword}</p>}
+                      {errors.confirmPassword && <p id="confirmPassword-error" className="text-xs text-red-600 font-bold">{errors.confirmPassword}</p>}
                     </div>
                   </div>
 
                   {formData.role === 'student' && (
-                    <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex gap-3 text-sm text-blue-800">
-                      <Calendar className="w-5 h-5 flex-shrink-0" />
+                    <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex gap-3 text-sm text-blue-900 font-medium">
+                      <Calendar className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
                       <p>Note: Students will be asked to verify their age in the next step to ensure safe learning.</p>
                     </div>
                   )}
 
-                  <Button type="submit" className="w-full py-6 text-base font-semibold rounded-xl hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]" disabled={isLoading}>
+                  <Button type="submit" className="w-full py-6 text-base font-bold rounded-xl hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]" disabled={isLoading}>
                     {isLoading ? (
-                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Creating Account...</>
+                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> Creating Account...</>
                     ) : (
                       'Create Account'
                     )}
@@ -354,10 +366,10 @@ export default function SignupPage() {
             </CardContent>
           </Card>
 
-          <p className="mt-8 text-center text-sm text-neutral-500">
+          <footer className="mt-8 text-center text-sm text-neutral-700">
             Already have an account?{' '}
             <Link href="/login" className="text-primary font-bold hover:underline underline-offset-4">Log in</Link>
-          </p>
+          </footer>
         </div>
       </div>
     </div>
