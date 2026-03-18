@@ -10,120 +10,61 @@ jobs:
   accessibility-audit:
     name: Accessibility Audit
     runs-on: ubuntu-latest
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key-that-is-long-enough-to-pass-validation-for-client-initialization"
-      SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
-      DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
-
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '20'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
       - name: Build application
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key-that-is-long-enough-to-pass-validation-for-client-initialization"
+          SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
         run: npm run build
 
-      - name: Start application
+      - name: Start server & Wait
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key-that-is-long-enough"
+          SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-for-auth"
         run: |
           npm start &
-          npx wait-on http://localhost:3000 --timeout 120000
+          npx wait-on http://localhost:3000 --timeout 60000
 
-      - name: Run Pa11y CI
+      - name: Run Accessibility Audit
         run: npm run test:a11y
-        continue-on-error: false
 
-      - name: Run Lighthouse CI
-        run: |
-          npm install -g @lhci/cli
-          npm run test:lighthouse
-        continue-on-error: false
+      - name: Run Lighthouse Audit
+        run: npx lhci autorun --upload.target=temporary-public-storage
 
-      - name: Run Jest Accessibility Tests
+      - name: Run Jest A11y
         run: npm test -- --testPathPattern="accessibility|a11y"
-        continue-on-error: false
 
       - name: Upload Lighthouse reports
-        uses: actions/upload-artifact@v3
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: lighthouse-results
           path: .lighthouseci
 
-      - name: Comment PR with results
+      - name: PR Notification
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v6
+        uses: actions/github-script@v7
         with:
           script: |
-            const results = `## Accessibility Test Report
-            
-            Audit completed on the built application.
-            - **Pa11y CI**: Results generated
-            - **Lighthouse CI**: Accessibility Score checked (Target: 95%+)
-            - **Jest A11y**: Unit tests executed
-            
-            View detailed reports in the workflow artifacts.`;
-            
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: results
-            });
-
-  manual-testing-checklist:
-    name: Manual Testing Checklist
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    steps:
-      - name: Create checklist comment
-        uses: actions/github-script@v6
-        with:
-          script: |
-            const checklist = `## Manual Accessibility Testing Checklist
-
-            Please complete the following manual tests before merging:
-
-            ### Screen Reader Testing
-            - [ ] NVDA (Windows) - Navigate all new pages/components
-            - [ ] JAWS (Windows) - Test complex interactions
-            - [ ] VoiceOver (macOS) - Test on Safari
-
-            ### Keyboard Navigation
-            - [ ] Navigate entire page using only keyboard (Tab, Shift+Tab)
-            - [ ] All interactive elements reachable
-            - [ ] Focus indicators visible on all elements
-            - [ ] Escape closes modals/dialogs
-            - [ ] Arrow keys work for dropdowns/tabs
-            - [ ] No keyboard traps
-
-            ### Visual Checks
-            - [ ] Color contrast meets WCAG AA (4.5:1 for normal text)
-            - [ ] Focus indicators are visible (2px solid outline)
-            - [ ] Touch targets are at least 44x44px
-            - [ ] Text resizable to 200% without loss of functionality
-            - [ ] High contrast mode works correctly
-
-            ### Form Testing
-            - [ ] All inputs have associated labels
-            - [ ] Error messages are clearly visible
-            - [ ] Error summary appears at top of form
-            - [ ] Required fields are marked
-            - [ ] Validation errors announced to screen readers
-
-            ---
-            **Note:** This checklist is for manual verification during PR review.`;
-
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: checklist
-            });
+              const body = `Accessibility checks completed. Detailed results uploaded as artifacts.`;
+              github.rest.issues.createComment({
+                issue_number: context.issue.number,
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                body: body
+              });
