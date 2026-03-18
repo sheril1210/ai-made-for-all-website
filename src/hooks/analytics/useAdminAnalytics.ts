@@ -52,74 +52,31 @@ export function useAdminPlatformAnalytics() {
   return useQuery<PlatformAnalytics>({
     queryKey: ['admin-platform-analytics'],
     queryFn: async () => {
-      // 1. Get base profiles count (the source of truth)
-      const { count: total_users } = await supabase
-        .from('profiles')
-        .select('*', { count: 'exact', head: true })
-        .is('deleted_at', null);
-
-      // 2. Get role IDs for consistent mapping
-      const { data: roles } = await supabase.from('roles').select('id, name');
-      const getRoleId = (name: string) => roles?.find(r => r.name === name)?.id;
-
-      const studentId = getRoleId('student');
-      const teacherId = getRoleId('teacher');
-      const parentId = getRoleId('parent');
-      const profId = getRoleId('professional');
-
-      // 3. Helper for clean role counting (only for existing non-deleted users)
-      const countRole = async (roleId?: string) => {
-        if (!roleId) return 0;
-        const { count } = await supabase
-          .from('profile_roles')
-          .select('user_id', { count: 'exact', head: true })
-          .eq('role_id', roleId)
-          .is('deleted_at', null);
-        return count || 0;
-      };
-
-      const [total_students, total_teachers, total_parents, total_professionals] = await Promise.all([
-        countRole(studentId),
-        countRole(teacherId),
-        countRole(parentId),
-        countRole(profId)
-      ]);
-
-      const { count: total_courses } = await supabase.from('courses').select('*', { count: 'exact', head: true }).is('deleted_at', null);
-      const { count: total_enrollments } = await supabase.from('enrollments').select('*', { count: 'exact', head: true }).is('deleted_at', null);
-      const { count: total_certs } = await supabase.from('certificates').select('*', { count: 'exact', head: true }).is('deleted_at', null);
-
-      // MAU from RTA - use a robust date string
-      const thirtyDaysAgoStr = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-      const { count: mau } = await supabase
-        .from('real_time_aggregates')
-        .select('user_id', { count: 'exact', head: true })
-        .gte('last_activity_at', thirtyDaysAgoStr);
-
-      // Engagement hours (from snapshot as it's a complex aggregation)
-      const { data: snapshot } = await supabase
+      const { data, error } = await supabase
         .from('platform_analytics_snapshot')
-        .select('average_engagement_hours, snapshot_date')
+        .select('*')
         .order('snapshot_date', { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      return {
-        snapshot_date: snapshot?.snapshot_date || new Date().toISOString(),
-        total_users: total_users || 0,
-        total_students: total_students || 0,
-        total_teachers: total_teachers || 0,
-        total_parents: total_parents || 0,
-        total_professionals: total_professionals || 0,
-        monthly_active_users: mau || 0,
-        total_courses: total_courses || 0,
-        total_enrollments: total_enrollments || 0,
-        total_certificates_issued: total_certs || 0,
-        average_engagement_hours: snapshot?.average_engagement_hours || 0,
+      if (error) throw new Error(`Failed to fetch platform analytics: ${error.message}`);
+      
+      return data || {
+        snapshot_date: new Date().toISOString(),
+        total_users: 0,
+        total_students: 0,
+        total_teachers: 0,
+        total_parents: 0,
+        total_professionals: 0,
+        monthly_active_users: 0,
+        total_courses: 0,
+        total_enrollments: 0,
+        total_certificates_issued: 0,
+        average_engagement_hours: 0,
       };
     },
-    staleTime: 10 * 1000,      // 10 seconds for real-time feel
-    refetchInterval: 30 * 1000, // Sync every 30 seconds
+    staleTime: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000, // Story 9.6: 5-minute polling
   });
 }
 
@@ -238,12 +195,13 @@ export function useAdminUserGrowthTrends(days: number = 90) {
  *
  * @returns React Query result with engagement data
  */
-export function useAdminEngagementMetrics() {
+export function useAdminEngagementMetrics(days: number = 7) {
   return useQuery<EngagementMetrics>({
-    queryKey: ['admin-engagement-metrics'],
+    queryKey: ['admin-engagement-metrics', days],
     queryFn: async () => {
       const now = new Date();
       const lastDay = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+      const lastPeriod = new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
       const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
       // Get engagement metrics from snapshot
@@ -254,22 +212,19 @@ export function useAdminEngagementMetrics() {
         .limit(1)
         .single();
 
-      // Estimate DAU/WAU from RTA uniquely
-      const { data: rtaData } = await supabase
+      // Estimate DAU/WAU from RTA - require admin policy
+      const { data: rtaData, error: rtaError } = await supabase
         .from('real_time_aggregates')
         .select('user_id, last_activity_at')
-        .gte('last_activity_at', lastWeek);
+        .gte('last_activity_at', lastPeriod);
+
+      if (rtaError) {
+        console.warn('Real-time engagement fetch failed:', rtaError.message);
+      }
 
       const uniqueDaily = new Set(rtaData?.filter(a => a.last_activity_at >= lastDay).map(a => a.user_id)).size;
-      const uniqueWeekly = new Set(rtaData?.map(a => a.user_id)).size;
-
-      // Get peak activity hour from RTA (simplified for now)
-      const hourCounts = new Array(24).fill(0);
-      rtaData?.forEach(a => {
-        const hour = new Date(a.last_activity_at).getHours();
-        hourCounts[hour]++;
-      });
-      const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
+      const uniqueWeekly = new Set(rtaData?.filter(a => a.last_activity_at >= lastWeek).map(a => a.user_id)).size;
+      const uniquePeriod = new Set(rtaData?.map(a => a.user_id)).size;
 
       // Weekly activity heatmap (day x hour)
       const weeklyMatrix = Array.from({ length: 7 }, () => new Array(24).fill(0));
@@ -280,21 +235,30 @@ export function useAdminEngagementMetrics() {
         weeklyMatrix[day][hour]++;
       });
 
+      // Calculate peak activity hour
+      const hourCounts = new Array(24).fill(0);
+      weeklyMatrix.forEach(day => {
+        day.forEach((count, hour) => {
+          hourCounts[hour] += count;
+        });
+      });
+      const peakHour = hourCounts.indexOf(Math.max(...hourCounts));
+
       const avgSessionMinutes = snapshot?.average_engagement_hours && uniqueDaily > 0
         ? Math.round((snapshot.average_engagement_hours * 60) / uniqueDaily)
         : 0;
 
       return {
-        daily_active_users: uniqueDaily,
-        weekly_active_users: uniqueWeekly,
+        daily_active_users: uniqueDaily || 0,
+        weekly_active_users: uniqueWeekly || 0,
         monthly_active_users: snapshot?.monthly_active_users || 0,
         average_session_duration_minutes: avgSessionMinutes,
         peak_activity_hour: peakHour >= 0 && Math.max(...hourCounts) > 0 ? peakHour : 14,
         weekly_activity_matrix: weeklyMatrix,
       };
     },
-    staleTime: 30 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 5 * 60 * 1000, // Story 9.6: 5-minute polling
   });
 }
 
@@ -369,15 +333,23 @@ export function useAdminCertificateTrends() {
  *
  * @returns React Query result with assessment data
  */
-export function useAdminAssessmentMetrics() {
+export function useAdminAssessmentMetrics(days: number = 30) {
   return useQuery<AssessmentMetrics>({
-    queryKey: ['admin-assessment-metrics'],
+    queryKey: ['admin-assessment-metrics', days],
     queryFn: async () => {
-      const { data: assessments, error } = await supabase
+      let query = supabase
         .from('student_assessment_attempts')
-        .select('score, passed, user_id, assessment_id')
+        .select('score, passed, user_id, assessment_id, created_at')
         .not('score', 'is', null)
         .is('deleted_at', null);
+
+      if (days > 0) {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+        query = query.gte('created_at', startDate.toISOString());
+      }
+
+      const { data: assessments, error } = await query;
 
       if (error || !assessments || assessments.length === 0) {
         return {

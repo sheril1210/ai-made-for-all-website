@@ -78,7 +78,7 @@ export function AdminDashboard() {
     data: engagement,
     isLoading: engagementLoading,
     refetch: refetchEngagement,
-  } = useAdminEngagementMetrics();
+  } = useAdminEngagementMetrics(parseInt(dateRange) || 30);
 
   const {
     data: dreyfusDistribution,
@@ -90,7 +90,7 @@ export function AdminDashboard() {
     data: assessments,
     isLoading: assessmentLoading,
     refetch: refetchAssessments,
-  } = useAdminAssessmentMetrics();
+  } = useAdminAssessmentMetrics(parseInt(dateRange) || 30);
 
   const {
     data: moderationAnalytics,
@@ -268,7 +268,7 @@ export function AdminDashboard() {
       </div>
 
       {/* Row 3: Engagement Metrics */}
-      <EngagementSection engagement={engagement} isLoading={engagementLoading} />
+      <EngagementSection engagement={engagement} analytics={analytics} isLoading={engagementLoading} />
 
       {/* Row 4: Course Performance */}
       <TopCoursesSection courses={courseAnalytics} isLoading={courseLoading} />
@@ -352,25 +352,41 @@ export function AdminDashboard() {
       drawText('SECTION 2: ASSESSMENT PERFORMANCE', 16, true);
       drawText(`- Avg Assessment Score: ${assessments?.platform_average_score || 0}%`, 12);
       drawText(`- Pass Rate (1st Attempt): ${assessments?.pass_rate || 0}%`, 12);
-      drawText(`- retry Rate: ${assessments?.retry_rate || 0}%`, 12);
+      drawText(`- Retry Rate: ${assessments?.retry_rate || 0}%`, 12);
       drawText(`- Total Assessments Taken: ${assessments?.total_assessments.toLocaleString() || 0}`, 12);
       y -= 15;
 
-      // Section 3: Dreyfus Distribution
-      drawText('SECTION 3: DREYFUS STAGE DISTRIBUTION', 16, true);
+      // Section 3: Engagement Metrics
+      drawText('SECTION 3: ENGAGEMENT & ACTIVITY', 16, true);
+      drawText(`- Daily Active Users: ${engagement?.daily_active_users || 0}`, 12);
+      drawText(`- Weekly Active Users: ${engagement?.weekly_active_users || 0}`, 12);
+      drawText(`- Avg Session Duration: ${engagement?.average_session_duration_minutes || 0} minutes`, 12);
+      drawText(`- Peak Activity Time: ${engagement?.peak_activity_hour || 0}:00`, 12);
+      y -= 15;
+
+      // Section 4: Dreyfus Distribution
+      drawText('SECTION 4: DREYFUS STAGE DISTRIBUTION', 16, true);
       dreyfusDistribution?.forEach(stage => {
         drawText(`- ${stage.stage_name}: ${stage.user_count} users (${stage.percentage}%)`, 12);
       });
       y -= 15;
 
-      // Section 4: Course Performance
-      drawText('SECTION 4: TOP PERFORMING COURSES', 16, true);
+      // Section 5: Course Performance
+      drawText('SECTION 5: TOP PERFORMING COURSES', 16, true);
       courseAnalytics?.slice(0, 10).forEach((course, idx) => {
         drawText(`${idx + 1}. ${course.course_title}`, 12, true);
-        drawText(`   Enrollments: ${course.total_enrollments} | Completions: ${course.total_completions} (${course.completion_rate}%)`, 10);
+        drawText(`   Enrollments: ${course.total_enrollments} | Completions: ${course.total_completions} (${Math.round(course.completion_rate)}%)`, 10);
         drawText(`   Avg Score: ${course.average_assessment_score}% | Certs: ${course.total_certificates_issued}`, 10);
         y -= 5;
       });
+      y -= 15;
+
+      // Section 6: System Health
+      drawText('SECTION 6: SYSTEM HEALTH', 16, true);
+      drawText(`- Error Rate: ${systemHealth?.error_rate || 0}%`, 12);
+      drawText(`- Avg Page Load: ${systemHealth?.average_page_load_time_ms || 0}ms`, 12);
+      drawText(`- API Response Time: ${systemHealth?.api_response_time_ms || 0}ms`, 12);
+      drawText(`- Storage Usage: ${systemHealth?.storage_percentage || 0}% (${systemHealth?.storage_usage_gb || 0}GB / ${systemHealth?.storage_limit_gb || 0}GB)`, 12);
 
       const pdfBytes = await pdfDoc.save();
       const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
@@ -408,9 +424,9 @@ function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; 
         <MetricCard label="Certificates" value={analytics?.total_certificates_issued || 0} icon={Award} />
         <MetricCard 
           label="Avg. Engagement" 
-          value={`${Number(analytics?.average_engagement_hours || 0).toFixed(4)}h`} 
+          value={`${Number(analytics?.average_engagement_hours || 0).toFixed(1)}h`} 
           icon={ClockIcon} 
-          subtitle={analytics?.average_engagement_hours && analytics.average_engagement_hours < 0.01 ? `${(analytics.average_engagement_hours * 3600).toFixed(1)}s` : undefined}
+          subtitle={analytics?.average_engagement_hours && analytics.average_engagement_hours < 0.05 ? `${Math.round(analytics.average_engagement_hours * 3600)}s` : undefined}
         />
       </div>
 
@@ -516,7 +532,7 @@ function UserGrowthSection({ growthTrends, isLoading, onRefresh }: { growthTrend
   );
 }
 
-function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoading: boolean }) {
+function EngagementSection({ engagement, analytics, isLoading }: { engagement?: any; analytics?: any; isLoading: boolean }) {
   if (isLoading && !engagement) return <SkeletonCard label="Engagement" />;
 
   const matrix = engagement?.weekly_activity_matrix || Array.from({ length: 7 }, () => new Array(24).fill(0));
@@ -533,12 +549,9 @@ function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoad
             </div>
           </div>
           <p className="text-5xl font-black text-slate-900 tracking-tighter group-hover:text-blue-600 transition-colors uppercase">{engagement?.daily_active_users ?? 0}</p>
-          <div className="h-16 w-full mt-6 opacity-30 group-hover:opacity-60 transition-opacity">
-             <ResponsiveContainer width="100%" height="100%">
-               <BarChart data={Array.from({length: 12}, () => ({ v: Math.floor(Math.random() * 50) + 10 }))}>
-                 <Bar dataKey="v" fill="#3b82f6" radius={[4, 4, 4, 4]} />
-               </BarChart>
-             </ResponsiveContainer>
+          <div className="flex items-center gap-1.5 mt-4">
+            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">Active today across {analytics?.total_courses || 0} courses</p>
           </div>
         </Card>
 
@@ -623,7 +636,22 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight">Top Courses Performance</h2>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Course Engagement Metrics</p>
+          <div className="flex items-center gap-4 mt-1">
+             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Course Engagement Metrics</p>
+             <div className="flex items-center gap-2">
+               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Sort:</span>
+               <select 
+                 className="bg-transparent border-none text-[10px] font-black text-blue-600 uppercase tracking-widest focus:ring-0 cursor-pointer"
+                 value={sortConfig.key}
+                 onChange={(e) => setSortConfig({ key: e.target.value, direction: 'desc' })}
+               >
+                 <option value="total_enrollments">Enrollments</option>
+                 <option value="completion_rate">Completion Rate</option>
+                 <option value="average_assessment_score">Avg Score</option>
+                 <option value="total_certificates_issued">Certificates</option>
+               </select>
+             </div>
+          </div>
         </div>
         <Link href="/admin/courses">
            <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-black text-[10px] uppercase tracking-widest gap-2 rounded-full px-4">
@@ -665,7 +693,7 @@ function TopCoursesSection({ courses, isLoading }: { courses?: any[]; isLoading:
                       <div className="w-20 bg-slate-100 rounded-full h-2 shadow-inner overflow-hidden border border-slate-200/50">
                         <div className="bg-gradient-to-r from-blue-400 to-indigo-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_8px_rgba(59,130,246,0.3)]" style={{ width: `${course.completion_rate}%` }} />
                       </div>
-                      <span className="font-black text-slate-900 tabular-nums text-xs">{course.completion_rate}%</span>
+                      <span className="font-black text-slate-900 tabular-nums text-xs">{Math.round(course.completion_rate)}%</span>
                     </div>
                   </td>
                   <td className="py-5 px-6 font-black text-emerald-600 tabular-nums text-xs">{course.average_assessment_score}%</td>
@@ -899,17 +927,29 @@ function CertificateIssuanceSection({ analytics, trends, courses, isLoading }: a
            </BarChart>
          </ResponsiveContainer>
        </div>
-       <div className="bg-slate-50/50 rounded-xl p-4 border border-slate-100">
+        <div className="bg-slate-50/50 rounded-xl p-4 border border-slate-100">
           <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Top Courses by Certificates</h4>
-          <div className="space-y-3">
-             {topCertCourses.map((c, i) => (
-                <div key={i} className="flex items-center justify-between text-xs">
-                   <span className="font-bold text-slate-700 truncate max-w-[70%]">{c.course_title}</span>
-                   <span className="font-black text-blue-600 bg-white border border-blue-50 rounded px-1.5 py-0.5 shadow-sm">{c.total_certificates_issued}</span>
-                </div>
-             ))}
+          <div className="space-y-4">
+             {topCertCourses.map((c, i) => {
+                const maxCerts = Math.max(...topCertCourses.map(x => x.total_certificates_issued)) || 1;
+                const width = (c.total_certificates_issued / maxCerts) * 100;
+                return (
+                  <div key={i} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                       <span className="font-bold text-slate-700 truncate max-w-[80%] uppercase tracking-tight">{c.course_title}</span>
+                       <span className="font-black text-blue-600 tabular-nums">{c.total_certificates_issued.toLocaleString()}</span>
+                    </div>
+                    <div className="h-1.5 bg-slate-200/50 rounded-full overflow-hidden">
+                       <div 
+                         className="h-full bg-gradient-to-r from-blue-400 to-indigo-500 rounded-full" 
+                         style={{ width: `${width}%` }} 
+                       />
+                    </div>
+                  </div>
+                );
+             })}
           </div>
-       </div>
+        </div>
     </Card>
   );
 }
@@ -924,20 +964,31 @@ function AssessmentSection({ metrics, isLoading }: { metrics?: any; isLoading: b
         Section 7: Assessment Performance
       </h3>
       <div className="grid grid-cols-2 gap-4">
-        <ScoreTile label="Avg Score" value={`${metrics?.platform_average_score || 0}%`} color="bg-blue-50 text-blue-700" />
-        <ScoreTile label="Pass Rate" value={`${metrics?.pass_rate || 0}%`} color="bg-emerald-50 text-emerald-700" />
-        <ScoreTile label="Retry Rate" value={`${metrics?.retry_rate || 0}%`} color="bg-amber-50 text-amber-700" />
-        <ScoreTile label="Total Count" value={metrics?.total_assessments || 0} color="bg-slate-50 text-slate-700" />
+        <ScoreTile label="Avg Score" value={`${metrics?.platform_average_score || 0}%`} color="bg-blue-50 text-blue-700" insight="Goal: >80%" />
+        <ScoreTile label="Pass Rate" value={`${metrics?.pass_rate || 0}%`} color="bg-emerald-50 text-emerald-700" insight="1st Attempt" />
+        <ScoreTile label="Retry Rate" value={`${metrics?.retry_rate || 0}%`} color="bg-amber-50 text-amber-700" insight="Goal: <15%" />
+        <ScoreTile label="Total Taken" value={(metrics?.total_assessments || 0).toLocaleString()} color="bg-slate-50 text-slate-700" insight="All Attempts" />
+      </div>
+      <div className="mt-6 p-4 bg-blue-50/50 rounded-2xl border border-blue-100/50">
+        <p className="text-xs text-blue-800 font-medium">
+          <Info className="w-4 h-4 inline mr-2 mb-0.5" />
+          {metrics?.pass_rate > 80 ? 'High pass rate indicates clear instructional design.' : 'Pass rate below target suggests re-evaluating assessment difficulty.'}
+        </p>
       </div>
     </Card>
   );
 }
 
-function ScoreTile({ label, value, color }: any) {
+function ScoreTile({ label, value, color, insight }: any) {
   return (
-    <div className={cn("p-4 rounded-xl border border-transparent shadow-sm", color)}>
+    <div className={cn("p-4 rounded-xl border border-transparent shadow-sm relative overflow-hidden group", color)}>
       <p className="text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70">{label}</p>
       <p className="text-2xl font-black">{value}</p>
+      {insight && (
+        <span className="text-[9px] font-black uppercase tracking-tighter opacity-50 group-hover:opacity-100 transition-opacity">
+          {insight}
+        </span>
+      )}
     </div>
   );
 }
@@ -957,8 +1008,8 @@ function SystemHealthSection({ health, isLoading }: { health?: any; isLoading: b
         </h3>
         <Badge className="bg-blue-500/20 text-blue-300 border-none font-bold text-[9px] uppercase tracking-widest px-2 py-0.5">
           <span className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping" />
-            Live
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+            Live • {format(new Date(), 'HH:mm:ss')}
           </span>
         </Badge>
       </div>
