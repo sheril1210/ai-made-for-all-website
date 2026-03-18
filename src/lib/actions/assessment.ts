@@ -360,6 +360,8 @@ export async function submitAssessmentAction(
         }
 
         revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
+        revalidatePath('/teacher/dashboard')
+        revalidatePath('/teacher/grading-queue')
 
         // Notify Student of Results (Story 9.8)
         if (finalStatus === 'graded') {

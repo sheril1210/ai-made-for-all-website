@@ -360,6 +360,8 @@ export async function submitAssessmentAction(
         // and automatically recalculates total passed and updates stage.
 
         revalidatePath(`/courses/${courseId}/assessments/${assessmentId}`)
+        revalidatePath('/teacher/dashboard')
+        revalidatePath('/teacher/grading-queue')
         return {
             success: true,
             grading: {

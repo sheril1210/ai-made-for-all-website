@@ -108,17 +108,17 @@ export async function getTeacherDashboardStats(
       qaPendingCount = (pendingQuestions || 0) + (pendingReplies || 0);
     }
 
-    // 5. Get pending grading count (Student-based: more accurate for teacher dashboard)
+    // 5. Get pending grading count (Course-based: consistent with moderation logic, more accurate for teacher dashboard)
     let pendingGradingCount = 0;
-    if (studentIds.length > 0) {
-      const { count: studentPendingCount } = await supabaseAdmin
+    if (relevantCourseIds.length > 0) {
+      const { count: coursePendingCount } = await supabaseAdmin
         .from('student_assessment_attempts')
-        .select('*', { count: 'exact', head: true })
-        .in('user_id', studentIds)
+        .select('*, assessments!inner(modules!inner(course_id))', { count: 'exact', head: true })
+        .in('assessments.modules.course_id', relevantCourseIds)
         .eq('status', 'submitted')
         .is('deleted_at', null);
       
-      pendingGradingCount = studentPendingCount || 0;
+      pendingGradingCount = coursePendingCount || 0;
     }
 
     const stats: TeacherDashboardStats = {
