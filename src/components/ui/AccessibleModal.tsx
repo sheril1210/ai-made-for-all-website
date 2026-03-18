@@ -21,8 +21,8 @@ export function AccessibleModal({ isOpen, onClose, title, children, className }:
   const { saveFocus, restoreFocus } = useFocusRestore();
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Trap focus within modal
-  useFocusManagement(modalRef, isOpen);
+  // Trap focus within modal and focus title by default
+  useFocusManagement(modalRef, isOpen, '#modal-title');
 
   // Handle Escape key
   useKeyboardNavigation({
@@ -74,7 +74,11 @@ export function AccessibleModal({ isOpen, onClose, title, children, className }:
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-4">
-          <h2 id="modal-title" className="text-2xl font-bold">
+          <h2 
+            id="modal-title" 
+            className="text-2xl font-bold focus:outline-none"
+            tabIndex={-1}
+          >
             {title}
           </h2>
           <button

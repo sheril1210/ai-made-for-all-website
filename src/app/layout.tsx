@@ -3,6 +3,7 @@ import './globals.css'
 import QueryProvider from '@/components/providers/QueryProvider'
 import { AuthProvider } from '@/contexts/auth'
 import { AccessibilityProvider } from '@/contexts/AccessibilityContext'
+import { RouteFocusManager } from '@/components/layout/RouteFocusManager'
 import { Toaster } from 'sonner'
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default function RootLayout({
         <QueryProvider>
           <AuthProvider>
             <AccessibilityProvider>
+              <RouteFocusManager />
               <main id="main-content">
                 {children}
               </main>

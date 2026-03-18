@@ -15,6 +15,8 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { useFocusManagement, useKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
+import { useRef } from 'react';
 
 export function Navbar() {
     const supabase = createClient();
@@ -22,6 +24,16 @@ export function Navbar() {
     const [profile, setProfile] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+    // Trap focus in mobile menu when open
+    useFocusManagement(mobileMenuRef, isMobileMenuOpen);
+
+    // Handle Escape to close mobile menu
+    useKeyboardNavigation({
+        onEscape: () => setIsMobileMenuOpen(false),
+        enabled: isMobileMenuOpen
+    });
 
     useEffect(() => {
         async function getProfile() {
@@ -189,7 +201,10 @@ export function Navbar() {
 
             {/* Mobile Navigation Overlay */}
             {isMobileMenuOpen && (
-                <div className="md:hidden fixed inset-0 z-40 bg-white/95 backdrop-blur-xl animate-in fade-in slide-in-from-top duration-300">
+                <div 
+                    ref={mobileMenuRef}
+                    className="md:hidden fixed inset-0 z-40 bg-white/95 backdrop-blur-xl animate-in fade-in slide-in-from-top duration-300"
+                >
                     <div className="flex flex-col gap-6 p-8 pt-24 h-full">
                         <Link
                             href="/dashboard"

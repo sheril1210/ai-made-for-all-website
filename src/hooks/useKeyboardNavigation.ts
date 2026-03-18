@@ -63,7 +63,11 @@ export function useKeyboardNavigation(options: {
 /**
  * Hook for focus management (Story 10.2)
  */
-export function useFocusManagement(containerRef: React.RefObject<HTMLElement>, trapFocus: boolean = false) {
+export function useFocusManagement(
+  containerRef: React.RefObject<HTMLElement>, 
+  trapFocus: boolean = false,
+  initialFocusTarget?: string
+) {
   useEffect(() => {
     if (!trapFocus || !containerRef.current) return;
 
@@ -92,12 +96,23 @@ export function useFocusManagement(containerRef: React.RefObject<HTMLElement>, t
     };
 
     container.addEventListener('keydown', handleKeyDown);
-    firstElement?.focus();
+
+    // Focus initial target if provided, otherwise the first focusable element
+    if (initialFocusTarget) {
+      const target = container.querySelector<HTMLElement>(initialFocusTarget);
+      if (target) {
+        target.focus();
+      } else {
+        firstElement?.focus();
+      }
+    } else {
+      firstElement?.focus();
+    }
 
     return () => {
       container.removeEventListener('keydown', handleKeyDown);
     };
-  }, [containerRef, trapFocus]);
+  }, [containerRef, trapFocus, initialFocusTarget]);
 }
 
 /**
