@@ -34,7 +34,7 @@ export default function AccessibilityStatementPage() {
         <h2 className="text-2xl font-semibold mb-4">Conformance Status</h2>
         <div className="mb-4">
           <p className="font-medium mb-2">
-            Status: <span className="text-green-600">Partially Conformant</span> with WCAG 2.1 Level AA
+            Status: <span className="text-green-700">Partially Conformant</span> with WCAG 2.1 Level AA
           </p>
           <p className="text-sm text-muted-foreground">
             Partially conformant means that some parts of the content do not fully conform to the accessibility standard.

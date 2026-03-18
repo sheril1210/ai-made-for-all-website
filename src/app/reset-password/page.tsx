@@ -62,9 +62,9 @@ export default function ResetPasswordPage() {
       {/* Logo Section */}
       <div className="flex flex-col items-center mb-10 animate-in fade-in slide-in-from-top-4 duration-700">
         <div className="w-16 h-16 bg-blue-600 rounded-[1.5rem] flex items-center justify-center mb-4 shadow-xl shadow-blue-200">
-          <Shield className="w-8 h-8 text-white" />
+          <Shield className="w-8 h-8 text-white" aria-hidden="true" />
         </div>
-        <h2 className="text-xl font-black text-slate-900 tracking-tight uppercase tracking-[0.2em]">AI MADE FOR ALL</h2>
+        <p className="text-xl font-black text-slate-900 tracking-tight uppercase tracking-[0.2em]">AI MADE FOR ALL</p>
       </div>
 
       <Card className="max-w-md w-full border-none shadow-[0_20px_60px_rgba(30,41,59,0.06)] rounded-[3rem] bg-white overflow-hidden">
@@ -73,7 +73,7 @@ export default function ResetPasswordPage() {
             <div className="animate-in fade-in duration-500">
               <div className="text-center mb-10">
                 <h1 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Reset Password</h1>
-                <p className="text-slate-500 font-medium italic">Forgot your password? No worries!</p>
+                <p className="text-slate-600 font-medium italic">Forgot your password? No worries!</p>
               </div>
 
               <p className="text-sm text-slate-600 mb-8 text-center leading-relaxed">
@@ -81,19 +81,21 @@ export default function ResetPasswordPage() {
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-6">
-                {error && (
-                  <div className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake">
-                    <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+                  <div 
+                    className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake"
+                    role="alert"
+                    aria-live="polite"
+                  >
+                    <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
                     <p className="text-sm font-bold text-rose-700 leading-snug">{error}</p>
                   </div>
-                )}
 
                 <div className="space-y-3">
                   <Label htmlFor="email" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
                     Email Address *
                   </Label>
                   <div className="relative group">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
+                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
                     <Input
                       id="email"
                       type="email"
@@ -112,19 +114,19 @@ export default function ResetPasswordPage() {
                   disabled={isLoading}
                 >
                   {isLoading ? (
-                    <Loader2 className="w-6 h-6 animate-spin" />
+                    <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
                   ) : (
                     <>
                       Send Reset Link
-                      <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
                     </>
                   )}
                 </Button>
               </form>
 
-              <div className="mt-10 pt-8 border-t border-slate-50 text-center">
-                <Link href="/login" className="inline-flex items-center text-xs font-black text-slate-400 hover:text-blue-600 uppercase tracking-widest transition-colors">
-                  <ChevronLeft className="w-4 h-4 mr-1" />
+              <div className="mt-10 pt-8 border-t border-slate-100 text-center">
+                <Link href="/login" className="inline-flex items-center text-xs font-black text-slate-600 hover:text-blue-600 uppercase tracking-widest transition-colors">
+                  <ChevronLeft className="w-4 h-4 mr-1" aria-hidden="true" />
                   Remember it? Sign in
                 </Link>
               </div>
@@ -132,7 +134,7 @@ export default function ResetPasswordPage() {
           ) : (
             <div className="animate-in zoom-in-95 duration-500 text-center">
               <div className="w-20 h-20 bg-emerald-50 rounded-[2rem] flex items-center justify-center mb-8 mx-auto shadow-sm">
-                <CheckCircle className="w-10 h-10 text-emerald-500" />
+                <CheckCircle className="w-10 h-10 text-emerald-500" aria-hidden="true" />
               </div>
 
               <h1 className="text-3xl font-black text-slate-900 mb-4 tracking-tight text-center px-4 leading-tight">Check Your Email</h1>
@@ -149,8 +151,8 @@ export default function ResetPasswordPage() {
                     "Try again in a few minutes",
                     "Contact support if issues persist"
                   ].map((tip, i) => (
-                    <li key={i} className="flex items-center gap-3 text-sm text-slate-500 font-bold">
-                      <div className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                    <li key={i} className="flex items-center gap-3 text-sm text-slate-600 font-bold">
+                      <div className="w-1.5 h-1.5 rounded-full bg-blue-400" aria-hidden="true" />
                       {tip}
                     </li>
                   ))}
@@ -170,7 +172,7 @@ export default function ResetPasswordPage() {
         </CardContent>
       </Card>
 
-      <p className="mt-12 text-center text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] opacity-60">
+      <p className="mt-12 text-center text-[10px] font-black text-slate-600 uppercase tracking-[0.2em]">
         AI Made For All • Secure Access Only
       </p>
     </div>
