@@ -177,7 +177,7 @@ export function AdminDashboard() {
         <div className="space-y-2">
           <h1 className="text-3xl font-black text-slate-900 tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-900 via-indigo-900 to-blue-900">Platform-Wide Analytics</h1>
           <div className="flex items-center gap-3 flex-wrap">
-            <p className="text-slate-500 font-medium">Monitor health, engagement, and KPIs (Story 9.6 • v2.0)</p>
+            <p className="text-slate-500 font-medium">Monitor health, engagement, and KPIs across the platform</p>
             {analytics?.snapshot_date && (
               <Badge variant="secondary" className="font-bold text-[10px] bg-blue-50/80 backdrop-blur-sm text-blue-700 border-blue-100/50 px-2 py-0.5 rounded-full">
                 <ClockIcon className="w-3 h-3 mr-1" />
@@ -415,7 +415,7 @@ function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
           <div className="flex items-center gap-2">
             <div className="w-1 h-4 bg-indigo-500 rounded-full" />
-            <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">User Role Distribution (Story 9.6)</h3>
+            <h3 className="text-xs font-black uppercase tracking-widest text-slate-500">User Role Distribution</h3>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             {roleData.map((role) => (

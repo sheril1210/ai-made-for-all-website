@@ -52,21 +52,65 @@ export function useAdminPlatformAnalytics() {
   return useQuery<PlatformAnalytics>({
     queryKey: ['admin-platform-analytics'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('platform_analytics_snapshot')  // ✅ Layer 2 (materialized view)
-        .select('*')
+      // Query counts directly from tables for "Real-Time" requirement
+      const { count: total_users } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).is('deleted_at', null);
+      
+      const { count: total_students } = await supabase
+        .from('profile_roles')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('role_id', (await supabase.from('roles').select('id').eq('name', 'student').single()).data?.id)
+        .is('deleted_at', null);
+
+      const { count: total_teachers } = await supabase
+        .from('profile_roles')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('role_id', (await supabase.from('roles').select('id').eq('name', 'teacher').single()).data?.id)
+        .is('deleted_at', null);
+
+      const { count: total_parents } = await supabase
+        .from('profile_roles')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('role_id', (await supabase.from('roles').select('id').eq('name', 'parent').single()).data?.id)
+        .is('deleted_at', null);
+
+      const { count: total_professionals } = await supabase
+        .from('profile_roles')
+        .select('user_id', { count: 'exact', head: true })
+        .eq('role_id', (await supabase.from('roles').select('id').eq('name', 'professional').single()).data?.id)
+        .is('deleted_at', null);
+
+      const { count: total_courses } = await supabase.from('courses').select('*', { count: 'exact', head: true }).is('deleted_at', null);
+      const { count: total_enrollments } = await supabase.from('enrollments').select('*', { count: 'exact', head: true }).is('deleted_at', null);
+      const { count: total_certs } = await supabase.from('certificates').select('*', { count: 'exact', head: true }).is('deleted_at', null);
+
+      // MAU from RTA
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const { count: mau } = await supabase.from('real_time_aggregates').select('user_id', { count: 'exact', head: true }).gte('last_activity_at', thirtyDaysAgo);
+
+      // Engagement hours (from snapshot as it's a heavy calculation)
+      const { data: snapshot } = await supabase
+        .from('platform_analytics_snapshot')
+        .select('average_engagement_hours, snapshot_date')
         .order('snapshot_date', { ascending: false })
         .limit(1)
         .single();
 
-      if (error) {
-        console.error('Platform Analytics Error:', error);
-        throw new Error(`Failed to fetch platform analytics: ${error.message}`);
-      }
-      return data;
+      return {
+        snapshot_date: snapshot?.snapshot_date || new Date().toISOString(),
+        total_users: total_users || 0,
+        total_students: total_students || 0,
+        total_teachers: total_teachers || 0,
+        total_parents: total_parents || 0,
+        total_professionals: total_professionals || 0,
+        monthly_active_users: mau || 0,
+        total_courses: total_courses || 0,
+        total_enrollments: total_enrollments || 0,
+        total_certificates_issued: total_certs || 0,
+        average_engagement_hours: snapshot?.average_engagement_hours || 0,
+      };
     },
-    staleTime: 60 * 1000,      // 60 seconds
-    refetchInterval: 5 * 60 * 1000, // Poll every 5 minutes (Story 9.6 requirement)
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
   });
 }
 
