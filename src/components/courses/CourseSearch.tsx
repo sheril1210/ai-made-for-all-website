@@ -39,13 +39,13 @@ export function CourseSearch() {
     return (
         <div className="flex gap-2 w-full max-w-2xl mx-auto">
             <div className="relative flex-1 group">
-                <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" />
+                <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 group-focus-within:text-indigo-600 transition-colors" aria-hidden="true" />
                 <Input
                     type="text"
                     placeholder="Search courses by title or description..."
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
-                    className="h-14 pl-12 rounded-2xl border-2 border-slate-200 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 bg-white font-bold text-slate-700 transition-all placeholder:text-slate-400 placeholder:font-medium"
+                    className="h-14 pl-12 rounded-2xl border-2 border-slate-200 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 bg-white font-bold text-slate-700 transition-all placeholder:text-slate-500 placeholder:font-medium"
                     aria-label="Search courses"
                 />
             </div>

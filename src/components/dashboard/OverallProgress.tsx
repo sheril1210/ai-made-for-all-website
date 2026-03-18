@@ -127,23 +127,25 @@ export function OverallProgress({ userId }: { userId: string }) {
             <CardContent className="p-6 relative z-10">
                 <div className="flex items-center justify-between mb-6">
                     <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                        <Trophy className="w-5 h-5 text-amber-500" />
+                        <Trophy className="w-5 h-5 text-amber-500" aria-hidden="true" />
                         Overall Statistics
                     </h3>
                     <div className="flex gap-4">
                         <Link
                             href="/my-learning/analytics"
                             className="text-xs font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest flex items-center gap-1 group"
+                            aria-label="View learning analytics"
                         >
                             Analytics
-                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                         </Link>
                         <Link
                             href="/my-learning/certificates"
                             className="text-xs font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest flex items-center gap-1 group"
+                            aria-label="View certificates"
                         >
                             Certificates
-                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" />
+                            <ArrowRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                         </Link>
                     </div>
                 </div>
@@ -164,14 +166,14 @@ export function OverallProgress({ userId }: { userId: string }) {
                     <div className="flex-1 space-y-5 w-full">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
+                                <div className="p-2 rounded-lg bg-blue-50 text-blue-600" aria-hidden="true">
                                     <BookOpen size={18} />
                                 </div>
                                 <div>
-                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Modules</div>
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-600">Modules</div>
                                     <div className="font-bold text-slate-900">
                                         <span className="text-blue-600">{stats.totalModulesCompleted}</span>
-                                        <span className="text-slate-400 mx-1">/</span>
+                                        <span className="text-slate-600 mx-1">/</span>
                                         {stats.totalModulesTotal} completed
                                     </div>
                                 </div>
@@ -180,11 +182,11 @@ export function OverallProgress({ userId }: { userId: string }) {
 
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-purple-50 text-purple-600">
+                                <div className="p-2 rounded-lg bg-purple-50 text-purple-600" aria-hidden="true">
                                     <Clock size={18} />
                                 </div>
                                 <div>
-                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Time Spent</div>
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-600">Time Spent</div>
                                     <div className="font-bold text-slate-900">{hours} hours learning</div>
                                 </div>
                             </div>
@@ -192,11 +194,11 @@ export function OverallProgress({ userId }: { userId: string }) {
 
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                                <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600" aria-hidden="true">
                                     <Star size={18} />
                                 </div>
                                 <div>
-                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Current Stage</div>
+                                    <div className="text-xs font-bold uppercase tracking-wider text-slate-600">Current Stage</div>
                                     <div className="font-bold text-slate-900">{stageInfo.label} {stageInfo.emoji}</div>
                                 </div>
                             </div>

@@ -4,7 +4,14 @@
       "url": [
         "http://localhost:3000/",
         "http://localhost:3000/courses",
-        "http://localhost:3000/dashboard"
+        "http://localhost:3000/dashboard",
+        "http://localhost:3000/parent",
+        "http://localhost:3000/teacher",
+        "http://localhost:3000/profile",
+        "http://localhost:3000/settings",
+        "http://localhost:3000/login",
+        "http://localhost:3000/signup",
+        "http://localhost:3000/accessibility"
       ],
       "numberOfRuns": 3
     },

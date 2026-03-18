@@ -57,11 +57,11 @@ export function Navbar() {
                 {/* Logo Section */}
                 <Link href="/dashboard" className="flex items-center gap-3 group transition-transform hover:scale-[1.02]">
                     <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-200">
-                        <Shield className="w-6 h-6 text-white" />
+                        <Shield className="w-6 h-6 text-white" aria-hidden="true" />
                     </div>
                     <div className="hidden sm:block">
                         <h1 className="text-xl font-black text-slate-900 tracking-tight leading-none">AI MADE FOR ALL</h1>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Education Journey</p>
+                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Education Journey</p>
                     </div>
                 </Link>
 
@@ -92,12 +92,15 @@ export function Navbar() {
                     ) : profile ? (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <button className="flex items-center gap-3 p-1 pr-3 hover:bg-slate-50 rounded-2xl transition-all group border border-transparent hover:border-slate-100 outline-none">
+                        <button 
+                                    className="flex items-center gap-3 p-1 pr-3 hover:bg-slate-50 rounded-2xl transition-all group border border-transparent hover:border-slate-100 outline-none"
+                                    aria-label="User profile and account settings"
+                                >
                                     <div className="w-10 h-10 rounded-xl bg-indigo-50 border-2 border-indigo-100 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-95 shadow-sm">
                                         {profile.avatarUrl ? (
-                                            <img src={profile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                                            <img src={profile.avatarUrl} alt={`${profile.name}'s profile picture`} className="w-full h-full object-cover" />
                                         ) : (
-                                            <User className="w-5 h-5 text-indigo-500" />
+                                            <User className="w-5 h-5 text-indigo-500" aria-hidden="true" />
                                         )}
                                     </div>
                                     <div className="hidden sm:block text-left">
@@ -108,7 +111,7 @@ export function Navbar() {
                                             </span>
                                         </div>
                                     </div>
-                                    <ChevronDown className="w-4 h-4 text-slate-300 transition-transform group-hover:translate-y-0.5 hidden sm:block" />
+                                    <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-hover:translate-y-0.5 hidden sm:block" aria-hidden="true" />
                                 </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56">
@@ -173,8 +176,9 @@ export function Navbar() {
                     <button
                         className="md:hidden p-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
                         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                        aria-label={isMobileMenuOpen ? "Close main menu" : "Open main menu"}
                     >
-                        {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                        {isMobileMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
                     </button>
                 </div>
             </div>

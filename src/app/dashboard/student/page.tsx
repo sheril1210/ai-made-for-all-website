@@ -44,6 +44,13 @@ export default function StudentDashboard() {
 
     return (
         <div className="min-h-screen bg-[#F8FAFF]">
+            {/* Accessibility: Skip to Content */}
+            <a 
+                href="#main-content" 
+                className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-6 focus:py-3 focus:bg-indigo-600 focus:text-white focus:rounded-2xl focus:font-black focus:uppercase focus:tracking-widest focus:shadow-2xl focus:shadow-indigo-500/50"
+            >
+                Skip to Main Content
+            </a>
             <Navbar />
 
             {/* Celebration Modal */}
@@ -67,19 +74,20 @@ export default function StudentDashboard() {
                 />
             )}
 
-            <main className="max-w-7xl mx-auto py-12 px-6">
+            <main id="main-content" className="max-w-7xl mx-auto py-12 px-6" tabIndex={-1}>
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
                     <div>
                         <h1 className="text-4xl font-black text-slate-900 mb-2">My Learning Dashboard</h1>
-                        <p className="text-slate-500 font-medium text-lg">Continue your journey and track your progress.</p>
+                        <p className="text-slate-600 font-medium text-lg">Continue your journey and track your progress.</p>
                     </div>
                     <Button 
                         onClick={() => router.push('/my-learning/analytics')}
                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-12 px-6 rounded-xl shadow-lg shadow-indigo-200 flex items-center gap-2 group transition-all"
+                        aria-label="View learning analytics and progress"
                     >
-                        <TrendingUp className="w-5 h-5" />
+                        <TrendingUp className="w-5 h-5" aria-hidden="true" />
                         View Analytics
-                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                        <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
                     </Button>
                 </div>
 
@@ -99,7 +107,7 @@ export default function StudentDashboard() {
                         <Card className="border-none shadow-xl shadow-slate-200/50 bg-white">
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
-                                    <Clock className="w-5 h-5 text-indigo-600" />
+                                    <Clock className="w-5 h-5 text-indigo-600" aria-hidden="true" />
                                     <span className="text-lg font-black text-slate-900">Recent Activity</span>
                                 </CardTitle>
                             </CardHeader>
@@ -110,7 +118,7 @@ export default function StudentDashboard() {
                                             <div className="w-2 h-2 bg-indigo-600 rounded-full mt-2" />
                                             <div>
                                                 <p className="text-sm font-bold text-slate-900">Completed "Prompt Basics"</p>
-                                                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">2 hours ago</p>
+                                                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">2 hours ago</p>
                                             </div>
                                         </div>
                                     ))}
@@ -132,14 +140,16 @@ export default function StudentDashboard() {
 
 
                 {/* My Courses Section */}
-                <div className="mb-12">
+                <section className="mb-12" aria-labelledby="my-courses-heading">
+                    <h2 id="my-courses-heading" className="text-2xl font-black text-slate-900 mb-6">My Enrolled Courses</h2>
                     <MyCoursesList userId={userId} />
-                </div>
+                </section>
 
                 {/* Shared Courses Section */}
-                <div className="mb-12">
+                <section className="mb-12" aria-labelledby="shared-courses-heading">
+                    <h2 id="shared-courses-heading" className="text-2xl font-black text-slate-900 mb-6">Shared with Me</h2>
                     <SharedCoursesList userId={userId} />
-                </div>
+                </section>
 
 
             </main>

@@ -114,13 +114,13 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
     }
 
     return (
-        <div className="space-y-8">
+        <section className="space-y-8" aria-labelledby="my-learning-path-heading">
             <div className="flex justify-between items-center px-2">
                 <div>
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">My Learning Path</h2>
-                    <p className="text-sm text-slate-500 font-medium mt-1">Courses you're currently mastering</p>
+                    <h2 id="my-learning-path-heading" className="text-2xl font-black text-slate-900 tracking-tight uppercase">My Learning Path</h2>
+                    <p className="text-sm text-slate-600 font-medium mt-1">Courses you're currently mastering</p>
                 </div>
-                <div className="hidden sm:block h-px flex-1 mx-8 bg-slate-100 italic opacity-50" />
+                <div className="hidden sm:block h-px flex-1 mx-8 bg-slate-100 italic opacity-50" aria-hidden="true" />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
@@ -129,6 +129,14 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                         key={enrollment.course_id}
                         className="group cursor-pointer hover:shadow-[0_20px_50px_rgba(79,70,229,0.1)] hover:-translate-y-2 transition-all duration-500 border-none shadow-xl shadow-slate-200/40 bg-white/80 backdrop-blur-sm overflow-hidden flex flex-col rounded-[2rem]"
                         onClick={() => router.push(`/courses/${enrollment.courses.slug}`)}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open course: ${enrollment.courses?.title || 'Unknown Course'}`}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                router.push(`/courses/${enrollment.courses.slug}`);
+                            }
+                        }}
                     >
                         <div className="h-48 relative overflow-hidden">
                             {enrollment.courses?.thumbnail_url ? (
@@ -139,7 +147,7 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                 />
                             ) : (
                                 <div className="flex h-full items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-300">
-                                    <BookOpen className="h-14 w-14" />
+                                    <BookOpen className="h-14 w-14" aria-hidden="true" />
                                 </div>
                             )}
 
@@ -183,10 +191,10 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                         </div>
 
                         <CardContent className="p-6 flex-1 flex flex-col bg-gradient-to-b from-white to-slate-50/50">
-                            <h4 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight group-hover:text-indigo-600 transition-colors uppercase tracking-tight">
+                            <h3 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight group-hover:text-indigo-600 transition-colors uppercase tracking-tight">
                                 {enrollment.courses?.title || 'Unknown Course'}
-                            </h4>
-                            <p className="text-xs text-slate-500 font-bold mb-6 line-clamp-2 flex-1 italic leading-relaxed">
+                            </h3>
+                            <p className="text-xs text-slate-600 font-bold mb-6 line-clamp-2 flex-1 italic leading-relaxed">
                                 {enrollment.courses?.description ? stripHtml(enrollment.courses.description) : 'No description available'}
                             </p>
 
@@ -205,7 +213,7 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                     }}
                                 >
                                     {enrollment.status === 'completed' ? 'Review Content' : 'Continue Path'}
-                                    {enrollment.status !== 'completed' && <ArrowRight className="ml-2 h-3 w-3" />}
+                                    {enrollment.status !== 'completed' && <ArrowRight className="ml-2 h-3 w-3" aria-hidden="true" />}
                                 </Button>
 
                                 {enrollment.status === 'completed' && (
@@ -227,10 +235,10 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                                                 onClick={(e) => handleGenerateCertificate(e, enrollment.course_id, enrollment.courses.title)}
                                             >
                                                 {isGenerating === enrollment.course_id ? (
-                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                                                 ) : (
                                                     <>
-                                                        <Award className="mr-2 h-5 w-5" strokeWidth={3} fill="currentColor" />
+                                                        <Award className="mr-2 h-5 w-5" strokeWidth={3} fill="currentColor" aria-hidden="true" />
                                                         Get Certificate
                                                     </>
                                                 )}
@@ -252,6 +260,6 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                     </Card>
                 ))}
             </div>
-        </div>
+        </section>
     );
 }

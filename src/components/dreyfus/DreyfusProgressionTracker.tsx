@@ -34,8 +34,8 @@ export function DreyfusProgressionTracker() {
     return (
       <div className="flex items-center justify-center p-8">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4" />
-          <p className="text-gray-600">Loading your progress...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-500 mx-auto mb-4" aria-hidden="true" />
+          <p className="text-gray-700">Loading your progress...</p>
         </div>
       </div>
     )
@@ -60,10 +60,10 @@ export function DreyfusProgressionTracker() {
 
   return (
     <>
-      <div className="space-y-8">
+      <section className="space-y-8" aria-labelledby="learning-journey-heading">
         {/* Main progression section */}
         <div className="bg-white rounded-lg border border-gray-200 p-8 shadow-sm">
-          <h2 className="text-2xl font-bold text-gray-900 mb-8">
+          <h2 id="learning-journey-heading" className="text-2xl font-bold text-gray-900 mb-8">
             Your Learning Journey
           </h2>
 
@@ -113,17 +113,17 @@ export function DreyfusProgressionTracker() {
         </div>
 
         {/* Stage requirements cards */}
-        <div className="bg-white rounded-lg border border-gray-200 p-8 shadow-sm">
-          <h3 className="text-xl font-bold text-gray-900 mb-6">
+        <section className="bg-white rounded-lg border border-gray-200 p-8 shadow-sm" aria-labelledby="stage-requirements-heading">
+          <h2 id="stage-requirements-heading" className="text-xl font-bold text-gray-900 mb-6">
             Stage Requirements
-          </h3>
+          </h2>
           <StageRequirementCards
             currentStage={progression.current_stage}
             stageRequirements={stageRequirements}
             metrics={metrics}
           />
-        </div>
-      </div>
+        </section>
+      </section>
 
       {/* Level up celebration modal */}
       {showCelebration && progression.current_stage !== previousStage && (

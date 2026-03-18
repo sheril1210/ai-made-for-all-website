@@ -98,21 +98,21 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
     return (
         <div className="space-y-16 mt-12 pb-24">
             {Object.keys(groupedByTeacher).map((teacherName) => (
-                <div key={teacherName} className="space-y-8 bg-white border-4 border-indigo-600 p-10 rounded-[3rem] shadow-2xl relative overflow-hidden">
+                <section key={teacherName} className="space-y-8 bg-white border-4 border-indigo-600 p-10 rounded-[3rem] shadow-2xl relative overflow-hidden" aria-labelledby={`shared-by-${teacherName.toLowerCase().replace(/\s+/g, '-')}`}>
                     {/* Visual accent */}
-                    <div className="absolute top-0 left-0 w-full h-2 bg-indigo-600" />
+                    <div className="absolute top-0 left-0 w-full h-2 bg-indigo-600" aria-hidden="true" />
                     
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                         <div className="flex items-center gap-6">
                             <div className="p-4 bg-indigo-600 rounded-3xl shadow-xl shadow-indigo-200 ring-8 ring-indigo-50">
-                                <User className="w-8 h-8 text-white" />
+                                <User className="w-8 h-8 text-white" aria-hidden="true" />
                             </div>
                             <div>
-                                <h2 className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
+                                <h2 id={`shared-by-${teacherName.toLowerCase().replace(/\s+/g, '-')}`} className="text-3xl font-black text-slate-900 tracking-tighter uppercase leading-none">
                                     Courses Shared by <span className="text-indigo-600">{teacherName}</span>
                                 </h2>
-                                <p className="text-base text-slate-500 font-bold mt-2 flex items-center gap-2">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                <p className="text-base text-slate-600 font-bold mt-2 flex items-center gap-2">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" aria-hidden="true" />
                                     Instructor Recommended Content
                                 </p>
                             </div>
@@ -136,7 +136,7 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
                                         />
                                     ) : (
                                         <div className="flex h-full items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-200">
-                                            <BookOpen className="h-12 w-12" />
+                                            <BookOpen className="h-12 w-12" aria-hidden="true" />
                                         </div>
                                     )}
 
@@ -149,10 +149,10 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
                                 </div>
 
                                 <CardContent className="p-6 flex-1 flex flex-col bg-gradient-to-b from-white to-slate-50/50">
-                                    <h4 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight uppercase tracking-tight">
+                                    <h3 className="font-black text-slate-900 text-lg mb-2 line-clamp-1 leading-tight uppercase tracking-tight">
                                         {sc.courses?.title}
-                                    </h4>
-                                    <p className="text-xs text-slate-500 font-bold mb-6 line-clamp-2 italic leading-relaxed">
+                                    </h3>
+                                    <p className="text-xs text-slate-600 font-bold mb-6 line-clamp-2 italic leading-relaxed">
                                         {sc.courses?.description ? stripHtml(sc.courses.description) : 'Recommended for your class.'}
                                     </p>
 
@@ -174,15 +174,15 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
                                         }}
                                     >
                                         {enrollMutation.isPending && enrollMutation.variables === sc.course_id ? (
-                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                                         ) : sc.isEnrolled ? (
                                             <>
-                                                <CheckCircle2 className="mr-2 h-4 w-4" />
+                                                <CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />
                                                 Continue Journey
                                             </>
                                         ) : (
                                             <>
-                                                <PlusCircle className="mr-2 h-4 w-4" />
+                                                <PlusCircle className="mr-2 h-4 w-4" aria-hidden="true" />
                                                 Enroll Now
                                             </>
                                         )}
@@ -191,7 +191,7 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
                             </Card>
                         ))}
                     </div>
-                </div>
+                </section>
             ))}
         </div>
     );

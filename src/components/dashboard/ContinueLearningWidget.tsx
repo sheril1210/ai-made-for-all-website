@@ -62,25 +62,36 @@ export function ContinueLearningWidget({ userId, className }: ContinueLearningWi
         <div className="flex flex-col md:flex-row md:items-center gap-8">
 
           {/* Thumbnail / Visual */}
-          <div className="flex-shrink-0 relative group cursor-pointer" onClick={() => router.push(`/courses/${node.courseSlug}/modules/${node.moduleSlug}`)}>
+          <div 
+            className="flex-shrink-0 relative group cursor-pointer" 
+            onClick={() => router.push(`/courses/${node.courseSlug}/modules/${node.moduleSlug}`)}
+            role="button"
+            tabIndex={0}
+            aria-label={`Continue learning ${node.courseTitle}: ${node.moduleTitle}`}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                router.push(`/courses/${node.courseSlug}/modules/${node.moduleSlug}`);
+              }
+            }}
+          >
             <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
             <div className="relative h-40 w-60 overflow-hidden rounded-xl bg-slate-800 ring-1 ring-white/10">
               {node.thumbnailUrl ? (
                 <img
                   src={node.thumbnailUrl}
-                  alt={node.courseTitle}
+                  alt={`Preview for ${node.courseTitle}`}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center bg-slate-800">
-                  <BookOpen className="h-12 w-12 text-slate-600" />
+                  <BookOpen className="h-12 w-12 text-slate-600" aria-hidden="true" />
                 </div>
               )}
 
               {/* Overlay Play Button */}
               <div className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity">
                 <div className="rounded-full bg-white/20 p-3 backdrop-blur-sm">
-                  <ArrowRight className="w-6 h-6 text-white" />
+                  <ArrowRight className="w-6 h-6 text-white" aria-hidden="true" />
                 </div>
               </div>
             </div>
@@ -90,7 +101,7 @@ export function ContinueLearningWidget({ userId, className }: ContinueLearningWi
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 mb-3">
               {node.progress >= 100 ? (
-                <span className="inline-flex items-center rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 ring-1 ring-inset ring-emerald-500/30 uppercase tracking-wider">
+                <span className="inline-flex items-center rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-400 ring-1 ring-inset ring-emerald-500/30 uppercase tracking-wider">
                   Course Completed
                 </span>
               ) : (
@@ -99,7 +110,7 @@ export function ContinueLearningWidget({ userId, className }: ContinueLearningWi
                 </span>
               )}
 
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+              <span className="text-xs font-bold text-slate-300 uppercase tracking-widest">
                 {node.progress >= 100
                   ? `${node.totalModules} Modules`
                   : `Module ${node.completedModules + 1} of ${node.totalModules}`
@@ -152,7 +163,7 @@ export function ContinueLearningWidget({ userId, className }: ContinueLearningWi
               )}
             >
               {node.progress >= 100 ? "Explore Courses" : "Continue Module"}
-              <ArrowRight className="ml-2 h-5 w-5" />
+              <ArrowRight className="ml-2 h-5 w-5" aria-hidden="true" />
             </Button>
           </div>
 

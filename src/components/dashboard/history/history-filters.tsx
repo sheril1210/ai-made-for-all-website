@@ -72,7 +72,10 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
     return (
         <div className="flex flex-wrap gap-3">
             <Select value={sortBy} onValueChange={handleSortChange}>
-                <SelectTrigger className="w-[140px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500">
+                <SelectTrigger 
+                    className="w-[140px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500"
+                    aria-label="Sort activity by"
+                >
                     <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
                 <SelectContent>
@@ -82,7 +85,10 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
             </Select>
 
             <Select value={dateRange} onValueChange={handleDateRangeChange}>
-                <SelectTrigger className="w-[140px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500">
+                <SelectTrigger 
+                    className="w-[140px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500"
+                    aria-label="Filter by date range"
+                >
                     <SelectValue placeholder="Date" />
                 </SelectTrigger>
                 <SelectContent>
@@ -94,7 +100,10 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
             </Select>
 
             <Select value={activityType} onValueChange={handleActivityTypeChange}>
-                <SelectTrigger className="w-[150px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500">
+                <SelectTrigger 
+                    className="w-[150px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500"
+                    aria-label="Filter by activity type"
+                >
                     <SelectValue placeholder="Type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -107,7 +116,10 @@ export function HistoryFilters({ courses }: HistoryFiltersProps) {
             </Select>
 
             <Select value={courseId} onValueChange={handleCourseChange}>
-                <SelectTrigger className="w-[180px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500">
+                <SelectTrigger 
+                    className="w-[180px] h-10 rounded-xl border-slate-200 bg-slate-50 text-slate-700 font-bold text-xs uppercase tracking-wide focus:ring-indigo-500"
+                    aria-label="Filter by course"
+                >
                     <SelectValue placeholder="Course" />
                 </SelectTrigger>
                 <SelectContent>

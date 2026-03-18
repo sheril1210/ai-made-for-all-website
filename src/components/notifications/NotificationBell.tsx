@@ -132,8 +132,16 @@ export function NotificationBell() {
                   <li
                     key={notification.id}
                     onClick={() => handleNotificationClick(notification)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Notification: ${notification.title}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        handleNotificationClick(notification);
+                      }
+                    }}
                     className={cn(
-                      'px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-l-4',
+                      'px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors border-l-4 focus:outline-none focus:bg-gray-50',
                       !notification.read ? 'bg-indigo-50/50 border-indigo-600' : 'bg-transparent border-transparent'
                     )}
                   >
@@ -142,13 +150,13 @@ export function NotificationBell() {
                         "mt-1 p-2 rounded-full",
                         !notification.read ? (
                           notification.type === 'certificate_earned' ? "bg-amber-100 text-amber-600" : 
-                          (notification.type === 'assessment_graded' || notification.type === 'assessment_result') ? "bg-emerald-100 text-emerald-600" :
+                          (notification.type === 'assessment_graded' || notification.type === 'course_completed') ? "bg-emerald-100 text-emerald-600" :
                           "bg-indigo-100 text-indigo-600"
                         ) : "bg-gray-100 text-gray-500"
                       )}>
-                        {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" /> : 
-                         (notification.type === 'assessment_graded' || notification.type === 'assessment_result') ? <Check className="w-4 h-4" /> :
-                         <Bell className="w-4 h-4" />}
+                        {notification.type === 'certificate_earned' ? <Award className="w-4 h-4" aria-hidden="true" /> : 
+                         (notification.type === 'assessment_graded') ? <Check className="w-4 h-4" aria-hidden="true" /> :
+                         <Bell className="w-4 h-4" aria-hidden="true" />}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start">
@@ -163,17 +171,17 @@ export function NotificationBell() {
                           )}
                         </div>
                         {notification.message && (
-                          <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                          <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">
                             {notification.message}
                           </p>
                         )}
                         <div className="flex justify-between items-center mt-2">
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                             {formatRelativeTime(notification.created_at)}
                           </p>
-                          {notification.type === 'certificate_earned' && (
+                           {notification.type === 'certificate_earned' && (
                             <span className="text-[10px] font-bold text-indigo-600 flex items-center gap-1 hover:underline">
-                              View Certificate <ExternalLink className="w-3 h-3" />
+                              View Certificate <ExternalLink className="w-3 h-3" aria-hidden="true" />
                             </span>
                           )}
                         </div>
@@ -183,7 +191,7 @@ export function NotificationBell() {
                 ))}
               </ul>
             ) : (
-              <div className="px-4 py-8 text-center text-gray-500">
+              <div className="px-4 py-8 text-center text-slate-600">
                 <p className="text-sm">No notifications yet</p>
               </div>
             )}

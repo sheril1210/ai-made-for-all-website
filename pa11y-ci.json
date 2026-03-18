@@ -1,7 +1,7 @@
 {
   "defaults": {
     "standard": "WCAG2AA",
-    "timeout": 10000,
+    "timeout": 15000,
     "chromeLaunchConfig": {
       "args": ["--no-sandbox", "--disable-setuid-sandbox"]
     }
@@ -10,9 +10,20 @@
     "http://localhost:3000/",
     "http://localhost:3000/courses",
     "http://localhost:3000/dashboard",
-    "http://localhost:3000/assessments/sample",
+    "http://localhost:3000/parent",
+    "http://localhost:3000/teacher",
+    "http://localhost:3000/admin",
     "http://localhost:3000/profile",
-    "http://localhost:3000/settings/accessibility",
-    "http://localhost:3000/accessibility"
+    "http://localhost:3000/settings",
+    "http://localhost:3000/settings/notifications",
+    "http://localhost:3000/login",
+    "http://localhost:3000/signup",
+    "http://localhost:3000/reset-password",
+    "http://localhost:3000/notifications",
+    "http://localhost:3000/accessibility",
+    "http://localhost:3000/courses/intro-to-ai-ethics",
+    "http://localhost:3000/courses/intro-to-ai-ethics/modules/intro-1",
+    "http://localhost:3000/courses/intro-to-ai-ethics/assessments/pre-assessment"
   ]
 }
+
