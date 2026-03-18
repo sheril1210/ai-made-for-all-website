@@ -30,7 +30,9 @@ export default function RootLayout({
         <QueryProvider>
           <AuthProvider>
             <AccessibilityProvider>
-              {children}
+              <main id="main-content">
+                {children}
+              </main>
               <Toaster richColors closeButton position="top-center" />
             </AccessibilityProvider>
           </AuthProvider>
