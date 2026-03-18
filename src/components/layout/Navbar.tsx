@@ -60,7 +60,7 @@ export function Navbar() {
                         <Shield className="w-6 h-6 text-white" aria-hidden="true" />
                     </div>
                     <div className="hidden sm:block">
-                        <h1 className="text-xl font-black text-slate-900 tracking-tight leading-none">AI MADE FOR ALL</h1>
+                        <p className="text-xl font-black text-slate-900 tracking-tight leading-none">AI MADE FOR ALL</p>
                         <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Education Journey</p>
                     </div>
                 </Link>

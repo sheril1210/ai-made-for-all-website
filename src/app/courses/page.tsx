@@ -170,10 +170,10 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
         <div className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 relative z-10">
           <Link
             href="/dashboard/student"
-            className="inline-flex items-center gap-3 text-xs font-black uppercase tracking-widest text-slate-500 hover:text-indigo-600 transition-all group"
+            className="inline-flex items-center gap-3 text-xs font-black uppercase tracking-widest text-slate-600 hover:text-indigo-600 transition-all group"
           >
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-100 group-hover:border-indigo-200 group-hover:bg-indigo-50 transition-all">
-              <ChevronLeft size={18} />
+              <ChevronLeft size={18} aria-hidden="true" />
             </div>
             Back to Dashboard
           </Link>
@@ -187,7 +187,7 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
             <h1 className="text-5xl font-black tracking-tighter text-slate-900 sm:text-7xl mb-6">
               Explore AI <span className="italic text-indigo-600">Courses</span>
             </h1>
-            <p className="max-w-2xl mx-auto text-lg text-slate-500 font-medium leading-relaxed">
+            <p className="max-w-2xl mx-auto text-lg text-slate-600 font-medium leading-relaxed">
               Discover cutting-edge courses designed to elevate your AI knowledge.
               From fundamental concepts to professional expertise, master the future today.
             </p>
@@ -203,7 +203,7 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
           </div>
 
           <div className="flex items-center justify-between mb-8 px-2">
-            <h2 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <h2 className="text-[10px] font-black uppercase tracking-widest text-slate-600">
               {totalCount} premium courses found
               {searchParams.search && (
                 <span className="text-indigo-600 ml-1">for "{searchParams.search}"</span>
@@ -221,10 +221,10 @@ export default async function CourseCatalogPage({ searchParams }: PageProps) {
             {courses.length === 0 ? (
               <div className="mt-12 rounded-[2rem] border-4 border-dashed border-slate-100 bg-white/50 p-20 text-center animate-fade-up">
                 <div className="w-20 h-20 bg-slate-100 rounded-3xl mx-auto mb-6 flex items-center justify-center">
-                  <Search size={32} className="text-slate-300" />
+                  <Search size={32} className="text-slate-400" aria-hidden="true" />
                 </div>
                 <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">No courses found</h3>
-                <p className="mt-4 text-slate-500 font-medium max-w-xs mx-auto italic">
+                <p className="mt-4 text-slate-600 font-medium max-w-xs mx-auto italic">
                   Try adjusting your filters or search terms to find what you're looking for.
                 </p>
               </div>

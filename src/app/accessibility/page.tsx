@@ -56,7 +56,7 @@ export default function AccessibilityStatementPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Keyboard Navigation</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -66,7 +66,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Screen Reader Support</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -76,7 +76,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Video Captions</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -86,7 +86,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">High Contrast Mode</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -96,7 +96,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Dyslexia-Friendly</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -106,7 +106,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Touch Target Sizing</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -116,7 +116,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Reduced Motion</h3>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -126,7 +126,7 @@ export default function AccessibilityStatementPage() {
 
           <div className="p-4 bg-muted rounded">
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-green-600 font-bold">✓</span>
+              <span className="text-green-700 font-bold" aria-hidden="true">✓</span>
               <h3 className="font-semibold">Form Accessibility</h3>
             </div>
             <p className="text-sm text-muted-foreground">
