@@ -335,37 +335,57 @@ export function ModuleContent({
                                         markSupplementaryViewed({ moduleId: module.id, courseId });
                                         setSupplementaryCompleted(true);
 
-                                        // Strategy: Open window immediately before any async call to bypass popup blockers
+                                        // Strategy: Open window immediately to bypass popup blockers
                                         const newWindow = window.open('', '_blank');
                                         if (newWindow) {
                                             newWindow.document.write(`
-                                                <div style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column;">
-                                                    <div style="border: 4px solid #f3f3f3; border-top: 4px solid #4f46e5; border-radius: 50%; width: 24px; height: 24px; animation: spin 2s linear infinite;"></div>
-                                                    <p style="color: #4b5563; font-size: 14px; margin-top: 16px;">Preparing your secure document...</p>
+                                                <div style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; background: #f9fafb;">
+                                                    <div style="border: 4px solid #e5e7eb; border-top: 4px solid #4f46e5; border-radius: 50%; width: 32px; height: 32px; animation: spin 1s linear infinite;"></div>
+                                                    <p style="color: #4b5563; font-size: 14px; font-weight: 500; margin-top: 20px;">Fetching your document...</p>
                                                     <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
                                                 </div>
                                             `);
                                         }
 
-                                        // Handle signed URL download
                                         try {
+                                            // Get signed URL WITHOUT forced download to allow inline viewing (e.g. PDFs)
                                             const { data, error } = await supabase.storage
                                                 .from('course-documents')
                                                 .createSignedUrl(file.file_url, 3600);
 
                                             if (error) throw error;
-                                            if (!data?.signedUrl) throw new Error('Signed URL generation failed');
+                                            if (!data?.signedUrl) throw new Error('Could not generate secure link');
 
-                                            // Redirect the already opened window to our new URL
                                             if (newWindow) {
-                                                newWindow.location.assign(data.signedUrl);
+                                                // Redirect the prepared tab
+                                                newWindow.location.href = data.signedUrl;
+
+                                                // If it's a download-only file, the tab will stay on about:blank with our spinner.
+                                                // We add a timer to show a "success" message so the user knows it worked.
+                                                setTimeout(() => {
+                                                    try {
+                                                        // If we can still access the window and it hasn't navigated away
+                                                        if (newWindow.location.href.includes('about:blank')) {
+                                                            newWindow.document.body.innerHTML = `
+                                                                <div style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column; background: #f0fdf4;">
+                                                                    <div style="color: #16a34a; font-size: 48px; margin-bottom: 16px;">✓</div>
+                                                                    <h3 style="color: #166534; margin: 0;">File Ready!</h3>
+                                                                    <p style="color: #15803d; font-size: 14px; margin-top: 8px;">Your document is downloading. You can close this tab.</p>
+                                                                    <button onclick="window.close()" style="margin-top: 24px; padding: 8px 16px; background: #16a34a; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600;">Close Tab</button>
+                                                                </div>
+                                                            `;
+                                                        }
+                                                    } catch (e) {
+                                                        // CORS error here means it successfully navigated to the document, which is what we want
+                                                    }
+                                                }, 3000);
                                             } else {
-                                                // Fallback if pre-opened window was blocked or closed
-                                                window.open(data.signedUrl, '_blank');
+                                                // Absolute fallback if window.open was blocked initially
+                                                window.location.href = data.signedUrl;
                                             }
                                         } catch (error) {
-                                            console.error('Download error:', error);
-                                            toast.error(`Download Failed: ${error instanceof Error ? error.message : 'Check your connection'}`);
+                                            console.error('File access error:', error);
+                                            toast.error(`Error: ${error instanceof Error ? error.message : 'Access denied'}`);
                                             if (newWindow) newWindow.close();
                                         }
                                     }}
