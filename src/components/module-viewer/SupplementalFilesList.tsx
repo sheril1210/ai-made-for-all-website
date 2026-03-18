@@ -25,6 +25,13 @@ export function SupplementalFilesList({ files, moduleId, courseId }: Supplementa
     const handleDownload = async (file: ModuleFile) => {
         // Mark as viewed immediately when clicked
         markSupplementaryViewed({ moduleId, courseId })
+
+        // Strategy: Open window immediately before any async call to bypass popup blockers
+        const newWindow = window.open('', '_blank');
+        if (newWindow) {
+            newWindow.document.write('<p>Preparing your resource document...</p>');
+        }
+
         try {
             const { data, error } = await supabase.storage
                 .from('course-documents')
@@ -33,15 +40,14 @@ export function SupplementalFilesList({ files, moduleId, courseId }: Supplementa
             if (error) throw error
             if (!data?.signedUrl) throw new Error('Failed to generate download URL')
 
-            // Trigger download
-            const link = document.createElement('a')
-            link.href = data.signedUrl
-            link.download = file.file_name
-            document.body.appendChild(link)
-            link.click()
-            document.body.removeChild(link)
+            if (newWindow) {
+                newWindow.location.assign(data.signedUrl);
+            } else {
+                window.open(data.signedUrl, '_blank');
+            }
         } catch (error) {
             console.error('Download error:', error)
+            if (newWindow) newWindow.close();
             alert('Failed to download file: ' + (error instanceof Error ? error.message : 'Unknown error'))
         }
     }

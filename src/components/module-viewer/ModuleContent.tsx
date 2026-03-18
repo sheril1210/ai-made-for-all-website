@@ -335,6 +335,18 @@ export function ModuleContent({
                                         markSupplementaryViewed({ moduleId: module.id, courseId });
                                         setSupplementaryCompleted(true);
 
+                                        // Strategy: Open window immediately before any async call to bypass popup blockers
+                                        const newWindow = window.open('', '_blank');
+                                        if (newWindow) {
+                                            newWindow.document.write(`
+                                                <div style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; flex-direction: column;">
+                                                    <div style="border: 4px solid #f3f3f3; border-top: 4px solid #4f46e5; border-radius: 50%; width: 24px; height: 24px; animation: spin 2s linear infinite;"></div>
+                                                    <p style="color: #4b5563; font-size: 14px; margin-top: 16px;">Preparing your secure document...</p>
+                                                    <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
+                                                </div>
+                                            `);
+                                        }
+
                                         // Handle signed URL download
                                         try {
                                             const { data, error } = await supabase.storage
@@ -342,13 +354,19 @@ export function ModuleContent({
                                                 .createSignedUrl(file.file_url, 3600);
 
                                             if (error) throw error;
-                                            if (!data?.signedUrl) throw new Error('Failed to generate download URL');
+                                            if (!data?.signedUrl) throw new Error('Signed URL generation failed');
 
-                                            // Open in new tab which is more reliable for viewing
-                                            window.open(data.signedUrl, '_blank');
+                                            // Redirect the already opened window to our new URL
+                                            if (newWindow) {
+                                                newWindow.location.assign(data.signedUrl);
+                                            } else {
+                                                // Fallback if pre-opened window was blocked or closed
+                                                window.open(data.signedUrl, '_blank');
+                                            }
                                         } catch (error) {
                                             console.error('Download error:', error);
-                                            toast.error('Failed to download file');
+                                            toast.error(`Download Failed: ${error instanceof Error ? error.message : 'Check your connection'}`);
+                                            if (newWindow) newWindow.close();
                                         }
                                     }}
                                     className="flex items-center gap-4 p-4 bg-white rounded-xl border border-slate-200 hover:border-indigo-300 hover:shadow-md transition-all group cursor-pointer"
