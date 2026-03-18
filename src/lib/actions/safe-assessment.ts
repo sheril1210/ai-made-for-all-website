@@ -299,8 +299,9 @@ export async function submitAssessmentAction(
         }
 
         // 6. Update Attempt via ADMIN CLIENT (to set score and passed)
-        let passed: boolean | null = false
         let finalScore: number | null = totalScore
+        let passed: boolean | null = false
+        let passedFinal: boolean | null = false
 
         if (hasManualGrading) {
             // If any question requires manual grading, the whole attempt is pending
@@ -308,16 +309,19 @@ export async function submitAssessmentAction(
             // We can choose to save the partial score or null. 
             // The requirement says: score = NULL (pending teacher review)
             finalScore = null
+            passedFinal = null
         } else {
             // Calculate Percentage Score for Pass/Fail Check
             const scorePercentage = totalPossiblePoints > 0
-                ? (totalScore / totalPossiblePoints) * 100
+                ? Math.round((totalScore / totalPossiblePoints) * 100)
                 : 0
-            passed = scorePercentage >= assessment.passing_score
+            
+            finalScore = scorePercentage
+            passed = finalScore >= assessment.passing_score
+            passedFinal = passed
         }
 
         const finalStatus = hasManualGrading ? 'submitted' : 'graded'
-        const passedFinal = hasManualGrading ? null : (finalScore >= assessment.passing_score)
 
         const { error: submitError } = await adminClient
             .from('student_assessment_attempts')
