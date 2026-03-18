@@ -89,7 +89,7 @@ export function useUpdateNotificationPreferences() {
   return useMutation({
     mutationFn: async ({
       userId,
-      preferences,
+      preferences: { id, created_at, updated_at, ...rest },
     }: {
       userId: string;
       preferences: Partial<NotificationPreferences>;
@@ -99,7 +99,7 @@ export function useUpdateNotificationPreferences() {
         .upsert(
           {
             user_id: userId,
-            ...preferences,
+            ...rest,
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'user_id' }
