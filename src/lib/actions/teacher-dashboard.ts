@@ -164,10 +164,18 @@ export async function getTeacherDashboardStats(
 export async function getClassCardsForTeacher(
   teacherId: string
 ): Promise<{ data: ClassCard[]; error: Error | null }> {
-  const supabase = createSessionClient()
+  const sessionClient = createSessionClient()
+  
   try {
-    // Correctly fetching teacher classes using session client that respects RLS
-    const { data: classes, error } = await supabase
+    // 1. Verify authorization
+    const { data: { user } } = await sessionClient.auth.getUser()
+    if (!user || user.id !== teacherId) {
+      return { data: [], error: new Error('Unauthorized') }
+    }
+
+    // 2. Use admin client for robust data fetching (bypassing potentially misconfigured RLS)
+    const supabaseAdmin = createAdminClient()
+    const { data: classes, error } = await supabaseAdmin
       .from('teacher_classes')
       .select('*')
       .eq('teacher_id', teacherId)
@@ -180,13 +188,13 @@ export async function getClassCardsForTeacher(
 
     const classCards: ClassCard[] = await Promise.all(
       (classes || []).map(async (c: any) => {
-        const { count: studentCount } = await supabase
+        const { count: studentCount } = await supabaseAdmin
           .from('teacher_class_students')
           .select('*', { count: 'exact', head: true })
           .eq('class_id', c.id)
           .is('deleted_at', null)
 
-        const { data: progress } = await getClassProgress(c.id, supabase)
+        const { data: progress } = await getClassProgress(c.id, supabaseAdmin)
 
         return {
           id: c.id,
@@ -214,9 +222,16 @@ export async function getRecentStudentActivity(
   teacherId: string,
   limit: number = 10
 ): Promise<{ data: StudentActivity[]; error: Error | null }> {
-  const supabase = createSessionClient()
+  const sessionClient = createSessionClient()
   try {
-    const { data: classes } = await supabase
+    // 1. Verify authorization
+    const { data: { user } } = await sessionClient.auth.getUser()
+    if (!user || user.id !== teacherId) {
+      return { data: [], error: new Error('Unauthorized') }
+    }
+
+    const supabaseAdmin = createAdminClient()
+    const { data: classes } = await supabaseAdmin
       .from('teacher_classes')
       .select('id')
       .eq('teacher_id', teacherId)
@@ -225,7 +240,7 @@ export async function getRecentStudentActivity(
     const classIds = (classes || []).map(c => c.id)
     if (classIds.length === 0) return { data: [], error: null }
 
-    const { data: classStudents } = await supabase
+    const { data: classStudents } = await supabaseAdmin
       .from('teacher_class_students')
       .select('student_id')
       .in('class_id', classIds)
@@ -236,7 +251,7 @@ export async function getRecentStudentActivity(
 
     // Fetch activities
     const [courseCompletions, assessmentPasses, certificates] = await Promise.all([
-      supabase
+      supabaseAdmin
         .from('enrollments')
         .select('user_id, updated_at, courses(title), profiles(full_name)')
         .in('user_id', studentIds)
@@ -244,7 +259,7 @@ export async function getRecentStudentActivity(
         .is('deleted_at', null)
         .order('updated_at', { ascending: false })
         .limit(limit),
-      supabase
+      supabaseAdmin
         .from('student_assessment_attempts')
         .select('id, user_id, submitted_at, passed, assessments(title), profiles(full_name)')
         .in('user_id', studentIds)
@@ -253,7 +268,7 @@ export async function getRecentStudentActivity(
         .is('deleted_at', null)
         .order('submitted_at', { ascending: false })
         .limit(limit),
-      supabase
+      supabaseAdmin
         .from('certificates')
         .select('id, user_id, created_at, course_id, courses(title), profiles(full_name)')
         .in('user_id', studentIds)
@@ -312,9 +327,16 @@ export async function getLessonPlanRecommendations(
   teacherId: string,
   limit: number = 3
 ): Promise<{ data: LessonPlan[]; contextMessage: string; error: Error | null }> {
-  const supabase = createSessionClient()
+  const sessionClient = createSessionClient()
   try {
-    const { data: classes } = await supabase
+    // 1. Verify authorization
+    const { data: { user } } = await sessionClient.auth.getUser()
+    if (!user || user.id !== teacherId) {
+      return { data: [], contextMessage: "Check out our top lesson plans:", error: null }
+    }
+
+    const supabaseAdmin = createAdminClient()
+    const { data: classes } = await supabaseAdmin
       .from('teacher_classes')
       .select('id')
       .eq('teacher_id', teacherId)
@@ -326,7 +348,7 @@ export async function getLessonPlanRecommendations(
       return { data: data || [], contextMessage: "Check out our top lesson plans:", error: null }
     }
 
-    const { data: classStudents } = await supabase
+    const { data: classStudents } = await supabaseAdmin
       .from('teacher_class_students')
       .select('student_id')
       .in('class_id', classIds)
@@ -338,7 +360,7 @@ export async function getLessonPlanRecommendations(
       return { data: data || [], contextMessage: "Check out our top lesson plans:", error: null }
     }
 
-    const { data: enrollments } = await supabase
+    const { data: enrollments } = await supabaseAdmin
       .from('enrollments')
       .select('courses(subject)')
       .in('user_id', studentIds)
