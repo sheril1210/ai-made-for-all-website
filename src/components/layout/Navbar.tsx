@@ -106,7 +106,7 @@ export function Navbar() {
                                     <div className="hidden sm:block text-left">
                                         <p className="text-xs font-black text-slate-900 leading-none">{profile.name}</p>
                                         <div className="flex items-center gap-1.5 mt-1">
-                                            <span className="text-[9px] font-black text-indigo-600 uppercase tracking-tighter bg-indigo-50 px-1.5 py-0.5 rounded-md">
+                                            <span className="text-[9px] font-black text-indigo-700 uppercase tracking-tighter bg-indigo-50 px-1.5 py-0.5 rounded-md">
                                                 {profile.role}
                                             </span>
                                         </div>

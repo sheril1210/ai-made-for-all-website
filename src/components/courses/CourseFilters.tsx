@@ -81,7 +81,7 @@ export function CourseFilters() {
 
                     <div className="flex flex-wrap items-center gap-4">
                         <div className="w-full sm:w-48 group">
-                            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">Dreyfus Stage</label>
+                            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-slate-500 px-1">Dreyfus Stage</label>
                             <Select
                                 value={searchParams.get('dreyfus') || 'all'}
                                 onValueChange={(v) => handleFilterChange('dreyfus', v)}
@@ -98,7 +98,7 @@ export function CourseFilters() {
                         </div>
 
                         <div className="w-full sm:w-48 group">
-                            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">Age Group</label>
+                            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-slate-500 px-1">Age Group</label>
                             <Select
                                 value={searchParams.get('age') || 'all'}
                                 onValueChange={(v) => handleFilterChange('age', v)}
@@ -115,7 +115,7 @@ export function CourseFilters() {
                         </div>
 
                         <div className="w-full sm:w-48 group">
-                            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">Region</label>
+                            <label className="mb-1.5 block text-[10px] font-black uppercase tracking-widest text-slate-500 px-1">Region</label>
                             <Select
                                 value={searchParams.get('region') || 'all'}
                                 onValueChange={(v) => handleFilterChange('region', v)}
@@ -156,9 +156,9 @@ export function CourseFilters() {
 
             {activeFilters.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3 px-6 py-4 bg-white/30 border-x border-b border-slate-200 rounded-b-3xl">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Active Filters:</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Active Filters:</span>
                     {activeFilters.map((f) => (
-                        <Badge key={f.key} variant="secondary" className="filter-chip gap-2 px-4 py-2 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-full font-black uppercase tracking-widest text-[10px]">
+                        <Badge key={f.key} variant="secondary" className="filter-chip gap-2 px-4 py-2 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-full font-black uppercase tracking-widest text-[10px]">
                             {f.label}
                             <button
                                 onClick={() => handleFilterChange(f.key!, 'all')}

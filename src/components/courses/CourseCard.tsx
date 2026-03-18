@@ -131,14 +131,14 @@ export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCo
 
             <CardHeader className="p-6 pb-2">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-500">
                         <Users size={14} className="text-indigo-400" />
                         <span>{course.enrollment_count.toLocaleString()} enrolled</span>
                     </div>
                     {isLocked && (
                         <Dialog>
                             <DialogTrigger asChild>
-                                <button className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-indigo-600 hover:text-indigo-700 transition-colors bg-indigo-50 px-2 py-1 rounded-md">
+                                <button className="flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-indigo-700 hover:text-indigo-800 transition-colors bg-indigo-50 px-2 py-1 rounded-md">
                                     <Info size={12} />
                                     View Requirements
                                 </button>
@@ -185,7 +185,7 @@ export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCo
                         <Badge
                             key={group}
                             variant="outline"
-                            className="bg-white text-[9px] font-black uppercase tracking-wider border-slate-200 text-slate-400 px-2.5 py-1 rounded-lg"
+                            className="bg-white text-[9px] font-black uppercase tracking-wider border-slate-200 text-slate-500 px-2.5 py-1 rounded-lg"
                         >
                             {group}
                         </Badge>
@@ -201,7 +201,7 @@ export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCo
                         className={cn(
                             "flex-1 h-12 font-black uppercase tracking-widest rounded-xl transition-all shadow-lg",
                             isLocked
-                                ? "bg-slate-200 text-slate-400 shadow-none cursor-not-allowed"
+                                ? "bg-slate-200 text-slate-600 shadow-none cursor-not-allowed"
                                 : isCompleted
                                     ? "bg-slate-100 hover:bg-slate-200 text-slate-600 shadow-none border border-slate-200"
                                     : isEnrolled
