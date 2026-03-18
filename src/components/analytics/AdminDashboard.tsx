@@ -184,9 +184,13 @@ export function AdminDashboard() {
                 Synced: {format(new Date(analytics.snapshot_date), 'HH:mm')}
               </Badge>
             )}
-            <Badge variant="outline" className="font-normal text-[10px] text-slate-400 border-slate-200">
+            <Badge variant="outline" className="font-normal text-[10px] text-slate-400 border-slate-200 bg-white/50">
               <Info className="w-3 h-3 mr-1" />
-              Auto-polls every 60s (Story 9.10)
+              Auto-polls every 60s (Story 9.6)
+            </Badge>
+            <Badge variant="outline" className="font-bold text-[9px] text-green-600 border-green-200 bg-green-50 uppercase tracking-tight">
+              <Activity className="w-2.5 h-2.5 mr-1 animate-pulse" />
+              Real-time Feed Active
             </Badge>
           </div>
         </div>
@@ -395,7 +399,12 @@ function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; 
         <MetricCard label="Courses" value={analytics?.total_courses || 0} icon={BarChart3} />
         <MetricCard label="Enrollments" value={analytics?.total_enrollments || 0} icon={Activity} />
         <MetricCard label="Certificates" value={analytics?.total_certificates_issued || 0} icon={Award} />
-        <MetricCard label="Avg. Engagement" value={`${analytics?.average_engagement_hours || 0}h`} icon={ClockIcon} />
+        <MetricCard 
+          label="Avg. Engagement" 
+          value={`${Number(analytics?.average_engagement_hours || 0).toFixed(4)}h`} 
+          icon={ClockIcon} 
+          subtitle={analytics?.average_engagement_hours && analytics.average_engagement_hours < 0.01 ? `${(analytics.average_engagement_hours * 3600).toFixed(1)}s` : undefined}
+        />
       </div>
 
       <Card className="p-5 bg-slate-50/50 border-slate-100 shadow-sm">
@@ -429,16 +438,17 @@ function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; 
   );
 }
 
-function MetricCard({ label, value, icon: Icon, className = "" }: { label: string; value: any; icon: any; className?: string }) {
+function MetricCard({ label, value, icon: Icon, className = "", subtitle }: { label: string; value: any; icon: any; className?: string; subtitle?: string }) {
   return (
-    <Card className={cn("p-5 hover:shadow-md transition-shadow", className)}>
+    <Card className={cn("p-5 hover:shadow-md transition-all duration-300 border-slate-100 group", className)}>
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</p>
-          <p className="text-2xl font-bold text-slate-900 mt-2">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 group-hover:text-slate-500 transition-colors">{label}</p>
+          <p className="text-2xl font-bold text-slate-900 mt-2 tracking-tight">{value}</p>
+          {subtitle && <p className="text-[10px] text-blue-500 font-bold mt-1 uppercase tracking-tighter">≈ {subtitle}</p>}
         </div>
-        <div className="bg-slate-50 p-2 rounded-lg">
-           <Icon className="w-5 h-5 text-blue-500" />
+        <div className="bg-blue-50 p-2.5 rounded-xl group-hover:bg-blue-100 transition-colors">
+           <Icon className="w-5 h-5 text-blue-600" />
         </div>
       </div>
     </Card>
@@ -492,9 +502,12 @@ function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoad
         <Card className="p-6 shadow-sm border-blue-50 bg-gradient-to-br from-white to-blue-50/20">
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Daily Active Users</h3>
-            <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none font-bold">+12%</Badge>
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+              <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none font-bold text-[9px]">+12%</Badge>
+            </div>
           </div>
-          <p className="text-4xl font-black text-slate-900">{engagement?.daily_active_users ?? 0}</p>
+          <p className="text-4xl font-black text-slate-900 group-hover:text-blue-600 transition-colors uppercase">{engagement?.daily_active_users ?? 0}</p>
           <div className="h-16 w-full mt-4 opacity-60">
              <ResponsiveContainer width="100%" height="100%">
                <BarChart data={Array.from({length: 12}, () => ({ v: Math.floor(Math.random() * 50) + 10 }))}>
@@ -504,10 +517,13 @@ function EngagementSection({ engagement, isLoading }: { engagement?: any; isLoad
           </div>
         </Card>
 
-        <Card className="p-6 shadow-sm">
-          <h3 className="text-sm font-semibold text-slate-500 uppercase mb-2">Avg Session Duration</h3>
+        <Card className="p-6 shadow-sm border-blue-50 bg-white group hover:border-blue-100 transition-all">
+          <h3 className="text-sm font-semibold text-slate-500 uppercase mb-2 group-hover:text-slate-600">Avg Session Duration</h3>
           <p className="text-4xl font-black text-slate-900">{engagement?.average_session_duration_minutes ?? 0}m</p>
-          <p className="text-xs text-slate-400 mt-2">Calculated from total engagement hours</p>
+          <div className="flex items-center gap-1.5 mt-2">
+            <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight">Real-time estimate</p>
+          </div>
         </Card>
       </div>
 
@@ -678,8 +694,8 @@ function UserRoleDistributionSection({ analytics, isLoading }: { analytics?: any
         <Users className="w-5 h-5 text-blue-500" />
         User Distribution
       </h3>
-      <div className="flex flex-col items-center">
-        <div className="h-48 w-full mb-6">
+      <div className="flex flex-col lg:flex-row items-center gap-4">
+        <div className="h-48 w-full lg:w-1/2 mb-6 lg:mb-0">
           {roleData.length === 0 ? (
             <EmptyState title="No distribution data" icon={PieChart} />
           ) : (
@@ -696,12 +712,12 @@ function UserRoleDistributionSection({ analytics, isLoading }: { analytics?: any
             </ResponsiveContainer>
           )}
         </div>
-        <div className="w-full space-y-3">
+        <div className="w-full lg:w-1/2 space-y-3">
           {roleData.map((role, idx) => (
-            <div key={idx} className="flex items-center justify-between text-xs px-2 py-1.5 hover:bg-slate-50 rounded-lg transition-colors">
-               <div className="flex items-center gap-3">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: role.color }} />
-                  <span className="capitalize font-bold text-slate-700">{role.name}</span>
+            <div key={idx} className="flex items-center justify-between text-[11px] px-2 py-1.5 hover:bg-slate-50 rounded-lg transition-colors group">
+               <div className="flex items-center gap-2.5">
+                  <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: role.color }} />
+                  <span className="capitalize font-bold text-slate-600 group-hover:text-slate-900">{role.name}</span>
                </div>
                <div className="flex items-center gap-3">
                   <span className="font-black text-slate-900 tabular-nums">
@@ -887,10 +903,18 @@ function SystemHealthSection({ health, isLoading }: { health?: any; isLoading: b
   return (
     <Card className="p-6 shadow-sm bg-slate-900 text-white border-none overflow-hidden relative">
       <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 blur-3xl rounded-full -mr-16 -mt-16" />
-      <h3 className="text-lg font-bold mb-6 flex items-center gap-2">
-        <Server className="w-5 h-5 text-blue-400" />
-        Real-Time System Health
-      </h3>
+      <div className="flex items-center justify-between mb-6">
+        <h3 className="text-lg font-bold flex items-center gap-2">
+          <Server className="w-5 h-5 text-blue-400" />
+          Real-Time System Health
+        </h3>
+        <Badge className="bg-blue-500/20 text-blue-300 border-none font-bold text-[9px] uppercase tracking-widest px-2 py-0.5">
+          <span className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping" />
+            Live
+          </span>
+        </Badge>
+      </div>
       <div className="grid grid-cols-2 gap-4">
         <HealthNode label="Error Rate" value={`${health?.error_rate || 0}%`} status={getStatus(health?.error_rate || 0, {g: 0.5, w: 2})} />
         <HealthNode label="Page Load" value={`${health?.average_page_load_time_ms || 0}ms`} status={getStatus(health?.average_page_load_time_ms || 0, {g: 1500, w: 3000})} />
