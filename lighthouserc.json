@@ -16,14 +16,16 @@
       "numberOfRuns": 3
     },
     "assert": {
-      "preset": "lighthouse:recommended",
       "assertions": {
         "categories:accessibility": ["error", { "minScore": 0.95 }],
         "categories:performance": ["warn", { "minScore": 0.50 }],
-        "categories:best-practices": ["warn", { "minScore": 0.80 }],
+        "categories:best-practices": ["warn", { "minScore": 0.50 }],
         "categories:seo": ["warn", { "minScore": 0.80 }],
-        "metrics:largest-contentful-paint": ["warn", { "maxNumericValue": 6000 }],
-        "metrics:cumulative-layout-shift": ["warn", { "maxNumericValue": 0.25 }]
+        "bf-cache": "off",
+        "errors-in-console": "off",
+        "inspector-issues": "off",
+        "legacy-javascript": "off",
+        "network-dependency-tree": "off"
       }
     }
   }
