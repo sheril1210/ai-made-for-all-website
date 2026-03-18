@@ -16,11 +16,11 @@ import { Trophy, Clock, ArrowRight, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DreyfusProgressionTracker } from '@/components/dreyfus/DreyfusProgressionTracker';
 import { CertificateCelebrationModal } from '@/components/dashboard/CertificateCelebrationModal';
-import { markCertificateCelebratedAction } from '@/lib/actions/certificates';
+import { useCertificateCelebration } from '@/hooks/certificates/useCertificateCelebration';
 
 export default function StudentDashboard() {
     const [userId, setUserId] = useState<string | null>(null);
-    const [celebrationCert, setCelebrationCert] = useState<any>(null);
+    const { celebrationCert, handleCloseCelebration } = useCertificateCelebration(userId);
     const supabase = createClient();
     const router = useRouter();
 
@@ -28,57 +28,8 @@ export default function StudentDashboard() {
         supabase.auth.getUser().then(({ data }: { data: { user: { id: string } | null } }) => {
             const id = data.user?.id || null;
             setUserId(id);
-
-            if (id) {
-                // 1. Initial check for un-celebrated certificates
-                supabase
-                    .from('certificates')
-                    .select('*')
-                    .eq('user_id', id)
-                    .is('celebration_shown_at', null)
-                    .order('issued_date', { ascending: false })
-                    .limit(1)
-                    .then(({ data: certs }) => {
-                        if (certs && certs.length > 0) {
-                            setCelebrationCert(certs[0]);
-                        }
-                    });
-
-                // 2. Real-time subscription for new certificates
-                const channel = supabase
-                    .channel(`certificates-celebration-${id}`)
-                    .on(
-                        'postgres_changes',
-                        {
-                            event: 'INSERT',
-                            schema: 'public',
-                            table: 'certificates',
-                            filter: `user_id=eq.${id}`
-                        },
-                        (payload) => {
-                            console.log('Real-time certificate earned!', payload);
-                            setCelebrationCert(payload.new);
-                        }
-                    )
-                    .subscribe();
-
-                return () => {
-                    supabase.removeChannel(channel);
-                };
-            }
         });
     }, [supabase]);
-
-    const handleCloseCelebration = async () => {
-        if (celebrationCert) {
-            try {
-                await markCertificateCelebratedAction(celebrationCert.id);
-            } catch (error) {
-                console.error('Failed to mark certificate as celebrated:', error);
-            }
-            setCelebrationCert(null);
-        }
-    };
 
     if (!userId) {
         return (

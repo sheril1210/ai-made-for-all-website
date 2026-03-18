@@ -65,8 +65,8 @@ export function useAdminPlatformAnalytics() {
       }
       return data;
     },
-    staleTime: 5 * 60 * 1000,      // 5 minutes
-    refetchInterval: 5 * 60 * 1000, // Poll every 5 minutes (Story 9.6 requirement)
+    staleTime: 60 * 1000,      // 60 seconds
+    refetchInterval: 60 * 1000, // Poll every 60 seconds (Story 9.10 requirement)
   });
 }
 
@@ -90,8 +90,8 @@ export function useAdminCourseAnalytics() {
       if (error) throw new Error(`Failed to fetch course analytics: ${error.message}`);
       return data || [];
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 }
 
@@ -175,8 +175,8 @@ export function useAdminUserGrowthTrends(days: number = 90) {
       if (error) throw new Error(`Failed to fetch growth trends: ${error.message}`);
       return data || [];
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 }
 
@@ -240,8 +240,8 @@ export function useAdminEngagementMetrics() {
         weekly_activity_matrix: weeklyMatrix,
       };
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 }
 
@@ -262,8 +262,8 @@ export function useAdminDreyfusDistribution() {
       if (error) throw new Error(`Failed to fetch Dreyfus distribution: ${error.message}`);
       return data || [];
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 }
 
@@ -284,8 +284,8 @@ export function useAdminDreyfusAdvancementTrends() {
       if (error) throw new Error(`Failed to fetch Dreyfus advancement trends: ${error.message}`);
       return data || [];
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000, // Story 9.6: Auto-refresh every 5m
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000, // Story 9.10: Auto-refresh every 60s
   });
 }
 
@@ -306,8 +306,8 @@ export function useAdminCertificateTrends() {
       if (error) throw new Error(`Failed to fetch certificate trends: ${error.message}`);
       return data || [];
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000, // Story 9.6: Auto-refresh every 5m
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000, // Story 9.10: Auto-refresh every 60s
   });
 }
 
@@ -357,8 +357,8 @@ export function useAdminAssessmentMetrics() {
         passed_assessments: passedAssessments,
       };
     },
-    staleTime: 5 * 60 * 1000,
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
   });
 }
 

@@ -90,7 +90,8 @@ export function useDetailedClassAnalytics(classId: string) {
   return useQuery({
     queryKey: ['class-detailed-analytics', classId],
     queryFn: () => getClassOverview(classId),
-    refetchInterval: 60 * 1000, // Poll every 60 seconds (AR37)
+    staleTime: 30 * 1000,
+    refetchInterval: 30 * 1000, // Poll every 30 seconds (Story 9.10)
     enabled: !!classId,
   });
 }
@@ -102,7 +103,8 @@ export function useClassTrends(classId: string, days: number = 30) {
   return useQuery({
     queryKey: ['class-trends', classId, days],
     queryFn: () => getClassTrends(classId, days),
-    refetchInterval: 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchInterval: 30 * 1000,
     enabled: !!classId,
   });
 }
@@ -114,7 +116,8 @@ export function useClassCoursePerformance(classId: string) {
   return useQuery({
     queryKey: ['class-course-performance', classId],
     queryFn: () => getClassCoursePerformance(classId),
-    refetchInterval: 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchInterval: 30 * 1000,
     enabled: !!classId,
   });
 }
@@ -126,7 +129,8 @@ export function useClassStudentPerformance(classId: string) {
   return useQuery({
     queryKey: ['class-student-performance', classId],
     queryFn: () => getClassStudentPerformance(classId),
-    refetchInterval: 60 * 1000,
+    staleTime: 30 * 1000,
+    refetchInterval: 30 * 1000,
     enabled: !!classId,
   });
 }

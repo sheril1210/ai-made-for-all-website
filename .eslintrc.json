@@ -19,6 +19,50 @@
     }],
     "@typescript-eslint/no-explicit-any": "warn",
     "prefer-const": "error",
-    "no-console": ["warn", { "allow": ["warn", "error"] }]
-  }
+    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/lib/supabase/**"],
+            "importNames": ["supabase"],
+            "message": "Use analytics hooks (@/hooks/analytics/*) instead of direct Supabase access in dashboards"
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.property.name='from'][arguments.0.value=/analytics|aggregates/]",
+        "message": "Do not query analytics tables directly. Use useStudentAnalytics, useTeacherAnalytics, or useAdminAnalytics"
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/app/dashboard/**",
+        "src/app/admin/**",
+        "src/app/teacher/**",
+        "src/app/parent/**",
+        "src/app/my-learning/**",
+        "src/components/analytics/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/lib/supabase/**"],
+                "message": "Analytics dashboards must use hooks, not direct Supabase queries"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

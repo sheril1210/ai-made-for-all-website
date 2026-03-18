@@ -77,11 +77,23 @@ export function useStudentAnalytics(userId: string) {
       // 1. Fetch real-time aggregates for courses
       const { data: aggregates, error: aggError } = await supabase
         .from('real_time_aggregates')
-        .select('*, courses(title), modules:module_id(title)')
+        .select(`
+          id, user_id, course_id, module_id, seconds_spent, modules_completed, 
+          assessments_passed, current_progress_percentage, last_module_accessed, 
+          last_activity_at, updated_at, created_at,
+          courses!inner(title), 
+          modules:module_id(title)
+        `)
         .eq('user_id', userId)
         .order('last_activity_at', { ascending: false });
 
       if (aggError) throw new Error(`Aggregates error: ${aggError.message}`);
+
+      const processedAggregates = (aggregates as any[]).map(agg => ({
+        ...agg,
+        courses: Array.isArray(agg.courses) ? agg.courses[0] : agg.courses,
+        modules: Array.isArray(agg.modules) ? agg.modules[0] : agg.modules
+      })) as StudentAnalytics[];
 
       // 2. Fetch certificates
       const { data: certificates, error: certError } = await supabase
@@ -168,7 +180,7 @@ export function useStudentAnalytics(userId: string) {
 
       // Recent Activity feed (Concatenate and sort)
       const activities: any[] = [];
-      aggregates?.slice(0, 3).forEach(agg => {
+      processedAggregates?.slice(0, 3).forEach(agg => {
         activities.push({
           type: 'module',
           title: `Completed Module: ${agg.modules?.title || agg.module_id}`,
@@ -224,15 +236,15 @@ export function useStudentAnalytics(userId: string) {
 
       return {
         summary: {
-          totalCoursesEnrolled: aggregates?.length || 0,
-          totalCoursesCompleted: aggregates?.filter(a => a.current_progress_percentage === 100).length || 0,
+          totalCoursesEnrolled: processedAggregates?.length || 0,
+          totalCoursesCompleted: processedAggregates?.filter(a => a.current_progress_percentage === 100).length || 0,
           totalCertificates: certificates?.length || 0,
           currentStage: currentStage.charAt(0).toUpperCase() + currentStage.slice(1),
           averageScore: avgScore,
-          totalLearningHours: Math.floor((aggregates?.reduce((sum, a) => sum + (a.seconds_spent || 0), 0) || 0) / 3600),
-          totalLearningMinutes: Math.floor(((aggregates?.reduce((sum, a) => sum + (a.seconds_spent || 0), 0) || 0) % 3600) / 60)
+          totalLearningHours: Math.floor((processedAggregates?.reduce((sum, a) => sum + (a.seconds_spent || 0), 0) || 0) / 3600),
+          totalLearningMinutes: Math.floor(((processedAggregates?.reduce((sum, a) => sum + (a.seconds_spent || 0), 0) || 0) % 3600) / 60)
         },
-        courseProgress: aggregates || [],
+        courseProgress: processedAggregates || [],
         activityHistory,
         assessmentPerformance: Array.from(performanceMap.values()),
         recentActivity,
@@ -260,13 +272,24 @@ export function useStudentCourseAnalytics(userId: string, courseId: string) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('real_time_aggregates')
-        .select('*, courses(title)')
+        .select(`
+          id, user_id, course_id, module_id, seconds_spent, modules_completed, 
+          assessments_passed, current_progress_percentage, last_module_accessed, 
+          last_activity_at, updated_at, created_at,
+          courses!inner(title)
+        `)
         .eq('user_id', userId)
         .eq('course_id', courseId)
         .single();
 
       if (error) throw new Error(`Failed to fetch course analytics: ${error.message}`);
-      return data;
+      
+      const processed = {
+        ...data,
+        courses: Array.isArray((data as any).courses) ? (data as any).courses[0] : (data as any).courses
+      } as StudentAnalytics;
+
+      return processed;
     },
     staleTime: 15 * 1000,
     refetchInterval: 15 * 1000,

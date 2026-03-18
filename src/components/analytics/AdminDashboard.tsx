@@ -186,7 +186,7 @@ export function AdminDashboard() {
             )}
             <Badge variant="outline" className="font-normal text-[10px] text-slate-400 border-slate-200">
               <Info className="w-3 h-3 mr-1" />
-              Auto-polls every 5m
+              Auto-polls every 60s (Story 9.10)
             </Badge>
           </div>
         </div>

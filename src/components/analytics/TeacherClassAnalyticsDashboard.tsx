@@ -38,7 +38,7 @@ interface TeacherClassAnalyticsDashboardProps {
  * - Export to CSV functionality
  *
  * Data Source: Layer 2 (materialized views + Layer 1 for at-risk detection)
- * Polling: 60 seconds (AR37)
+ * Polling: 30 seconds (Story 9.10)
  */
 export function TeacherClassAnalyticsDashboard({
   teacherId,
@@ -206,7 +206,7 @@ export function TeacherClassAnalyticsDashboard({
             <CardTitle className="text-sm font-medium text-gray-600">Avg Course Completion</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-600">{Math.round(currentClass?.average_completion_rate || 68)}%</div>
+            <div className="text-3xl font-bold text-green-600">{Math.round(currentClass?.avg_progress || 68)}%</div>
           </CardContent>
         </Card>
 
