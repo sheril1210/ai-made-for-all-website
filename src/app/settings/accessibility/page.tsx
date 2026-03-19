@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Info, RotateCcw, Save, Type, Layout, Palette } from 'lucide-react';
+import { Info, RotateCcw, Save, Type, Layout, Palette, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
 /**
  * Accessibility Settings Page
@@ -33,11 +34,20 @@ export default function AccessibilitySettingsPage() {
 
   return (
     <div className="container mx-auto p-6 max-w-4xl space-y-8">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-extrabold tracking-tight">Accessibility Settings</h1>
-        <p className="text-xl text-muted-foreground">
-          Customize your experience to make the platform more accessible and comfortable for you.
-        </p>
+      <div className="flex flex-col gap-4">
+        <Link 
+          href="/settings" 
+          className="flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors w-fit"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Settings
+        </Link>
+        <div className="flex flex-col gap-2">
+          <h1 className="text-4xl font-extrabold tracking-tight">Accessibility Settings</h1>
+          <p className="text-xl text-muted-foreground">
+            Customize your experience to make the platform more accessible and comfortable for you.
+          </p>
+        </div>
       </div>
 
       <Separator className="my-6" />
