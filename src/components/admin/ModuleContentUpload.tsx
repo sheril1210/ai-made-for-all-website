@@ -107,13 +107,20 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
       );
 
       if (result.success) {
-        await updateModule({ id: module.id, content_url: result.url });
-        if (onUpdate) onUpdate();
+        const res = await updateModule({ id: module.id, content_url: result.url });
+        if (!res.error) {
+          if (onUpdate) onUpdate();
+        } else {
+          setVideoError(res.error.message || 'Failed to update module record');
+          toast.error(res.error.message || 'Failed to link video to module');
+        }
       } else {
         setVideoError(result.error || 'Upload failed');
+        toast.error(result.error || 'Upload failed');
       }
     } catch (err: any) {
       setVideoError(err.message || 'Upload failed');
+      toast.error(err.message || 'Upload failed');
     } finally {
       setIsUploadingVideo(false);
       stopTracking();
@@ -483,9 +490,13 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
                           if (file) {
                             const res = await uploadCaption(file, courseId, module.id);
                             if (res.success) {
-                              await updateModule({ id: module.id, caption_url: res.url });
-                              toast.success('Captions uploaded and linked successfully!');
-                              if (onUpdate) onUpdate();
+                              const updateRes = await updateModule({ id: module.id, caption_url: res.url });
+                              if (updateRes.error) {
+                                toast.error(updateRes.error.message || 'Failed to link captions in database');
+                              } else {
+                                toast.success('Captions uploaded and linked successfully!');
+                                if (onUpdate) onUpdate();
+                              }
                             } else {
                               toast.error(res.error || 'Failed to upload captions');
                             }
