@@ -108,6 +108,10 @@ export function ModuleViewer({
     }
   };
 
+  // Caption detection (preference for new module field)
+  const legacyCaptionFile = supplementaryFiles.find((f) => f.file_url.endsWith('.vtt') || f.file_url.endsWith('.srt'));
+  const activeCaptionUrl = module.caption_url || legacyCaptionFile?.file_url;
+
   const handleVideoComplete = () => {
     if (!isCompleted && progressPercentage >= 90) {
       handleMarkComplete();
@@ -198,7 +202,7 @@ export function ModuleViewer({
           module.content_url && (
             <AccessibleVideoPlayer
               videoUrl={module.content_url}
-              captionUrl={module.caption_url || undefined}
+              captionUrl={activeCaptionUrl || undefined}
               transcriptText={module.transcript || undefined}
               userId={userId}
               moduleId={module.id}
