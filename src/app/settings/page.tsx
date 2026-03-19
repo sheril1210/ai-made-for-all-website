@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Settings, Accessibility, Bell, User, ChevronRight } from 'lucide-react'
+import { Settings, Accessibility, Bell, User, ChevronRight, ArrowLeft } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 const SETTINGS_OPTIONS = [
@@ -34,7 +34,14 @@ const SETTINGS_OPTIONS = [
 export default function SettingsPage() {
     return (
         <div className="max-w-4xl mx-auto px-4 py-12">
-            <div className="mb-10">
+            <div className="mb-6">
+                <Link 
+                    href="/dashboard" 
+                    className="flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-indigo-600 transition-colors w-fit mb-4"
+                >
+                    <ArrowLeft className="w-4 h-4" />
+                    Back to Dashboard
+                </Link>
                 <h1 className="text-4xl font-black text-slate-900 tracking-tight flex items-center gap-3">
                     <Settings className="w-10 h-10 text-indigo-600" aria-hidden="true" />
                     Settings
