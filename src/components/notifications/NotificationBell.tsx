@@ -95,7 +95,7 @@ export function NotificationBell() {
       {/* Notification Bell Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 rounded-lg transition-colors"
+        className="relative h-11 w-11 flex items-center justify-center text-gray-600 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 rounded-lg transition-colors"
         aria-label={`Notifications (${unreadCount} unread)`}
         aria-expanded={isOpen}
       >
@@ -117,10 +117,10 @@ export function NotificationBell() {
             <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
             <button
               onClick={() => setIsOpen(false)}
-              className="text-gray-400 hover:text-gray-600 transition-colors"
+              className="h-11 w-11 flex items-center justify-center text-gray-400 hover:text-gray-600 transition-colors"
               aria-label="Close notifications"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
 
@@ -202,7 +202,7 @@ export function NotificationBell() {
             <Link
               href="/notifications"
               onClick={() => setIsOpen(false)}
-              className="block w-full text-sm text-center text-gray-600 hover:text-gray-700 py-2 rounded hover:bg-gray-50 transition-colors"
+              className="block w-full text-sm text-center font-bold text-gray-600 hover:text-gray-700 py-3 rounded hover:bg-gray-50 transition-colors"
             >
               View All Notifications
             </Link>
@@ -211,7 +211,7 @@ export function NotificationBell() {
               <button
                 onClick={handleMarkAllAsRead}
                 disabled={markAllAsReadMutation.isPending}
-                className="w-full text-xs font-medium text-indigo-600 hover:text-indigo-700 disabled:opacity-50 transition-colors py-1.5 border border-transparent hover:border-indigo-100 rounded"
+                className="w-full text-xs font-bold text-indigo-600 hover:text-indigo-700 disabled:opacity-50 transition-colors py-3 border border-transparent hover:border-indigo-100 rounded"
               >
                 {markAllAsReadMutation.isPending ? 'Marking...' : 'Mark all as read'}
               </button>

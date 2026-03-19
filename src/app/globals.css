@@ -78,10 +78,56 @@
   /* Accessibility: Touch target sizes (Story 10.7) */
   button,
   a,
+  select,
+  textarea,
   input[type="button"],
-  input[type="submit"] {
+  input[type="submit"],
+  input[type="reset"],
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="search"],
+  [role="button"] {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* Increase hit area for small inputs with padding */
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    margin: 12px; /* Standard hit area increase */
+  }
+
+  /* Label hit area improvement */
+  label {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* Spacing between interactive elements (Story 10.7) */
+  .flex-row-gap-8,
+  .button-group {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .flex-col-gap-12,
+  .link-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
   /* Accessibility: Skip link (Story 10.2) */

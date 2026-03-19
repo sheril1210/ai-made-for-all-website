@@ -190,7 +190,7 @@ export function Navbar() {
 
                     {/* Mobile Menu Button */}
                     <button
-                        className="md:hidden p-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
+                        className="md:hidden h-11 w-11 flex items-center justify-center text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
                         onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                         aria-label={isMobileMenuOpen ? "Close main menu" : "Open main menu"}
                     >
@@ -208,21 +208,21 @@ export function Navbar() {
                     <div className="flex flex-col gap-6 p-8 pt-24 h-full">
                         <Link
                             href="/dashboard"
-                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors"
+                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors py-2"
                             onClick={() => setIsMobileMenuOpen(false)}
                         >
                             Dashboard
                         </Link>
                         <Link
                             href="/courses"
-                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors"
+                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors py-2"
                             onClick={() => setIsMobileMenuOpen(false)}
                         >
                             Courses
                         </Link>
                         <Link
                             href="/my-learning"
-                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors"
+                            className="text-2xl font-black text-slate-900 uppercase tracking-widest hover:text-indigo-600 transition-colors py-2"
                             onClick={() => setIsMobileMenuOpen(false)}
                         >
                             My Learning
@@ -257,7 +257,7 @@ export function Navbar() {
                         <div className="mt-auto pt-8 border-t border-slate-100 flex flex-col gap-4">
                             <Link
                                 href="/profile"
-                                className="flex items-center gap-3 text-lg font-bold text-slate-600"
+                                className="flex items-center gap-3 text-lg font-bold text-slate-600 py-2"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 <User className="w-6 h-6" />
@@ -265,7 +265,7 @@ export function Navbar() {
                             </Link>
                             <Link
                                 href="/settings"
-                                className="flex items-center gap-3 text-lg font-bold text-slate-600"
+                                className="flex items-center gap-3 text-lg font-bold text-slate-600 py-2"
                                 onClick={() => setIsMobileMenuOpen(false)}
                             >
                                 <Settings className="w-6 h-6" />
@@ -276,7 +276,7 @@ export function Navbar() {
                                     handleLogout();
                                     setIsMobileMenuOpen(false);
                                 }}
-                                className="flex items-center gap-3 text-lg font-bold text-rose-600"
+                                className="flex items-center gap-3 text-lg font-bold text-rose-600 py-2"
                             >
                                 <LogOut className="w-6 h-6" />
                                 Log Out
