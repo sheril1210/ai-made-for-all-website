@@ -256,14 +256,16 @@ export function AccessibleVideoPlayer({
 
   return (
     <div className={cn('space-y-4', className)} id={`player-container-${containerId}`} style={captionVars}>
-      <style jsx global>{`
-        #player-container-${containerId} video::cue {
-          background-color: var(--cue-bg);
-          color: var(--cue-color);
-          font-size: var(--cue-font-size);
-          font-family: inherit;
-        }
-      `}</style>
+      <style dangerouslySetInnerHTML={{
+        __html: `
+          #player-container-${containerId} video::cue {
+            background-color: var(--cue-bg);
+            color: var(--cue-color);
+            font-size: var(--cue-font-size);
+            font-family: inherit;
+          }
+        `
+      }} />
 
       {/* Resume Notice */}
       {showResumeNotice && (
@@ -487,8 +489,8 @@ export function AccessibleVideoPlayer({
                         </div>
                       </div>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
