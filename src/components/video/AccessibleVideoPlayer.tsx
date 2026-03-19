@@ -158,7 +158,7 @@ export function AccessibleVideoPlayer({
     if (videoRef.current && videoRef.current.textTracks.length > 0) {
       videoRef.current.textTracks[0].mode = settings.captionsEnabled ? 'showing' : 'hidden';
     }
-  }, [settings.captionsEnabled]);
+  }, [settings.captionsEnabled, resolvedCaptionUrl]);
 
   // Handle video metadata loaded
   const handleLoadedMetadata = useCallback(() => {
