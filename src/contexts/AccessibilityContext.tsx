@@ -90,6 +90,8 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
               increasedLineHeight: data.increased_line_height ?? defaultSettings.increasedLineHeight,
               reducedLineLength: data.reduced_line_length ?? defaultSettings.reducedLineLength,
               backgroundColor: data.background_color ?? defaultSettings.backgroundColor,
+              highContrastMode: data.high_contrast_mode ?? defaultSettings.highContrastMode,
+              reducedMotion: data.reduced_motion ?? defaultSettings.reducedMotion,
             });
             return;
           }
@@ -167,6 +169,8 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
               increased_line_height: mergedSettings.increasedLineHeight,
               reduced_line_length: mergedSettings.reducedLineLength,
               background_color: mergedSettings.backgroundColor,
+              high_contrast_mode: mergedSettings.highContrastMode,
+              reduced_motion: mergedSettings.reducedMotion,
               updated_at: new Date().toISOString(),
             });
 

@@ -11,19 +11,19 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 211 100% 38%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 145 63% 49%;
-    --secondary-foreground: 145 40% 11%;
+    --primary: 210 100% 40%; /* #0066CC */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 120 100% 27%; /* #008A00 Success */
+    --secondary-foreground: 0 0% 100%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 36%;
-    --accent: 30 95% 60%;
-    --accent-foreground: 30 40% 11%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --accent: 25 100% 40%; /* #CC5500 Warning */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 100% 40%; /* #CC0000 Error */
+    --destructive-foreground: 0 0% 100%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 211 100% 38%;
+    --ring: 210 100% 40%;
     --radius: 0.5rem;
   }
 
@@ -141,21 +141,56 @@
 .high-contrast-mode {
   --background: 0 0% 100%;
   --foreground: 0 0% 0%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 210 100% 40%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 0%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 0%;
+  --accent: 0 0% 0%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 0% 0%;
+  --destructive-foreground: 0 0% 100%;
   --border: 0 0% 0%;
+  --input: 0 0% 0%;
+  --ring: 210 100% 40%;
 }
 
 .high-contrast-mode * {
-  border-width: 2px;
+  border-width: 2px !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  background-image: none !important; /* No gradients */
 }
 
 .high-contrast-mode button,
-.high-contrast-mode a {
-  border: 3px solid #000000;
+.high-contrast-mode a,
+.high-contrast-mode [role="button"] {
+  border: 3px solid #000000 !important;
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+
+.high-contrast-mode button:hover,
+.high-contrast-mode a:hover {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
 }
 
 .high-contrast-mode *:focus-visible {
-  outline: 3px solid #0066CC;
-  outline-offset: 2px;
+  outline: 3px solid #0000FF !important; /* Pure blue focus */
+  outline-offset: 3px !important;
+}
+
+.high-contrast-mode img,
+.high-contrast-mode svg {
+  filter: contrast(150%) brightness(100%) !important;
+  outline: 1px solid #000 !important;
 }
 
 /* Accessibility: Reduced motion (Story 10.8) */

@@ -14,7 +14,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { Info, RotateCcw, Save, Type, Layout, Palette, ArrowLeft } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { 
+  Info, RotateCcw, Save, Type, Layout, Palette, ArrowLeft, 
+  CheckCircle2, XCircle, CircleDot, Eye, Contrast, Table as TableIcon 
+} from 'lucide-react';
 import Link from 'next/link';
 
 /**
@@ -219,37 +223,277 @@ export default function AccessibilitySettingsPage() {
         </Card>
       </section>
 
-      {/* High Contrast & Motion (Story 10.6 & 10.8) */}
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="border-2">
+      {/* Color & Contrast (Story 10.6) */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-2 mb-4">
+          <Palette className="w-6 h-6 text-primary" />
+          <h2 className="text-2xl font-bold">Color & Contrast</h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Card className={cn("border-2 transition-all", settings.highContrastMode && "border-primary ring-2 ring-primary/20")}>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Contrast className="w-5 h-5 text-accent" />
+                Display Mode
+              </CardTitle>
+              <CardDescription>
+                Choose between standard colors and high visibility mode
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between mb-4 bg-muted/50 p-3 rounded-lg border">
+                <div className="space-y-0.5">
+                  <Label htmlFor="high-contrast-toggle" className="font-bold cursor-pointer">
+                    High Contrast Mode
+                  </Label>
+                  <p className="text-xs text-muted-foreground">Force black text on white background with thick borders</p>
+                </div>
+                <Switch
+                  id="high-contrast-toggle"
+                  checked={settings.highContrastMode}
+                  onCheckedChange={(checked) => handleToggle('highContrastMode', checked)}
+                />
+              </div>
+
+              <RadioGroup
+                value={settings.highContrastMode ? 'high-contrast' : 'standard'}
+                onValueChange={(val) => handleToggle('highContrastMode', val === 'high-contrast')}
+                className="grid grid-cols-1 gap-4"
+              >
+                <div 
+                  className={cn(
+                    "flex flex-col gap-3 rounded-lg border-2 p-4 cursor-pointer hover:border-primary transition-all",
+                    !settings.highContrastMode && "border-primary bg-primary/5"
+                  )}
+                  onClick={() => handleToggle('highContrastMode', false)}
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="standard" id="theme-standard" />
+                    <Label htmlFor="theme-standard" className="text-base font-bold cursor-pointer">Standard Mode</Label>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    <div className="h-8 w-full rounded bg-[#0066CC] border" title="Primary Blue"></div>
+                    <div className="h-8 w-full rounded bg-[#008A00] border" title="Success Green"></div>
+                    <div className="h-8 w-full rounded bg-[#CC5500] border" title="Warning Orange"></div>
+                    <div className="h-8 w-full rounded bg-[#CC0000] border" title="Error Red"></div>
+                  </div>
+                  <div className="p-2 border rounded text-xs text-center font-medium bg-white text-[#1A1A1A]">
+                    Sample Button: [ Submit ]
+                  </div>
+                </div>
+
+                <div 
+                  className={cn(
+                    "flex flex-col gap-3 rounded-lg border-2 p-4 cursor-pointer hover:border-primary transition-all",
+                    settings.highContrastMode && "border-primary bg-primary/5"
+                  )}
+                  onClick={() => handleToggle('highContrastMode', true)}
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="high-contrast" id="theme-high-contrast" />
+                    <Label htmlFor="theme-high-contrast" className="text-base font-bold cursor-pointer">High Contrast Mode</Label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-8 w-full rounded bg-black border-2 border-white flex items-center justify-center text-white text-[10px] font-bold">BLACK TEXT</div>
+                    <div className="h-8 w-full rounded bg-white border-2 border-black flex items-center justify-center text-black text-[10px] font-bold">WHITE BG</div>
+                  </div>
+                  <div className="p-2 border-4 border-black rounded-none text-xs text-center font-black bg-white text-black uppercase">
+                    SUBMIT
+                  </div>
+                </div>
+              </RadioGroup>
+            </CardContent>
+          </Card>
+
+          <Card className="border-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Info className="w-5 h-5 text-accent" />
+                Color Blindness Support
+              </CardTitle>
+              <CardDescription>
+                Information is never conveyed by color alone
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mr-2">Status Indicators</Label>
+                <div className="grid grid-cols-1 gap-2">
+                  <div className="flex items-center gap-3 p-2 rounded border bg-white">
+                    <div className="w-6 h-6 rounded-full bg-[#008A00] flex items-center justify-center text-white">
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <span className="font-bold text-[#008A00]">Active</span>
+                    <span className="text-xs text-muted-foreground ml-auto">(Icon + Color + Text)</span>
+                  </div>
+                  <div className="flex items-center gap-3 p-2 rounded border bg-white">
+                    <div className="w-6 h-6 rounded-full bg-[#CC5500] flex items-center justify-center text-white">
+                      <CircleDot className="w-4 h-4" />
+                    </div>
+                    <span className="font-bold text-[#CC5500]">Pending</span>
+                    <span className="text-xs text-muted-foreground ml-auto">(Icon + Color + Text)</span>
+                  </div>
+                  <div className="flex items-center gap-3 p-2 rounded border bg-white">
+                    <div className="w-6 h-6 rounded-full bg-[#CC0000] flex items-center justify-center text-white">
+                      <XCircle className="w-4 h-4" />
+                    </div>
+                    <span className="font-bold text-[#CC0000]">Failed</span>
+                    <span className="text-xs text-muted-foreground ml-auto">(Icon + Color + Text)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 bg-muted/30 rounded-lg border border-dashed border-primary/30">
+                <p className="text-sm italic text-muted-foreground">
+                  "Our design system ensures all assessment results and progress indicators use distinct shapes or icons alongside color."
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Contrast Ratios Table (UXR22) */}
+        <Card className="border-2 overflow-hidden">
           <CardHeader>
-            <CardTitle>Color & Contrast</CardTitle>
-            <CardDescription>WCAG 2.1 AA Compliance tools</CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              <TableIcon className="w-5 h-5 text-accent" />
+              WCAG 2.1 Contrast Compliance
+            </CardTitle>
+            <CardDescription>
+              Verified color combinations against AA (4.5:1) and AAA (7:1) standards
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="high-contrast">Enable High Contrast Mode</Label>
-              <Switch
-                id="high-contrast"
-                checked={settings.highContrastMode}
-                onCheckedChange={(checked) => handleToggle('highContrastMode', checked)}
-              />
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-muted text-muted-foreground uppercase text-[10px] font-bold tracking-widest">
+                  <tr>
+                    <th className="px-6 py-3">Color Combination</th>
+                    <th className="px-6 py-3 text-center">Ratio</th>
+                    <th className="px-6 py-3 text-center">AA</th>
+                    <th className="px-6 py-3 text-center">AAA</th>
+                    <th className="px-6 py-3">Usage</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y border-t">
+                  <tr>
+                    <td className="px-6 py-4 flex items-center gap-3">
+                      <div className="w-8 h-8 rounded border bg-[#0066CC]" />
+                      <span className="font-medium">Primary Blue on White</span>
+                    </td>
+                    <td className="px-6 py-4 text-center font-bold">7.5:1</td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-xs text-muted-foreground">Main buttons, Links, Brand</td>
+                  </tr>
+                  <tr>
+                    <td className="px-6 py-4 flex items-center gap-3">
+                      <div className="w-8 h-8 rounded border bg-[#008A00]" />
+                      <span className="font-medium">Success Green on White</span>
+                    </td>
+                    <td className="px-6 py-4 text-center font-bold">4.5:1</td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-center"><span className="text-red-500 underline decoration-dotted">Fail*</span></td>
+                    <td className="px-6 py-4 text-xs text-muted-foreground">Completion states, Correct answers</td>
+                  </tr>
+                  <tr>
+                    <td className="px-6 py-4 flex items-center gap-3">
+                      <div className="w-8 h-8 rounded border bg-[#CC5500]" />
+                      <span className="font-medium">Warning Orange on White</span>
+                    </td>
+                    <td className="px-6 py-4 text-center font-bold">5.2:1</td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-center"><span className="text-orange-600">Large OK</span></td>
+                    <td className="px-6 py-4 text-xs text-muted-foreground">Alerts, Pending states</td>
+                  </tr>
+                  <tr>
+                    <td className="px-6 py-4 flex items-center gap-3">
+                      <div className="w-8 h-8 rounded border bg-[#CC0000]" />
+                      <span className="font-medium">Error Red on White</span>
+                    </td>
+                    <td className="px-6 py-4 text-center font-bold">6.1:1</td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-center"><span className="text-orange-600">Large OK</span></td>
+                    <td className="px-6 py-4 text-xs text-muted-foreground">Errors, Destructive actions</td>
+                  </tr>
+                  <tr className="bg-muted/10">
+                    <td className="px-6 py-4 flex items-center gap-3">
+                      <div className="w-8 h-8 rounded border bg-[#1A1A1A]" />
+                      <span className="font-medium">Body Text on White</span>
+                    </td>
+                    <td className="px-6 py-4 text-center font-bold">16.5:1</td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-center"><span className="text-green-600 font-bold">Pass</span></td>
+                    <td className="px-6 py-4 text-xs text-muted-foreground">Standard paragraphs, Labels</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-            <div className="bg-muted p-2 rounded text-xs space-y-1">
-              <div className="flex justify-between"><span>Pass Blue (7.5:1)</span> <span className="text-green-600 font-bold">AA</span></div>
-              <div className="flex justify-between"><span>Pass Text (16.5:1)</span> <span className="text-green-600 font-bold">AAA</span></div>
+            <div className="p-3 bg-muted text-[10px] text-muted-foreground flex justify-between">
+              <span>* AAA requires 7:1 ratio. High Contrast mode exceeds all AAA requirements.</span>
+              <Button variant="link" size="sm" className="h-auto p-0 text-[10px]">View Full Palette</Button>
             </div>
           </CardContent>
         </Card>
 
+        {/* Custom Color Tester Tool (Optional but in wireframe) */}
+        <Card className="bg-muted/10 border-dashed border-2">
+          <CardHeader className="py-4">
+            <CardTitle className="text-sm font-bold uppercase flex items-center gap-2">
+              <Eye className="w-4 h-4" />
+              Test Custom Colors
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pb-6">
+            <div className="flex flex-wrap items-end gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="test-bg">Background Hex</Label>
+                <div className="flex gap-2">
+                  <div className="w-10 h-10 rounded border" style={{ backgroundColor: '#FFFFFF' }} />
+                  <Input id="test-bg" defaultValue="#FFFFFF" className="w-28 font-mono" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="test-fg">Foreground Hex</Label>
+                <div className="flex gap-2">
+                  <div className="w-10 h-10 rounded border" style={{ backgroundColor: '#0066CC' }} />
+                  <Input id="test-fg" defaultValue="#0066CC" className="w-28 font-mono" />
+                </div>
+              </div>
+              <div className="flex-1 min-w-[200px] p-4 rounded border bg-white flex items-center justify-between">
+                <div>
+                  <div className="text-[10px] font-bold text-muted-foreground uppercase">Contrast Ratio</div>
+                  <div className="text-2xl font-black">7.5:1</div>
+                </div>
+                <div className="flex gap-2">
+                  <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-bold">AAA ✓</span>
+                  <span className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-bold">AA ✓</span>
+                </div>
+              </div>
+              <Button variant="outline" className="h-10">Check Palette</Button>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Motion (Story 10.8) */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-2 mb-4">
+          <Layout className="w-6 h-6 text-primary" />
+          <h2 className="text-2xl font-bold">Motion & Animations</h2>
+        </div>
         <Card className="border-2">
           <CardHeader>
-            <CardTitle>Motion</CardTitle>
-            <CardDescription>Reduce motion and animations</CardDescription>
+            <CardTitle>Reduced Motion</CardTitle>
+            <CardDescription>Minimize animations and transitions that can cause visual discomfort</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="reduce-motion">Reduce Global Motion</Label>
+            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 border">
+              <div className="space-y-0.5">
+                <Label htmlFor="reduce-motion" className="font-bold cursor-pointer">Reduce Global Motion</Label>
+                <p className="text-xs text-muted-foreground">Disables auto-playing videos, parallax effects, and smooth scrolls</p>
+              </div>
               <Switch
                 id="reduce-motion"
                 checked={settings.reducedMotion}

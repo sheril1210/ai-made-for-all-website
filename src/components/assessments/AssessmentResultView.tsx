@@ -3,8 +3,9 @@
 import React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, XCircle, AlertCircle, Clock, RotateCcw, ArrowRight, FileText } from 'lucide-react'
+import { CheckCircle2, XCircle, CircleDot, Clock, RotateCcw, ArrowRight, FileText } from 'lucide-react'
 import { startAssessmentAction } from '@/lib/actions/safe-assessment'
+import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 
 interface Question {
@@ -312,11 +313,10 @@ export function AssessmentResultView({
 
                     const correctAnswerText = question.question_metadata?.correctAnswer ? getOptionText(question.question_metadata.correctAnswer) : null
 
-                    // For visual correctness badge
                     const BadgeIcon = {
                         correct: CheckCircle2,
                         incorrect: XCircle,
-                        partial: AlertCircle,
+                        partial: CircleDot,
                         pending: Clock
                     }[status] || XCircle
 
@@ -326,6 +326,13 @@ export function AssessmentResultView({
                         partial: 'text-orange-500',
                         pending: 'text-slate-400'
                     }[status]
+
+                    const statusLabels = {
+                        correct: 'Correct',
+                        incorrect: 'Incorrect',
+                        partial: 'Partial',
+                        pending: 'Pending Review'
+                    }
 
                     const borderColor = {
                         correct: 'border-green-200 bg-green-50/30',
@@ -384,11 +391,9 @@ export function AssessmentResultView({
                                                         {userAnswerText || <span className="italic text-slate-400">No answer provided</span>}
                                                     </div>
                                                     {userAnswerText && (
-                                                        <div className={`text-sm font-bold flex items-center gap-1 ${status === 'correct' ? 'text-green-600' :
-                                                            status === 'incorrect' ? 'text-red-500' : 'text-slate-400'
-                                                            }`}>
-                                                            {status === 'correct' && <><CheckCircle2 className="w-4 h-4" /> Correct</>}
-                                                            {status === 'incorrect' && <><XCircle className="w-4 h-4" /> Incorrect</>}
+                                                        <div className={cn("text-sm font-bold flex items-center gap-1", badgeColor)}>
+                                                            <BadgeIcon className="w-4 h-4" />
+                                                            {statusLabels[status as keyof typeof statusLabels]}
                                                         </div>
                                                     )}
                                                 </div>
