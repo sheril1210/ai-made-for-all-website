@@ -343,129 +343,152 @@ export function AccessibleVideoPlayer({
         )}
 
 
-        {/* Custom Overlay Controls (accessible via keyboard/mouse) */}
-        <div className="absolute bottom-12 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-20">
-          <button
-            onClick={() => updateSettings({ captionsEnabled: !settings.captionsEnabled })}
-            className={cn(
-              "p-2 rounded-full transition-colors",
-              settings.captionsEnabled ? "bg-primary text-primary-foreground" : "bg-black/60 text-white hover:bg-black/80"
-            )}
-            title={settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions'}
-            aria-pressed={settings.captionsEnabled}
-            disabled={!resolvedCaptionUrl}
-          >
-            <Captions className="w-5 h-5" />
-          </button>
-          
-          <button
-            onClick={() => setShowSettings(!showSettings)}
-            className="p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-colors"
-            title="Caption Settings"
-            aria-expanded={showSettings}
-          >
-            <Settings className="w-5 h-5" />
-          </button>
+        {/* Custom Overlay Controls (Legacy - mostly replaced by bottom bar) */}
+        <div className="absolute inset-0 z-10 pointer-events-none">
+          {/* We keep the big play button and other overlays here */}
         </div>
-
-        {/* Caption Settings Menu */}
-        {showSettings && (
-          <div className="absolute bottom-24 right-4 bg-background border rounded-lg shadow-xl p-4 w-64 z-30 animate-in fade-in slide-in-from-bottom-2">
-            <div className="flex justify-between items-center mb-4">
-              <h4 className="font-semibold text-sm">Caption Settings</h4>
-              <button 
-                onClick={() => setShowSettings(false)}
-                className="text-muted-foreground hover:text-foreground"
-                aria-label="Close settings"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="space-y-4 text-xs">
-              <div>
-                <label className="block mb-1 font-medium">Font Size</label>
-                <div className="flex gap-1">
-                  {['small', 'medium', 'large'].map((size) => (
-                    <button
-                      key={size}
-                      onClick={() => updateCaptionSetting('captionFontSize', size)}
-                      className={cn(
-                        "flex-1 px-2 py-1 rounded border",
-                        settings.captionFontSize === size ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted"
-                      )}
-                    >
-                      {size.charAt(0).toUpperCase() + size.slice(1)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block mb-1 font-medium">Text Color</label>
-                <div className="flex gap-1">
-                  {['white', 'yellow', 'black'].map((color) => (
-                    <button
-                      key={color}
-                      onClick={() => updateCaptionSetting('captionTextColor', color)}
-                      className={cn(
-                        "flex-1 px-2 py-1 rounded border capitalize",
-                        settings.captionTextColor === color ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted"
-                      )}
-                    >
-                      {color}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block mb-1 font-medium">Background</label>
-                <div className="flex gap-1">
-                  {['black', 'gray', 'transparent'].map((bg) => (
-                    <button
-                      key={bg}
-                      onClick={() => updateCaptionSetting('captionBackgroundColor', bg)}
-                      className={cn(
-                        "flex-1 px-2 py-1 rounded border capitalize",
-                        settings.captionBackgroundColor === bg ? "bg-primary text-primary-foreground border-primary" : "hover:bg-muted"
-                      )}
-                    >
-                      {bg}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Primary Video Controls */}
-      <div className="flex flex-wrap gap-2 items-center">
-        <button
-          onClick={togglePlay}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 flex items-center gap-2 min-h-[44px]"
-          aria-label={isPlaying ? 'Pause video' : 'Play video'}
-        >
-          {isPlaying ? (
-            <><Pause className="w-4 h-4" /> Pause</>
-          ) : (
-            <><Play className="w-4 h-4" /> Play</>
-          )}
-        </button>
 
-        {(transcriptUrl || transcriptText) && (
+      {/* Primary Video Controls */}
+      <div className="flex flex-wrap gap-2 items-center justify-between">
+        <div className="flex flex-wrap gap-2 items-center">
           <button
-            onClick={loadTranscript}
-            className="px-4 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/90 flex items-center gap-2 min-h-[44px]"
-            aria-expanded={showTranscript}
-            aria-controls={`transcript-${containerId}`}
+            onClick={togglePlay}
+            className="px-6 py-2 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 flex items-center gap-2 min-h-[44px] shadow-lg shadow-primary/20 transition-all active:scale-95"
+            aria-label={isPlaying ? 'Pause video' : 'Play video'}
           >
-            <FileText className="w-4 h-4" />
-            {showTranscript ? 'Hide' : 'View'} Transcript
+            {isPlaying ? (
+              <>
+                <Pause className="w-4 h-4" /> Pause
+              </>
+            ) : (
+              <>
+                <Play className="w-4 h-4 fill-current" /> Play
+              </>
+            )}
           </button>
-        )}
+
+          {(transcriptUrl || transcriptText) && (
+            <button
+              onClick={loadTranscript}
+              className="px-4 py-2 bg-secondary text-secondary-foreground rounded-full hover:bg-secondary/90 flex items-center gap-2 min-h-[44px] transition-all"
+              aria-expanded={showTranscript}
+              aria-controls={`transcript-${containerId}`}
+            >
+              <FileText className="w-4 h-4" />
+              {showTranscript ? 'Hide' : 'View'} Transcript
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* CC Toggle and Settings (Always visible if captions available) */}
+          {(resolvedCaptionUrl || captionUrl) && (
+            <>
+              <button
+                onClick={() => updateSettings({ captionsEnabled: !settings.captionsEnabled })}
+                className={cn(
+                  "px-4 py-2 rounded-full flex items-center gap-2 min-h-[44px] transition-all border-2",
+                  settings.captionsEnabled 
+                    ? "bg-indigo-600 border-indigo-600 text-white shadow-md" 
+                    : "bg-background border-slate-200 text-slate-600 hover:border-indigo-300"
+                )}
+                title={settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions text overlay'}
+                aria-pressed={settings.captionsEnabled}
+              >
+                <Captions className="w-4 h-4" />
+                <span className="text-xs font-black uppercase tracking-widest">{settings.captionsEnabled ? 'Captions ON' : 'Captions OFF'}</span>
+              </button>
+
+              <div className="relative">
+                <button
+                  onClick={() => setShowSettings(!showSettings)}
+                  className={cn(
+                    "p-2 rounded-full border-2 transition-all min-h-[44px] min-w-[44px] flex items-center justify-center",
+                    showSettings ? "bg-slate-100 border-slate-300" : "bg-background border-slate-200 hover:border-indigo-300"
+                  )}
+                  title="Caption Visual Settings"
+                  aria-expanded={showSettings}
+                >
+                  <Settings className="w-5 h-5 text-slate-600" />
+                </button>
+
+                {/* Caption Settings Popover */}
+                {showSettings && (
+                  <div className="absolute bottom-full right-0 mb-4 bg-background border-2 rounded-2xl shadow-2xl p-6 w-72 z-40 animate-in fade-in slide-in-from-bottom-4 ring-1 ring-black/5">
+                    <div className="flex justify-between items-center mb-6">
+                      <h4 className="font-black text-xs uppercase tracking-widest text-slate-900">Custom Display</h4>
+                      <button 
+                        onClick={() => setShowSettings(false)}
+                        className="text-slate-400 hover:text-slate-900 transition-colors"
+                        aria-label="Close settings"
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    {/* ... Settings Content remains inside popover ... */}
+                    <div className="space-y-6 text-xs">
+                      <div>
+                        <label className="block mb-2 font-bold text-slate-500 uppercase tracking-tighter">Size</label>
+                        <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
+                          {['small', 'medium', 'large'].map((size) => (
+                            <button
+                              key={size}
+                              onClick={() => updateCaptionSetting('captionFontSize', size)}
+                              className={cn(
+                                "flex-1 px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
+                                settings.captionFontSize === size ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-900"
+                              )}
+                            >
+                              {size}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block mb-2 font-bold text-slate-500 uppercase tracking-tighter">Color</label>
+                        <div className="flex gap-1">
+                          {['white', 'yellow', 'black'].map((color) => (
+                            <button
+                              key={color}
+                              onClick={() => updateCaptionSetting('captionTextColor', color)}
+                              className={cn(
+                                "flex-1 px-2 py-1.5 rounded-lg border-2 capitalize font-bold",
+                                settings.captionTextColor === color ? "border-indigo-600 bg-indigo-50 text-indigo-600" : "border-slate-100 hover:border-slate-200"
+                              )}
+                            >
+                              {color}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block mb-2 font-bold text-slate-500 uppercase tracking-tighter">Background</label>
+                        <div className="flex gap-1">
+                          {['black', 'gray', 'transparent'].map((bg) => (
+                            <button
+                              key={bg}
+                              onClick={() => updateCaptionSetting('captionBackgroundColor', bg)}
+                              className={cn(
+                                "flex-1 px-2 py-1.5 rounded-lg border-2 capitalize font-bold",
+                                settings.captionBackgroundColor === bg ? "border-indigo-600 bg-indigo-50 text-indigo-600" : "border-slate-100 hover:border-slate-200"
+                              )}
+                            >
+                              {bg}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Transcript Panel */}
