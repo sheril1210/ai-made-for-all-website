@@ -383,36 +383,40 @@ export function AccessibleVideoPlayer({
         </div>
 
         <div className="flex items-center gap-2">
-          {/* CC Toggle and Settings (Always visible if captions available) */}
-          {(resolvedCaptionUrl || captionUrl) && (
-            <>
-              <button
-                onClick={() => updateSettings({ captionsEnabled: !settings.captionsEnabled })}
-                className={cn(
-                  "px-4 py-2 rounded-full flex items-center gap-2 min-h-[44px] transition-all border-2",
-                  settings.captionsEnabled 
-                    ? "bg-indigo-600 border-indigo-600 text-white shadow-md" 
-                    : "bg-background border-slate-200 text-slate-600 hover:border-indigo-300"
-                )}
-                title={settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions text overlay'}
-                aria-pressed={settings.captionsEnabled}
-              >
-                <Captions className="w-4 h-4" />
-                <span className="text-xs font-black uppercase tracking-widest">{settings.captionsEnabled ? 'Captions ON' : 'Captions OFF'}</span>
-              </button>
+          {/* CC Toggle and Settings (Always visible for compliance - disabled if no captions) */}
+          <button
+            onClick={() => updateSettings({ captionsEnabled: !settings.captionsEnabled })}
+            className={cn(
+              "px-4 py-2 rounded-full flex items-center gap-2 min-h-[44px] transition-all border-2",
+              !resolvedCaptionUrl && "opacity-50 grayscale cursor-not-allowed",
+              settings.captionsEnabled && resolvedCaptionUrl
+                ? "bg-indigo-600 border-indigo-600 text-white shadow-md" 
+                : "bg-background border-slate-200 text-slate-600 hover:border-indigo-300"
+            )}
+            title={!resolvedCaptionUrl ? 'No captions available' : settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions'}
+            aria-pressed={settings.captionsEnabled}
+            disabled={!resolvedCaptionUrl}
+          >
+            <Captions className="w-4 h-4" />
+            <span className="text-xs font-black uppercase tracking-widest">
+              {!resolvedCaptionUrl ? 'CC' : settings.captionsEnabled ? 'Captions ON' : 'Captions OFF'}
+            </span>
+          </button>
 
-              <div className="relative">
-                <button
-                  onClick={() => setShowSettings(!showSettings)}
-                  className={cn(
-                    "p-2 rounded-full border-2 transition-all min-h-[44px] min-w-[44px] flex items-center justify-center",
-                    showSettings ? "bg-slate-100 border-slate-300" : "bg-background border-slate-200 hover:border-indigo-300"
-                  )}
-                  title="Caption Visual Settings"
-                  aria-expanded={showSettings}
-                >
-                  <Settings className="w-5 h-5 text-slate-600" />
-                </button>
+          <div className="relative">
+            <button
+              onClick={() => setShowSettings(!showSettings)}
+              className={cn(
+                "p-2 rounded-full border-2 transition-all min-h-[44px] min-w-[44px] flex items-center justify-center",
+                !resolvedCaptionUrl && "opacity-50 grayscale cursor-not-allowed",
+                showSettings ? "bg-slate-100 border-slate-300" : "bg-background border-slate-200 hover:border-indigo-300"
+              )}
+              title={!resolvedCaptionUrl ? 'No captions available' : 'Caption Visual Settings'}
+              aria-expanded={showSettings}
+              disabled={!resolvedCaptionUrl}
+            >
+              <Settings className="w-5 h-5 text-slate-600" />
+            </button>
 
                 {/* Caption Settings Popover */}
                 {showSettings && (
@@ -483,13 +487,11 @@ export function AccessibleVideoPlayer({
                         </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
-            </>
-          )}
-        </div>
-      </div>
+            </div>
+          </div>
 
       {/* Transcript Panel */}
       {showTranscript && (
