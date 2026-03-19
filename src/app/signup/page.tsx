@@ -23,56 +23,56 @@ import {
   Sparkles,
   Loader2,
   CheckCircle2,
-  Calendar
+  Calendar,
+  Info
 } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormErrorSummary,
+} from '@/components/ui/form'
 
 type SignupStep = 'role' | 'details'
 
 export default function SignupPage() {
   const router = useRouter()
   const [step, setStep] = useState<SignupStep>('role')
-  const [formData, setFormData] = useState<SignupFormData>({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    fullName: '',
-    role: 'student',
-  })
-  const [errors, setErrors] = useState<Partial<Record<keyof SignupFormData, string>>>({})
-  const [generalError, setGeneralError] = useState<string>('')
   const [isLoading, setIsLoading] = useState(false)
+  const [generalError, setGeneralError] = useState<string>('')
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
-    if (errors[name as keyof SignupFormData]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }))
-    }
-  }
+  const form = useForm<SignupFormData>({
+    resolver: zodResolver(signupSchema),
+    mode: 'onBlur',
+    defaultValues: formData,
+  })
 
+  // Synchronize form role when it changes in the steps
   const handleRoleSelect = (role: SignupFormData['role']) => {
     setFormData((prev) => ({ ...prev, role }))
+    form.setValue('role', role)
     setStep('details')
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const onSubmit = async (data: SignupFormData) => {
     setGeneralError('')
-    setErrors({})
     setIsLoading(true)
 
     try {
-      // Validate form data
-      const validatedData = signupSchema.parse(formData)
-
       // Step 1: Create user in Supabase Auth
-      const normalizedEmail = validatedData.email.toLowerCase().trim();
+      const normalizedEmail = data.email.toLowerCase().trim();
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: normalizedEmail,
-        password: validatedData.password,
+        password: data.password,
         options: {
           data: {
-            full_name: validatedData.fullName,
+            full_name: data.fullName,
           },
           emailRedirectTo: `${window.location.origin}/login`,
         },
@@ -99,10 +99,10 @@ export default function SignupPage() {
         .from('profiles')
         .insert({
           id: authData.user.id,
-          full_name: validatedData.fullName,
+          full_name: data.fullName,
           email: normalizedEmail,
           account_status:
-            validatedData.role === 'student'
+            data.role === 'student'
               ? 'pending_age_verification'
               : 'active',
         })
@@ -117,7 +117,7 @@ export default function SignupPage() {
       const { data: roleData } = await supabase
         .from('roles')
         .select('id')
-        .eq('name', validatedData.role)
+        .eq('name', data.role)
         .single()
 
       if (roleData) {
@@ -129,47 +129,38 @@ export default function SignupPage() {
           })
       }
 
-      // Step 4: Send welcome email (via internal API to keep SMTP safe)
+      // Step 4: Send welcome email
       try {
         await fetch('/api/auth/welcome', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email: normalizedEmail,
-            name: validatedData.fullName,
-            role: validatedData.role,
+            name: data.fullName,
+            role: data.role,
           }),
         });
       } catch (emailErr) {
-        // We don't block the signup if the welcome email fails, but we log it
         console.error('Failed to send welcome email:', emailErr);
       }
 
       // Redirect based on role
-      if (validatedData.role === 'student') {
+      if (data.role === 'student') {
         router.push('/onboarding/age-verification')
-      } else if (validatedData.role === 'teacher') {
+      } else if (data.role === 'teacher') {
         router.push('/teacher/dashboard')
-      } else if (validatedData.role === 'admin') {
+      } else if (data.role === 'admin') {
         router.push('/admin/users')
-      } else if (validatedData.role === 'parent') {
+      } else if (data.role === 'parent') {
         router.push('/dashboard/parent')
-      } else if (validatedData.role === 'professional') {
+      } else if (data.role === 'professional') {
         router.push('/my-learning/analytics')
       } else {
         router.push('/dashboard')
       }
 
     } catch (error: any) {
-      if (error.name === 'ZodError') {
-        const fieldErrors: Partial<Record<keyof SignupFormData, string>> = {}
-        error.errors?.forEach((err: any) => {
-          if (err.path?.[0]) fieldErrors[err.path[0] as keyof SignupFormData] = err.message
-        })
-        setErrors(fieldErrors)
-      } else {
-        setGeneralError('An unexpected error occurred. Please try again.')
-      }
+      setGeneralError('An unexpected error occurred. Please try again.')
       setIsLoading(false)
     }
   }
@@ -267,101 +258,124 @@ export default function SignupPage() {
                   ))}
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  {generalError && (
-                    <div 
-                      className="p-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl animate-in fade-in slide-in-from-top-1"
-                      role="alert"
-                      aria-live="polite"
-                    >
-                      {generalError}
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <Label htmlFor="fullName">Full Name</Label>
-                    <Input
-                      id="fullName"
-                      name="fullName"
-                      placeholder="Jane Doe"
-                      value={formData.fullName}
-                      onChange={handleChange}
-                      className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
-                      autoComplete="name"
-                      aria-invalid={!!errors.fullName}
-                      aria-describedby={errors.fullName ? "fullName-error" : undefined}
-                    />
-                    {errors.fullName && <p id="fullName-error" className="text-xs text-red-600 font-bold">{errors.fullName}</p>}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email Address</Label>
-                    <Input
-                      id="email"
-                      name="email"
-                      type="email"
-                      placeholder="jane@example.com"
-                      value={formData.email}
-                      onChange={handleChange}
-                      className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
-                      autoComplete="email"
-                      aria-invalid={!!errors.email}
-                      aria-describedby={errors.email ? "email-signup-error" : undefined}
-                    />
-                    {errors.email && <p id="email-signup-error" className="text-xs text-red-600 font-bold">{errors.email}</p>}
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="password">Password</Label>
-                      <Input
-                        id="password"
-                        name="password"
-                        type="password"
-                        placeholder="••••••••"
-                        value={formData.password}
-                        onChange={handleChange}
-                        className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
-                        autoComplete="new-password"
-                        aria-invalid={!!errors.password}
-                        aria-describedby={errors.password ? "password-signup-error" : undefined}
-                      />
-                      {errors.password && <p id="password-signup-error" className="text-xs text-red-600 font-bold">{errors.password}</p>}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="confirmPassword">Confirm</Label>
-                      <Input
-                        id="confirmPassword"
-                        name="confirmPassword"
-                        type="password"
-                        placeholder="••••••••"
-                        value={formData.confirmPassword}
-                        onChange={handleChange}
-                        className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl py-6"
-                        autoComplete="new-password"
-                        aria-invalid={!!errors.confirmPassword}
-                        aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
-                      />
-                      {errors.confirmPassword && <p id="confirmPassword-error" className="text-xs text-red-600 font-bold">{errors.confirmPassword}</p>}
-                    </div>
-                  </div>
-
-                  {formData.role === 'student' && (
-                    <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex gap-3 text-sm text-blue-900 font-medium">
-                      <Calendar className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
-                      <p>Note: Students will be asked to verify their age in the next step to ensure safe learning.</p>
-                    </div>
-                  )}
-
-                  <Button type="submit" className="w-full py-6 text-base font-bold rounded-xl hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]" disabled={isLoading}>
-                    {isLoading ? (
-                      <><Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> Creating Account...</>
-                    ) : (
-                      'Create Account'
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <FormErrorSummary />
+                    
+                    {generalError && (
+                      <div 
+                        className="p-3 text-sm text-red-700 bg-red-50 border border-red-100 rounded-xl animate-in fade-in slide-in-from-top-1"
+                        role="alert"
+                        aria-live="polite"
+                      >
+                        {generalError}
+                      </div>
                     )}
-                  </Button>
-                </form>
+
+                    <FormField
+                      control={form.control}
+                      name="fullName"
+                      render={({ field, fieldState }) => (
+                        <FormItem>
+                          <FormLabel required>Full Name</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="Jane Doe"
+                              className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
+                              autoComplete="name"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage success={!fieldState.error && !!field.value ? "Looks good!" : undefined} />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="email"
+                      render={({ field, fieldState }) => (
+                        <FormItem>
+                          <FormLabel required>Email Address</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="email"
+                              placeholder="jane@example.com"
+                              className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
+                              autoComplete="email"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage success={!fieldState.error && !!field.value ? "Valid email address" : undefined} />
+                        </FormItem>
+                      )}
+                    />
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="password"
+                        render={({ field, fieldState }) => (
+                          <FormItem>
+                            <FormLabel required>Password</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
+                                autoComplete="new-password"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormDescription className="flex items-center gap-1 mt-1">
+                              <Info className="h-3 w-3" /> Must be at least 8 characters
+                            </FormDescription>
+                            <FormMessage success={!fieldState.error && !!field.value ? "Secure password" : undefined} />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="confirmPassword"
+                        render={({ field, fieldState }) => (
+                          <FormItem>
+                            <FormLabel required>Confirm</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="password"
+                                placeholder="••••••••"
+                                className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
+                                autoComplete="new-password"
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage success={!fieldState.error && !!field.value ? "Passwords match" : undefined} />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    {form.watch('role') === 'student' && (
+                      <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl flex gap-3 text-sm text-blue-900 font-medium">
+                        <Calendar className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                        <p>Note: Students will be asked to verify their age in the next step to ensure safe learning.</p>
+                      </div>
+                    )}
+
+                    <Button 
+                      type="submit" 
+                      className="w-full h-14 text-base font-bold rounded-xl hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]" 
+                      disabled={isLoading}
+                    >
+                      {isLoading ? (
+                        <><Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> Creating Account...</>
+                      ) : (
+                        'Create Account'
+                      )}
+                    </Button>
+                  </form>
+                </Form>
               )}
             </CardContent>
           </Card>

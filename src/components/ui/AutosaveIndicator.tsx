@@ -20,7 +20,11 @@ export function AutosaveIndicator({
     const isOnline = useOnlineStatus();
 
     return (
-        <div className={cn("flex items-center gap-2 text-xs font-medium transition-all duration-300", className)}>
+        <div 
+            className={cn("flex items-center gap-2 text-xs font-medium transition-all duration-300", className)}
+            aria-live="polite"
+            role="status"
+        >
             {/* Offine State */}
             {!isOnline && (
                 <span className="flex items-center gap-1.5 text-amber-600 bg-amber-50 px-2 py-1 rounded-full border border-amber-100">

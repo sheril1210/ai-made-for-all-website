@@ -15,7 +15,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Shield, Sparkles, Mail, Lock, ArrowRight, Loader2, Info } from 'lucide-react';
+import { Shield, Sparkles, Mail, Lock, ArrowRight, Loader2, Info, CheckCircle2 } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormErrorSummary,
+} from '@/components/ui/form';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -31,45 +43,37 @@ function LoginForm() {
   const redirectPath = searchParams.get('redirect') || searchParams.get('redirectTo');
   const errorCode = searchParams.get('error');
 
-  const [formData, setFormData] = useState<LoginFormData>({
-    email: '',
-    password: '',
-    rememberMe: false, // Default to session-only (false)
-  });
-  const [errors, setErrors] = useState<Partial<Record<keyof LoginFormData, string>>>({});
+  const [isLoading, setIsLoading] = useState(false);
   const [generalError, setGeneralError] = useState<string>(
     errorCode === 'account_deactivated' ? 'Your account has been deactivated. Please contact support.' : ''
   );
-  const [isLoading, setIsLoading] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name as keyof LoginFormData]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }));
-    }
-  };
+  const form = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    mode: 'onBlur',
+    defaultValues: {
+      email: '',
+      password: '',
+      rememberMe: false,
+    },
+  });
 
   const handleCheckboxChange = (checked: boolean) => {
-    console.log('Checkbox changed:', checked);
-    setFormData((prev) => ({ ...prev, rememberMe: checked }));
+    form.setValue('rememberMe', checked);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (data: LoginFormData) => {
     setGeneralError('');
-    setErrors({});
     setIsLoading(true);
 
     try {
-      const validatedData = loginSchema.parse(formData);
-      const normalizedEmail = validatedData.email.toLowerCase().trim();
+      const normalizedEmail = data.email.toLowerCase().trim();
 
       console.log('[DEBUG] Attempting login for:', normalizedEmail);
 
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
-        password: validatedData.password,
+        password: data.password,
       });
 
       if (authError || !authData.user) {
@@ -95,9 +99,7 @@ function LoginForm() {
       }
 
       // Handle session persistence if rememberMe is checked
-      if (formData.rememberMe) {
-        // By default Supabase uses localStorage, which is persistent.
-        // We ensure the session is properly established.
+      if (data.rememberMe) {
         console.log('Remember me enabled for this session');
       }
       console.log('Auth success, user ID:', authData.user.id);
@@ -208,120 +210,126 @@ function LoginForm() {
       }
 
     } catch (error: any) {
-      if (error?.name === 'ZodError' || Array.isArray(error?.errors)) {
-        const fieldErrors: Partial<Record<keyof LoginFormData, string>> = {};
-        error.errors.forEach((err: any) => {
-          if (err.path[0]) fieldErrors[err.path[0] as keyof LoginFormData] = err.message;
-        });
-        setErrors(fieldErrors);
-      } else {
-        setGeneralError('An unexpected error occurred. Please try again.');
-        console.error('Login error:', error);
-      }
+      setGeneralError('An unexpected error occurred. Please try again.');
+      console.error('Login error:', error);
       setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} method="POST" noValidate className="space-y-6">
-      {generalError && (
-        <div 
-          className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake"
-          role="alert"
-          aria-live="polite"
-        >
-          <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="text-sm font-bold text-rose-700 leading-snug">{generalError}</p>
-        </div>
-      )}
-
-      <div className="space-y-3">
-        <Label htmlFor="email" className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
-          Email Address
-        </Label>
-        <div className="relative group">
-          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            placeholder="name@example.com"
-            value={formData.email}
-            onChange={handleChange}
-            className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
-            aria-invalid={!!errors.email}
-            aria-describedby={errors.email ? "email-error" : undefined}
-            autoComplete="email"
-          />
-        </div>
-        {errors.email && <p id="email-error" className="text-xs font-bold text-rose-600 ml-1">{errors.email}</p>}
-      </div>
-
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <Label htmlFor="password" className="text-slate-700 font-bold uppercase text-[10px] tracking-widest">
-            Password
-          </Label>
-          <Link
-            href="/reset-password"
-            className="text-[10px] font-black text-blue-600 hover:text-blue-700 uppercase tracking-widest transition-colors"
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} method="POST" noValidate className="space-y-6">
+        <FormErrorSummary />
+        
+        {generalError && (
+          <div 
+            className="flex items-start gap-3 p-4 bg-rose-50 border border-rose-100 rounded-2xl animate-shake"
+            role="alert"
+            aria-live="polite"
           >
-            Forgot password?
-          </Link>
-        </div>
-        <div className="relative group">
-          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            placeholder="••••••••"
-            value={formData.password}
-            onChange={handleChange}
-            className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium"
-            aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? "password-error" : undefined}
-            autoComplete="current-password"
-          />
-        </div>
-        {errors.password && <p id="password-error" className="text-xs font-bold text-rose-600 ml-1">{errors.password}</p>}
-      </div>
+            <Info className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm font-bold text-rose-700 leading-snug">{generalError}</p>
+          </div>
+        )}
 
-      <div className="flex items-center space-x-3 px-1">
-        <div className="flex items-center">
-          <input
-            id="rememberMe"
-            type="checkbox"
-            checked={formData.rememberMe}
-            onChange={(e) => handleCheckboxChange(e.target.checked)}
-            className="w-5 h-5 rounded border-2 border-slate-200 text-blue-600 focus:ring-blue-500 transition-all cursor-pointer"
-          />
-        </div>
-        <Label
-          htmlFor="rememberMe"
-          className="text-sm font-bold text-slate-600 cursor-pointer select-none py-1"
-        >
-          Remember me for 30 days
-        </Label>
-      </div>
-
-      <div className="pt-4">
-        <Button
-          type="submit"
-          className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
-          disabled={isLoading}
-        >
-          {isLoading ? (
-            <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
-          ) : (
-            <>
-              Log In
-              <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
-            </>
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field, fieldState }) => (
+            <FormItem>
+              <FormLabel required className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
+                Email Address
+              </FormLabel>
+              <FormControl>
+                <div className="relative group">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
+                  <Input
+                    placeholder="name@example.com"
+                    className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium py-0"
+                    autoComplete="email"
+                    {...field}
+                  />
+                </div>
+              </FormControl>
+              <FormMessage success={!fieldState.error && !!field.value ? "Valid email address" : undefined} />
+            </FormItem>
           )}
-        </Button>
-      </div>
-    </form>
+        />
+
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field, fieldState }) => (
+            <FormItem>
+              <div className="flex items-center justify-between px-1">
+                <FormLabel required className="text-slate-700 font-bold uppercase text-[10px] tracking-widest">
+                  Password
+                </FormLabel>
+                <Link
+                  href="/reset-password"
+                  className="text-[10px] font-black text-blue-600 hover:text-blue-700 uppercase tracking-widest transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+              <FormControl>
+                <div className="relative group">
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
+                  <Input
+                    type="password"
+                    placeholder="••••••••"
+                    className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium py-0"
+                    autoComplete="current-password"
+                    {...field}
+                  />
+                </div>
+              </FormControl>
+              <FormMessage success={!fieldState.error && !!field.value ? "Password entered" : undefined} />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="rememberMe"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center space-x-3 space-y-0 px-1">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  className="w-5 h-5 rounded border-2 border-slate-200 text-blue-600 focus:ring-blue-500 transition-all cursor-pointer"
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel
+                  className="text-sm font-bold text-slate-600 cursor-pointer select-none py-1"
+                >
+                  Remember me for 30 days
+                </FormLabel>
+              </div>
+            </FormItem>
+          )}
+        />
+
+        <div className="pt-4">
+          <Button
+            type="submit"
+            className="w-full h-16 py-6 text-lg font-black rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all hover:-translate-y-1 active:scale-95 group"
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
+            ) : (
+              <>
+                Log In
+                <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+        </div>
+      </form>
+    </Form>
   );
 }
 

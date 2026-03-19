@@ -14,6 +14,8 @@ import {
 
 import { cn } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
+import { AlertCircle, CheckCircle2 } from "lucide-react"
 
 const Form = FormProvider
 
@@ -88,17 +90,24 @@ FormItem.displayName = "FormItem"
 
 const FormLabel = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>
->(({ className, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> & { required?: boolean }
+>(({ className, required, ...props }, ref) => {
   const { error, formItemId } = useFormField()
 
   return (
     <Label
       ref={ref}
-      className={cn(error && "text-destructive", className)}
+      className={cn(error && "text-destructive font-bold", className)}
       htmlFor={formItemId}
       {...props}
-    />
+    >
+      {props.children}
+      {required && (
+        <span className="text-destructive ml-1" aria-hidden="true" title="Required">
+          *
+        </span>
+      )}
+    </Label>
   )
 })
 FormLabel.displayName = "FormLabel"
@@ -144,8 +153,8 @@ FormDescription.displayName = "FormDescription"
 
 const FormMessage = React.forwardRef<
   HTMLParagraphElement,
-  React.HTMLAttributes<HTMLParagraphElement>
->(({ className, children, ...props }, ref) => {
+  React.HTMLAttributes<HTMLParagraphElement> & { success?: boolean }
+>(({ className, children, success, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
   const body = error ? String(error?.message ?? "") : children
 
@@ -158,15 +167,87 @@ const FormMessage = React.forwardRef<
       ref={ref}
       id={formMessageId}
       role="alert"
-      aria-live="assertive"
-      className={cn("text-sm font-medium text-destructive", className)}
+      aria-live={error ? "assertive" : "polite"}
+      className={cn(
+        "text-sm font-medium flex items-center gap-1.5",
+        error ? "text-destructive" : success ? "text-green-600" : "text-muted-foreground",
+        className
+      )}
       {...props}
     >
+      {error && <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />}
+      {!error && success && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
       {body}
     </p>
   )
 })
 FormMessage.displayName = "FormMessage"
+
+const FormErrorSummary = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => {
+  const { formState: { errors, submitCount, isSubmitting } } = useFormContext()
+  const internalRef = React.useRef<HTMLDivElement>(null)
+  
+  const errorEntries = Object.entries(errors)
+  
+  React.useEffect(() => {
+    if (submitCount > 0 && errorEntries.length > 0 && !isSubmitting) {
+      internalRef.current?.focus()
+    }
+  }, [submitCount, isSubmitting, errorEntries.length])
+
+  if (errorEntries.length === 0) return null
+
+  return (
+    <Alert
+      variant="destructive"
+      ref={(node) => {
+        // Handle merged refs
+        if (typeof ref === 'function') ref(node)
+        else if (ref) ref.current = node
+        // @ts-ignore
+        internalRef.current = node
+      }}
+      className={cn("mb-6 focus:ring-2 focus:ring-destructive focus:ring-offset-2 outline-none", className)}
+      tabIndex={-1}
+      role="alert"
+      aria-live="assertive"
+      {...props}
+    >
+      <AlertCircle className="h-4 w-4" />
+      <AlertTitle className="font-bold">
+        There are {errorEntries.length} {errorEntries.length === 1 ? 'error' : 'errors'} in this form
+      </AlertTitle>
+      <AlertDescription>
+        <p className="mb-2">Please correct the following:</p>
+        <ul className="list-disc pl-5 space-y-1">
+          {errorEntries.map(([name, error]) => (
+            <li key={name}>
+              <button
+                type="button"
+                onClick={() => {
+                  const element = document.getElementsByName(name)[0] || document.getElementById(name)
+                  if (!element) {
+                    // Try to find the form item by ID if it's standard shadcn
+                    // This is a bit of a guess but often works if we can find the label or container
+                  }
+                  element?.focus()
+                  element?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }}
+                className="text-sm underline hover:no-underline text-left font-medium"
+              >
+                <span className="capitalize">{name.replace(/([A-Z])/g, ' $1').trim()}</span>: {error?.message as string}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  )
+})
+FormErrorSummary.displayName = "FormErrorSummary"
 
 export {
   useFormField,
@@ -177,4 +258,5 @@ export {
   FormDescription,
   FormMessage,
   FormField,
+  FormErrorSummary,
 }
