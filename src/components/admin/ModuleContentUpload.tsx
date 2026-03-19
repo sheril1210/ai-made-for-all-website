@@ -490,11 +490,33 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
                           if (file) {
                             const res = await uploadCaption(file, courseId, module.id);
                             if (res.success) {
-                              const updateRes = await updateModule({ id: module.id, caption_url: res.url });
+                              // Auto-generate transcript from VTT if transcript is empty
+                              let transcriptUpdate = {};
+                              if (!module.transcript) {
+                                try {
+                                  const text = await file.text();
+                                  const cleanTranscript = text
+                                    .replace(/WEBVTT/g, '')
+                                    .replace(/\d\d:\d\d:\d\d\.\d\d\d --> \d\d:\d\d:\d\d\.\d\d\d/g, '')
+                                    .replace(/<\/?[^>]+(>|$)/g, "") // remove tags
+                                    .replace(/\n{2,}/g, '\n')       // collapse newlines
+                                    .trim();
+                                  transcriptUpdate = { transcript: cleanTranscript };
+                                } catch (e) {
+                                  console.warn('Failed to parse transcript from VTT:', e);
+                                }
+                              }
+
+                              const updateRes = await updateModule({ 
+                                id: module.id, 
+                                caption_url: res.url,
+                                ...transcriptUpdate
+                              });
+
                               if (updateRes.error) {
                                 toast.error(updateRes.error.message || 'Failed to link captions in database');
                               } else {
-                                toast.success('Captions uploaded and linked successfully!');
+                                toast.success('Captions uploaded and transcript synchronized!');
                                 if (onUpdate) onUpdate();
                               }
                             } else {
@@ -526,6 +548,32 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
                       >
                         Save Transcript
                       </Button>
+                      {module.caption_url && (
+                        <Button
+                          onClick={async () => {
+                            // Fetch VTT content via signed URL
+                            const { url } = await getSignedUrl('course-videos', module.caption_url || '');
+                            if (!url) {
+                              toast.error('Failed to access caption file');
+                              return;
+                            }
+                            const response = await fetch(url);
+                            const text = await response.text();
+                            const cleanTranscript = text
+                              .replace(/WEBVTT/g, '')
+                              .replace(/\d\d:\d\d:\d\d\.\d\d\d --> \d\d:\d\d:\d\d\.\d\d\d/g, '')
+                              .replace(/<\/?[^>]+(>|$)/g, "") // remove tags
+                              .replace(/\n{2,}/g, '\n')       // collapse newlines
+                              .trim();
+                            await updateModule({ id: module.id, transcript: cleanTranscript });
+                            if (onUpdate) onUpdate();
+                            toast.success('Transcript regenerated from captions!');
+                          }}
+                          className="h-8 px-4 bg-indigo-600 hover:bg-indigo-500 text-white font-black uppercase text-[9px] rounded-lg"
+                        >
+                          Regenerate from Captions
+                        </Button>
+                      )}
                     </div>
 
                     <p className="text-[10px] font-bold text-slate-400 uppercase leading-snug pb-2">

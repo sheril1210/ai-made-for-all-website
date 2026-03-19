@@ -354,7 +354,7 @@ export function AccessibleVideoPlayer({
             )}
           </button>
 
-          {(transcriptUrl || transcriptText) && (
+          {(transcriptUrl || transcriptText || resolvedCaptionUrl) && (
             <button
               onClick={loadTranscript}
               className="px-4 py-2 bg-secondary text-secondary-foreground rounded-full hover:bg-secondary/90 flex items-center gap-2 min-h-[44px] transition-all"
