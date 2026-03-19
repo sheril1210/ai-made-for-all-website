@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { useProgressAutosave } from '@/hooks/useModuleProgress';
 import { AutosaveIndicator } from '@/components/ui/AutosaveIndicator';
 import { supabase } from '@/lib/supabase/client';
-import { X, Search, Settings, FileText, Play, Pause, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Search, Settings, FileText, Play, Pause, ChevronDown, ChevronUp, Captions } from 'lucide-react';
 
 /**
  * Accessible Video Player with Caption Support (Story 10.4)
@@ -305,8 +305,9 @@ export function AccessibleVideoPlayer({
             )}
             title={settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions'}
             aria-pressed={settings.captionsEnabled}
+            disabled={!resolvedCaptionUrl}
           >
-            <CCIcon className="w-5 h-5" />
+            <Captions className="w-5 h-5" />
           </button>
           
           <button
@@ -315,7 +316,7 @@ export function AccessibleVideoPlayer({
             title="Caption Settings"
             aria-expanded={showSettings}
           >
-            <SettingsIcon className="w-5 h-5" />
+            <Settings className="w-5 h-5" />
           </button>
         </div>
 
@@ -400,9 +401,9 @@ export function AccessibleVideoPlayer({
           aria-label={isPlaying ? 'Pause video' : 'Play video'}
         >
           {isPlaying ? (
-            <><PauseIcon className="w-4 h-4" /> Pause</>
+            <><Pause className="w-4 h-4" /> Pause</>
           ) : (
-            <><PlayIcon className="w-4 h-4" /> Play</>
+            <><Play className="w-4 h-4" /> Play</>
           )}
         </button>
 
@@ -413,7 +414,7 @@ export function AccessibleVideoPlayer({
             aria-expanded={showTranscript}
             aria-controls={`transcript-${containerId}`}
           >
-            <TranscriptIcon className="w-4 h-4" />
+            <FileText className="w-4 h-4" />
             {showTranscript ? 'Hide' : 'View'} Transcript
           </button>
         )}
@@ -438,7 +439,7 @@ export function AccessibleVideoPlayer({
                 className="w-full pl-8 pr-3 py-1 text-sm border rounded bg-background"
                 aria-label="Search within transcript"
               />
-              <SearchIcon className="absolute left-2 top-1.5 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-2 top-1.5 w-4 h-4 text-muted-foreground" />
             </div>
           </div>
           
@@ -479,50 +480,6 @@ function HighlightedText({ text, highlight }: { text: string; highlight: string 
   );
 }
 
-// Icons
-const CCIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M7 8V16M7 12H11M17 8V16M17 12H21" stroke="none" />
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M7 10a2 2 0 0 1 2-2h1" />
-    <path d="M7 14a2 2 0 0 0 2 2h1" />
-    <path d="M14 10a2 2 0 0 1 2-2h1" />
-    <path d="M14 14a2 2 0 0 0 2 2h1" />
-  </svg>
-);
-
-const SettingsIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-  </svg>
-);
-
-const PlayIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <polygon points="5 3 19 12 5 21 5 3" />
-  </svg>
-);
-
-const PauseIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <rect x="6" y="4" width="4" height="16" />
-    <rect x="14" y="4" width="4" height="16" />
-  </svg>
-);
-
-const TranscriptIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M4 7h16M4 12h16M4 17h10" />
-  </svg>
-);
-
-const SearchIcon = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <circle cx="11" cy="11" r="8" />
-    <path d="m21 21-4.3-4.3" />
-  </svg>
-);
 
 /**
  * Caption File Upload Component (for admin use)

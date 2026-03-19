@@ -2,7 +2,7 @@
 
 import { Module, RegionalContent, ModuleProgress, ModuleFile } from '@/types/course'
 import { Assessment } from '@/types/assessment'
-import { VideoPlayer } from '@/components/module/VideoPlayer'
+import { AccessibleVideoPlayer } from '@/components/video/AccessibleVideoPlayer';
 import { Button } from '@/components/ui/button'
 import { CheckCircle2, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
@@ -107,9 +107,9 @@ export function ModuleContent({
         enabled: !complete
     });
 
-    // Find first VTT/SRT file
+    // Find first VTT/SRT file (Legacy support)
     const captionFile = files.find(f => f.file_url.endsWith('.vtt') || f.file_url.endsWith('.srt'));
-    const activeCaptionUrl = captionFile?.file_url;
+    const activeCaptionUrl = module.caption_url || captionFile?.file_url;
 
     const hasVideo = module.content_type === 'video' || module.content_type === 'mixed'
     const hasText = module.content_type === 'text' || module.content_type === 'mixed'
@@ -246,9 +246,10 @@ export function ModuleContent({
 
             {hasVideo && module.content_url && (
                 <div className="rounded-2xl overflow-hidden shadow-2xl shadow-indigo-900/10 ring-1 ring-slate-900/5 bg-slate-900">
-                    <VideoPlayer
+                    <AccessibleVideoPlayer
                         videoUrl={module.content_url}
-                        captionUrl={activeCaptionUrl}
+                        captionUrl={activeCaptionUrl || undefined}
+                        transcriptText={module.transcript || undefined}
                         userId={userId}
                         moduleId={module.id}
                         courseId={courseId}
@@ -256,6 +257,7 @@ export function ModuleContent({
                         enableTracking={false} // Disable independent tracking
                         onProgressUpdate={setVideoProgress}
                         onComplete={() => setVideoCompleted(true)}
+                        title={module.title}
                     />
                 </div>
             )}
