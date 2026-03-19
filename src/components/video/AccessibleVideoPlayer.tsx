@@ -395,13 +395,13 @@ export function AccessibleVideoPlayer({
                 ? "bg-indigo-600 border-indigo-600 text-white shadow-md" 
                 : "bg-background border-slate-200 text-slate-600 hover:border-indigo-300"
             )}
-            title={!resolvedCaptionUrl ? 'No captions available' : settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions'}
+            title={!captionUrl ? 'Captions were not provided for this module' : !resolvedCaptionUrl ? 'Failed to resolve caption source' : settings.captionsEnabled ? 'Disable Captions' : 'Enable Captions'}
             aria-pressed={settings.captionsEnabled}
             disabled={!resolvedCaptionUrl}
           >
             <Captions className="w-4 h-4" />
             <span className="text-xs font-black uppercase tracking-widest">
-              {!resolvedCaptionUrl ? 'CC' : settings.captionsEnabled ? 'Captions ON' : 'Captions OFF'}
+              {!captionUrl ? 'No CC' : !resolvedCaptionUrl ? 'Error' : settings.captionsEnabled ? 'Captions ON' : 'Captions OFF'}
             </span>
           </button>
 

@@ -109,7 +109,10 @@ export function ModuleViewer({
   };
 
   // Caption detection (preference for new module field)
-  const legacyCaptionFile = supplementaryFiles.find((f) => f.file_url.endsWith('.vtt') || f.file_url.endsWith('.srt'));
+  const legacyCaptionFile = supplementaryFiles.find((f) => {
+    const p = f.file_url.toLowerCase().split('?')[0];
+    return p.endsWith('.vtt') || p.endsWith('.srt');
+  });
   const activeCaptionUrl = module.caption_url || legacyCaptionFile?.file_url;
 
   const handleVideoComplete = () => {

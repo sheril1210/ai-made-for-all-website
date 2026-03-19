@@ -108,7 +108,10 @@ export function ModuleContent({
     });
 
     // Find first VTT/SRT file (Legacy support)
-    const captionFile = files.find(f => f.file_url.endsWith('.vtt') || f.file_url.endsWith('.srt'));
+    const captionFile = files.find(f => {
+      const path = f.file_url.toLowerCase().split('?')[0];
+      return path.endsWith('.vtt') || path.endsWith('.srt');
+    });
     const activeCaptionUrl = module.caption_url || captionFile?.file_url;
 
     const hasVideo = module.content_type === 'video' || module.content_type === 'mixed'

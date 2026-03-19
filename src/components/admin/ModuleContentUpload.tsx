@@ -24,6 +24,7 @@ import {
   Replace
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { RichTextEditor } from '@/components/ui/RichTextEditor';
@@ -483,9 +484,10 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
                             const res = await uploadCaption(file, courseId, module.id);
                             if (res.success) {
                               await updateModule({ id: module.id, caption_url: res.url });
+                              toast.success('Captions uploaded and linked successfully!');
                               if (onUpdate) onUpdate();
                             } else {
-                              alert(res.error);
+                              toast.error(res.error || 'Failed to upload captions');
                             }
                           }
                         }}
