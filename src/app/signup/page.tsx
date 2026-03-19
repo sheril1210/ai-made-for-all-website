@@ -250,6 +250,7 @@ export default function SignupPage() {
                       key={role.id}
                       onClick={() => handleRoleSelect(role.id as any)}
                       className="flex items-center p-4 border-2 border-neutral-100 rounded-2xl hover:border-primary hover:bg-primary/[0.02] transition-all group text-left"
+                      aria-label={`Select ${role.title} role: ${role.desc}`}
                     >
                       <div className={`p-3 rounded-xl ${role.bg} ${role.color} mr-4 transition-transform group-hover:scale-110`}>
                         <role.icon className="w-6 h-6" aria-hidden="true" />
@@ -288,6 +289,8 @@ export default function SignupPage() {
                               placeholder="Jane Doe"
                               className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
                               autoComplete="name"
+                              required
+                              aria-required="true"
                               {...field}
                             />
                           </FormControl>
@@ -308,6 +311,8 @@ export default function SignupPage() {
                               placeholder="jane@example.com"
                               className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
                               autoComplete="email"
+                              required
+                              aria-required="true"
                               {...field}
                             />
                           </FormControl>
@@ -329,6 +334,8 @@ export default function SignupPage() {
                                 placeholder="••••••••"
                                 className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
                                 autoComplete="new-password"
+                                required
+                                aria-required="true"
                                 {...field}
                               />
                             </FormControl>
@@ -352,6 +359,8 @@ export default function SignupPage() {
                                 placeholder="••••••••"
                                 className="bg-neutral-50 border-neutral-200 focus:bg-white rounded-xl h-14 px-4"
                                 autoComplete="new-password"
+                                required
+                                aria-required="true"
                                 {...field}
                               />
                             </FormControl>

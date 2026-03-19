@@ -240,17 +240,19 @@ function LoginForm() {
               <FormLabel required className="text-slate-700 font-bold ml-1 uppercase text-[10px] tracking-widest">
                 Email Address
               </FormLabel>
-              <FormControl>
-                <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
+              <div className="relative group">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
+                <FormControl>
                   <Input
                     placeholder="name@example.com"
                     className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium py-0"
                     autoComplete="email"
+                    required
+                    aria-required="true"
                     {...field}
                   />
-                </div>
-              </FormControl>
+                </FormControl>
+              </div>
               <FormMessage success={!fieldState.error && !!field.value ? "Valid email address" : undefined} />
             </FormItem>
           )}
@@ -272,18 +274,20 @@ function LoginForm() {
                   Forgot password?
                 </Link>
               </div>
-              <FormControl>
-                <div className="relative group">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
+              <div className="relative group">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-blue-600 transition-colors" aria-hidden="true" />
+                <FormControl>
                   <Input
                     type="password"
                     placeholder="••••••••"
                     className="h-14 pl-12 bg-slate-50/50 border-slate-200 focus:bg-white rounded-2xl transition-all font-medium py-0"
                     autoComplete="current-password"
+                    required
+                    aria-required="true"
                     {...field}
                   />
-                </div>
-              </FormControl>
+                </FormControl>
+              </div>
               <FormMessage success={!fieldState.error && !!field.value ? "Password entered" : undefined} />
             </FormItem>
           )}
@@ -299,6 +303,7 @@ function LoginForm() {
                   checked={field.value}
                   onCheckedChange={field.onChange}
                   className="w-5 h-5 rounded border-2 border-slate-200 text-blue-600 focus:ring-blue-500 transition-all cursor-pointer"
+                  aria-label="Remember me for 30 days"
                 />
               </FormControl>
               <div className="space-y-1 leading-none">

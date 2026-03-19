@@ -153,14 +153,22 @@ FormDescription.displayName = "FormDescription"
 
 const FormMessage = React.forwardRef<
   HTMLParagraphElement,
-  React.HTMLAttributes<HTMLParagraphElement> & { success?: boolean }
+  React.HTMLAttributes<HTMLParagraphElement> & { success?: string | boolean }
 >(({ className, children, success, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : children
+  
+  // If there's an error, use the error message.
+  // Otherwise, if success is a string, use it as the message.
+  // Otherwise, use children.
+  const body = error 
+    ? String(error?.message ?? "") 
+    : (typeof success === 'string' ? success : children)
 
   if (!body) {
     return null
   }
+
+  const isSuccess = !error && !!success
 
   return (
     <p
@@ -170,13 +178,13 @@ const FormMessage = React.forwardRef<
       aria-live={error ? "assertive" : "polite"}
       className={cn(
         "text-sm font-medium flex items-center gap-1.5",
-        error ? "text-destructive" : success ? "text-green-600" : "text-muted-foreground",
+        error ? "text-destructive" : isSuccess ? "text-green-600" : "text-muted-foreground",
         className
       )}
       {...props}
     >
       {error && <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />}
-      {!error && success && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+      {isSuccess && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
       {body}
     </p>
   )
