@@ -78,26 +78,36 @@ export function AccessibleVideoPlayer({
     let isMounted = true;
 
     async function resolveUrls() {
-      if (isMounted) {
-        setIsLoading(true);
-        setError(null);
+      if (!isMounted) return;
+      
+      if (!videoUrl) {
+        if (isMounted) {
+          setIsLoading(false);
+          setError('No video content available for this module.');
+        }
+        return;
       }
 
+      setIsLoading(true);
+      setError(null);
+
       // Resolve Video
-      if (videoUrl) {
+      try {
         if (videoUrl.startsWith('http') || videoUrl.startsWith('blob:')) {
           if (isMounted) setResolvedVideoUrl(videoUrl);
         } else {
-          try {
-            const { data } = await supabase.storage
-              .from('course-videos')
-              .createSignedUrl(videoUrl, 3600);
-            if (isMounted && data?.signedUrl) setResolvedVideoUrl(data.signedUrl);
-          } catch (e) {
-            console.error('Video Resolve Error:', e);
-            if (isMounted) setError('Failed to resolve video content');
-          }
+          // Attempt resolution from course-videos bucket
+          const { data, error: storageError } = await supabase.storage
+            .from('course-videos')
+            .createSignedUrl(videoUrl, 3600);
+          
+          if (storageError) throw storageError;
+          if (isMounted && data?.signedUrl) setResolvedVideoUrl(data.signedUrl);
         }
+      } catch (e: any) {
+        console.error('Video Resolve Error:', e);
+        // Fallback or detailed error
+        if (isMounted) setError(`Failed to load video: ${e.message || 'Access denied'}`);
       }
 
       // Resolve Caption (and handle CORS via Blob)
@@ -118,9 +128,12 @@ export function AccessibleVideoPlayer({
               const response = await fetch(fetchUrl);
               if (response.ok) {
                 const text = await response.text();
+                // Ensure it's valid VTT
                 const blob = new Blob([text], { type: 'text/vtt' });
                 activeCaptionBlobUrl = URL.createObjectURL(blob);
                 if (isMounted) setResolvedCaptionUrl(activeCaptionBlobUrl);
+              } else {
+                console.warn('Caption fetch failed with status:', response.status);
               }
             }
           } catch (e) {
@@ -271,28 +284,63 @@ export function AccessibleVideoPlayer({
       )}
 
       {/* Video Container */}
-      <div className="relative group bg-slate-900 rounded-3xl overflow-hidden border-4 border-slate-100 shadow-2xl">
-        <video
-          ref={videoRef}
-          id={playerId}
-          crossOrigin="anonymous"
-          className="w-full aspect-video cursor-pointer"
-          onTimeUpdate={handleTimeUpdate}
-          onLoadedMetadata={handleLoadedMetadata}
-          onClick={togglePlay}
-          aria-label="Video content"
-        >
-          <source src={resolvedVideoUrl || ''} type="video/mp4" />
-          {resolvedCaptionUrl && (
-            <track
-              kind="captions"
-              src={resolvedCaptionUrl}
-              srcLang="en"
-              label="English"
-              default={settings.captionsEnabled}
-            />
-          )}
-        </video>
+      <div className="relative group bg-slate-900 rounded-3xl overflow-hidden border-4 border-slate-100 shadow-2xl min-h-[200px] flex items-center justify-center">
+        {isLoading ? (
+          <div className="flex flex-col items-center gap-4 text-white p-12">
+            <div className="w-12 h-12 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
+            <p className="text-xs font-black uppercase tracking-widest text-white/50">Loading Video Content...</p>
+          </div>
+        ) : error ? (
+          <div className="flex flex-col items-center gap-4 text-white p-12 text-center">
+            <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center text-red-500 mb-2">
+              <X size={32} />
+            </div>
+            <p className="text-sm font-bold">{error}</p>
+            <button 
+              onClick={() => window.location.reload()}
+              className="px-6 py-2 bg-indigo-600 rounded-full text-xs font-black uppercase tracking-widest hover:bg-indigo-700 transition"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <>
+            <video
+              ref={videoRef}
+              id={playerId}
+              crossOrigin="anonymous"
+              className="w-full h-auto cursor-pointer"
+              onTimeUpdate={handleTimeUpdate}
+              onLoadedMetadata={handleLoadedMetadata}
+              onClick={togglePlay}
+              aria-label="Video content"
+              src={resolvedVideoUrl || ''}
+              playsInline
+            >
+              {resolvedCaptionUrl && (
+                <track
+                  kind="captions"
+                  src={resolvedCaptionUrl}
+                  srcLang="en"
+                  label="English"
+                  default={settings.captionsEnabled}
+                />
+              )}
+            </video>
+
+            {/* Big Play Button Overlay */}
+            {!isPlaying && (
+              <div 
+                className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/40 transition-colors cursor-pointer"
+                onClick={togglePlay}
+              >
+                <div className="w-20 h-20 bg-white/20 backdrop-blur-md rounded-full flex items-center justify-center border-2 border-white/30 text-white scale-90 group-hover:scale-100 transition-all shadow-2xl">
+                  <Play size={32} fill="white" />
+                </div>
+              </div>
+            )}
+          </>
+        )}
 
 
         {/* Custom Overlay Controls (accessible via keyboard/mouse) */}
