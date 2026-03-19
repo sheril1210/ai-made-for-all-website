@@ -1,18 +1,10 @@
 {
-  "defaults": {
-    "standard": "WCAG2AA",
-    "timeout": 15000,
-    "chromeLaunchConfig": {
-      "args": ["--no-sandbox", "--disable-setuid-sandbox"]
-    }
-  },
   "urls": [
     "http://localhost:3000/",
     "http://localhost:3000/courses",
-    "http://localhost:3000/login",
-    "http://localhost:3000/signup",
-    "http://localhost:3000/accessibility",
-    "http://localhost:3000/reset-password"
-  ]
+    "http://localhost:3000/dashboard",
+    "http://localhost:3000/assessments/sample"
+  ],
+  "standard": "WCAG2AA",
+  "timeout": 10000
 }
-

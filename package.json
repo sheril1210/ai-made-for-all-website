@@ -11,6 +11,7 @@
     "test:watch": "jest --watch",
     "test:setup": "jest --config jest.setup.config.js",
     "test:a11y": "pa11y-ci --config pa11y-ci.json",
+    "test:a11y:e2e": "playwright test tests/accessibility/keyboard-navigation.spec.ts",
     "test:lighthouse": "lhci autorun",
     "test:a11y:watch": "nodemon --watch src --exec npm run test:a11y",
     "test:load": "artillery run tests/load/artillery-dashboard.yml",
@@ -78,6 +79,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.11.0",
     "@lhci/cli": "^0.15.1",
+    "@playwright/test": "^1.58.2",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^14.0.0",
     "@testing-library/user-event": "^14.6.1",

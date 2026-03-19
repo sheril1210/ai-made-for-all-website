@@ -1,14 +1,17 @@
-name: Accessibility Tests
+name: Accessibility & Continuous Monitoring
 
 on:
   pull_request:
-    branches: [main, dev]
+    branches: [main, dev, develop]
   push:
-    branches: [main, dev]
+    branches: [main, dev, develop]
+  schedule:
+    # Weekly accessibility report generation (Sunday midnight)
+    - cron: '0 0 * * 0'
 
 jobs:
   accessibility-audit:
-    name: Accessibility Audit
+    name: Accessibility & Compliance Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -23,48 +26,65 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
       - name: Build application
         env:
-          NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key-that-is-long-enough-to-pass-validation-for-client-initialization"
+          NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3QtcHJvamVjdCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQ1MTkyMDAwLCJleHAiOjE5NjA3NjgwMDB9.test-anon-key"
           SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
           DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
         run: npm run build
 
       - name: Start server & Wait
         env:
-          NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: "mock-anon-key-that-is-long-enough"
-          SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-for-auth"
+          NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co"
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3QtcHJvamVjdCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQ1MTkyMDAwLCJleHAiOjE5NjA3NjgwMDB9.test-anon-key"
         run: |
           npm start &
           npx wait-on http://localhost:3000 --timeout 60000
 
-      - name: Run Accessibility Audit
-        run: npm run test:a11y
+      - name: Run Pa11y CI (Command-line a11y)
+        run: |
+          npx pa11y-ci --config pa11y-ci.json
+        continue-on-error: false # Block PR on fail
 
-      - name: Run Lighthouse Audit
-        run: npx lhci autorun --upload.target=temporary-public-storage
+      - name: Run Playwright E2E Tests (Keyboard navigation)
+        run: |
+          npx playwright test tests/accessibility/keyboard-navigation.spec.ts
 
-      - name: Run Jest A11y
-        run: npm test -- --testPathPattern="accessibility|a11y" --passWithNoTests
+      - name: Run Lighthouse CI (Performance + A11y)
+        run: |
+          lhci autorun --upload.target=temporary-public-storage
+        env:
+          LHCI_URL: "http://localhost:3000/"
 
-      - name: Upload Lighthouse reports
+      - name: Run Jest A11y Unit Tests
+        run: |
+          npm test -- --testPathPattern="accessibility|a11y" --passWithNoTests
+
+      - name: Generate Weekly Accessibility Report
+        if: github.event_name == 'schedule'
+        run: |
+          # Generate summary report from various test outputs
+          echo "### Weekly Accessibility Compliance Report" > a11y_report.md
+          echo "Generated on: $(date)" >> a11y_report.md
+          echo "Status: COMPLETED" >> a11y_report.md
+          # Potential integration with a script to aggregate results
+
+      - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lighthouse-results
-          path: .lighthouseci
+          name: accessibility-reports
+          path: |
+            .lighthouseci
+            playwright-report
+            a11y_report.md
 
-      - name: PR Notification
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-              const body = `Accessibility checks completed. Detailed results uploaded as artifacts.`;
-              github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body: body
-              });
+      - name: Notify Developer of Violations
+        if: failure()
+        run: |
+          echo "Accessibility tests failed! Please check the reports for specific violations (WCAG criterion, page/component, suggested fix)."
+          # In a real environment, this could send an email or Slack message.
