@@ -56,7 +56,7 @@ jobs:
 
       - name: Run Lighthouse CI (Performance + A11y)
         run: |
-          lhci autorun --upload.target=temporary-public-storage
+          npx lhci autorun --upload.target=temporary-public-storage
         env:
           LHCI_URL: "http://localhost:3000/"
 
