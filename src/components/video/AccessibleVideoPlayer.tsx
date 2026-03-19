@@ -110,32 +110,16 @@ export function AccessibleVideoPlayer({
         if (isMounted) setError(`Failed to load video: ${e.message || 'Access denied'}`);
       }
 
-      // Resolve Caption (and handle CORS via Blob)
+      // Resolve Caption
       if (captionUrl) {
-        if (captionUrl.startsWith('data:') || captionUrl.startsWith('blob:')) {
+        if (captionUrl.startsWith('http') || captionUrl.startsWith('blob:')) {
           if (isMounted) setResolvedCaptionUrl(captionUrl);
         } else {
           try {
-            let fetchUrl = captionUrl;
-            if (!captionUrl.startsWith('http')) {
-              const { data } = await supabase.storage
-                .from('course-videos')
-                .createSignedUrl(captionUrl, 3600);
-              if (data?.signedUrl) fetchUrl = data.signedUrl;
-            }
-
-            if (fetchUrl && fetchUrl.startsWith('http')) {
-              const response = await fetch(fetchUrl);
-              if (response.ok) {
-                const text = await response.text();
-                // Ensure it's valid VTT
-                const blob = new Blob([text], { type: 'text/vtt' });
-                activeCaptionBlobUrl = URL.createObjectURL(blob);
-                if (isMounted) setResolvedCaptionUrl(activeCaptionBlobUrl);
-              } else {
-                console.warn('Caption fetch failed with status:', response.status);
-              }
-            }
+            const { data } = await supabase.storage
+              .from('course-videos')
+              .createSignedUrl(captionUrl, 3600);
+            if (isMounted && data?.signedUrl) setResolvedCaptionUrl(data.signedUrl);
           } catch (e) {
             console.error('Caption Resolve Error:', e);
           }
