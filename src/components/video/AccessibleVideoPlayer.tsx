@@ -133,7 +133,6 @@ export function AccessibleVideoPlayer({
 
     return () => {
       isMounted = false;
-      if (activeCaptionBlobUrl) URL.revokeObjectURL(activeCaptionBlobUrl);
     };
   }, [videoUrl, captionUrl]);
 
