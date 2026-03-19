@@ -488,7 +488,7 @@ export default function AccessibilitySettingsPage() {
             <CardTitle>Reduced Motion</CardTitle>
             <CardDescription>Minimize animations and transitions that can cause visual discomfort</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-6">
             <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 border">
               <div className="space-y-0.5">
                 <Label htmlFor="reduce-motion" className="font-bold cursor-pointer">Reduce Global Motion</Label>
@@ -499,6 +499,44 @@ export default function AccessibilitySettingsPage() {
                 checked={settings.reducedMotion}
                 onCheckedChange={(checked) => handleToggle('reducedMotion', checked)}
               />
+            </div>
+
+            {/* Transition Demo */}
+            <div className="p-6 border rounded-lg space-y-4 bg-background">
+              <Label className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Animation Demo</Label>
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center gap-4">
+                  <div 
+                    className={cn(
+                      "w-12 h-12 bg-primary rounded-lg flex items-center justify-center text-white font-bold transition-all duration-500",
+                      settings.reducedMotion ? "translate-x-0" : "hover:translate-x-full hover:rotate-12 hover:scale-110"
+                    )}
+                  >
+                    A
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    {settings.reducedMotion 
+                      ? "Animations are disabled (Notice card doesn't move/rotate on hover)" 
+                      : "Hover over the box to see smooth transitions"}
+                  </span>
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="flex justify-between text-[10px] uppercase font-bold text-muted-foreground">
+                    <span>Progress Transition Example</span>
+                    <span>{settings.reducedMotion ? 'Instant Update' : 'Smooth Fill'}</span>
+                  </div>
+                  <div className="h-4 w-full bg-muted rounded-full overflow-hidden">
+                    <div 
+                      className={cn(
+                        "h-full bg-primary progress-bar",
+                        !settings.reducedMotion && "transition-all duration-[1500ms]"
+                      )}
+                      style={{ width: settings.reducedMotion ? '100%' : '60%' }}
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </CardContent>
         </Card>

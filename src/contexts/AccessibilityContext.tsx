@@ -65,7 +65,10 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   // Load settings on mount or when user changes
   useEffect(() => {
     const loadSettings = async () => {
-      // 1. Try to load from Supabase if authenticated
+      // 1. Get OS-level prefers-reduced-motion
+      const osPrefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+      // 2. Try to load from Supabase if authenticated
       if (isAuthenticated && user) {
         setIsSyncing(true);
         try {
@@ -91,7 +94,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
               reducedLineLength: data.reduced_line_length ?? defaultSettings.reducedLineLength,
               backgroundColor: data.background_color ?? defaultSettings.backgroundColor,
               highContrastMode: data.high_contrast_mode ?? defaultSettings.highContrastMode,
-              reducedMotion: data.reduced_motion ?? defaultSettings.reducedMotion,
+              reducedMotion: data.reduced_motion ?? osPrefersReducedMotion,
             });
             return;
           }
@@ -102,19 +105,21 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
         }
       }
 
-      // 2. Fallback: Load from localStorage
-      const savedSettings = localStorage.getItem('accessibility-settings');
-      if (savedSettings) {
+      // 3. Fallback: Load from localStorage
+      const savedSettingsStr = localStorage.getItem('accessibility-settings');
+      if (savedSettingsStr) {
         try {
-          setSettings((prev) => ({ ...prev, ...JSON.parse(savedSettings) }));
+          const savedSettings = JSON.parse(savedSettingsStr);
+          setSettings((prev) => ({ 
+            ...prev, 
+            ...savedSettings,
+            reducedMotion: savedSettings.reducedMotion ?? osPrefersReducedMotion 
+          }));
         } catch (error) {
           console.error('Failed to parse accessibility settings:', error);
         }
-      }
-
-      // 3. Fallback: OS-level prefers-reduced-motion
-      const prefersReducedMotion = window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      if (prefersReducedMotion) {
+      } else if (osPrefersReducedMotion) {
+        // 4. Final Fallback: Just OS pref if nothing else
         setSettings((prev) => ({ ...prev, reducedMotion: true }));
       }
     };

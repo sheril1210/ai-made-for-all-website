@@ -12,6 +12,8 @@ import { useEffect, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Share2, Eye, ArrowRight, XCircle } from 'lucide-react';
+import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { cn } from '@/lib/utils';
 
 interface CertificateCelebrationModalProps {
   certificateId: string;
@@ -45,6 +47,8 @@ function ConfettiAnimation() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<ConfettiParticle[]>([]);
   const animationIdRef = useRef<number>();
+  const { settings } = useAccessibility();
+  const isReducedMotion = settings?.reducedMotion ?? false;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -57,12 +61,9 @@ function ConfettiAnimation() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
 
-    // Respect prefers-reduced-motion
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion) {
-      // Simple fade-in for users who prefer reduced motion
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    if (isReducedMotion) {
+      // Simple static display for users who prefer reduced motion
+      ctx.fillStyle = 'rgba(255, 215, 0, 0.05)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       return;
     }
@@ -134,12 +135,15 @@ function ConfettiAnimation() {
       }
       window.removeEventListener('resize', handleResize);
     };
-  }, []);
+  }, [isReducedMotion]);
 
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 pointer-events-none"
+      className={cn(
+        "fixed inset-0 pointer-events-none z-[9998]",
+        isReducedMotion && "confetti-minimal"
+      )}
       aria-hidden="true"
     />
   );
@@ -160,9 +164,8 @@ export function CertificateCelebrationModal({
   onViewCertificate,
 }: CertificateCelebrationModalProps) {
   const [isVisible, setIsVisible] = useState(true);
-  const prefersReducedMotion = typeof window !== 'undefined'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false;
+  const { settings } = useAccessibility();
+  const isReducedMotion = settings?.reducedMotion ?? false;
 
   const handleClose = () => {
     setIsVisible(false);
@@ -212,7 +215,7 @@ export function CertificateCelebrationModal({
           <div
             className={`
               bg-white rounded-2xl shadow-2xl w-full max-w-2xl relative my-8
-              ${prefersReducedMotion ? 'opacity-100' : 'animate-in fade-in zoom-in duration-500 delay-150 fill-mode-both'}
+              ${isReducedMotion ? 'opacity-100' : 'animate-in fade-in zoom-in duration-500 delay-150 fill-mode-both'}
             `}
             role="dialog"
             aria-modal="true"

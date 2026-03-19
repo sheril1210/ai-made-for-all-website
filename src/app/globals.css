@@ -240,8 +240,25 @@
 }
 
 /* Accessibility: Reduced motion (Story 10.8) */
-@media (prefers-reduced-motion: reduce) {
+.progress-bar {
+  transition: width 200ms ease-out;
+}
 
+.modal-animate {
+  animation: fadeIn 200ms ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
@@ -249,6 +266,24 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .progress-bar {
+    transition: none !important;
+  }
+
+  .modal-animate {
+    animation: none !important;
+  }
+
+  /* If animation is essential, use minimal version */
+  .confetti-minimal {
+    animation: fadeIn 50ms linear !important;
+    opacity: 1 !important;
+  }
+  
+  .loading-spinner {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
   }
 }
 
@@ -259,6 +294,30 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+.reduce-motion-mode .progress-bar {
+  transition: none !important;
+}
+
+.reduce-motion-mode .modal-animate {
+  animation: none !important;
+}
+
+.reduce-motion-mode .confetti-minimal {
+  animation: fadeIn 50ms linear !important;
+  opacity: 1 !important;
+}
+
+.reduce-motion-mode .loading-spinner,
+.reduce-motion-mode .animate-spin {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
+  }
 }
 
 /* Premium Animations */

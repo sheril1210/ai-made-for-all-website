@@ -7,6 +7,8 @@
 
 import { useEffect, useState } from 'react'
 import type { DreyfusStage } from '@/types/course'
+import { useAccessibility } from '@/contexts/AccessibilityContext'
+import { cn } from '@/lib/utils'
 
 interface LevelUpCelebrationProps {
   newStage: DreyfusStage
@@ -45,25 +47,27 @@ function getCelebrationMessage(stage: DreyfusStage): string {
 }
 
 export function LevelUpCelebration({ newStage, onClose }: LevelUpCelebrationProps) {
-  const [showConfetti, setShowConfetti] = useState(true)
+  const { settings } = useAccessibility();
+  const isReducedMotion = settings?.reducedMotion ?? false;
+  const [showConfetti, setShowConfetti] = useState(!isReducedMotion);
 
-  // Respect prefers-reduced-motion
   useEffect(() => {
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    ).matches
-    if (prefersReducedMotion) {
-      setShowConfetti(false)
-    }
-  }, [])
+    setShowConfetti(!isReducedMotion);
+  }, [isReducedMotion]);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-in fade-in">
+    <div className={cn(
+      "fixed inset-0 bg-black/60 flex items-center justify-center z-50",
+      !isReducedMotion && "animate-in fade-in duration-300"
+    )}>
       {/* Confetti animation */}
       {showConfetti && <Confetti />}
 
       {/* Celebration modal */}
-      <div className="bg-white rounded-lg shadow-2xl p-8 max-w-md w-full mx-4 animate-in zoom-in">
+      <div className={cn(
+        "bg-white rounded-lg shadow-2xl p-8 max-w-md w-full mx-4",
+        !isReducedMotion ? "animate-in zoom-in duration-500" : "modal-animate"
+      )}>
         <div className="text-center space-y-6">
           {/* Celebration emojis */}
           <div className="text-5xl">
@@ -110,7 +114,10 @@ export function LevelUpCelebration({ newStage, onClose }: LevelUpCelebrationProp
           </div>
 
           {/* Closing emoji */}
-          <div className="text-5xl animate-bounce">
+          <div className={cn(
+            "text-5xl",
+            !isReducedMotion && "animate-bounce"
+          )}>
             {getStageEmoji(newStage)}
           </div>
         </div>

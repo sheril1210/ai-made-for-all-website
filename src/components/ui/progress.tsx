@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { useAccessibility } from '@/contexts/AccessibilityContext';
 
 export interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
   value?: number; // 0-100
@@ -26,6 +27,9 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     },
     ref
   ) => {
+    const { settings } = useAccessibility();
+    const isReducedMotion = settings?.reducedMotion ?? false;
+    const shouldAnimate = animated && !isReducedMotion;
     const percentage = Math.min(100, Math.max(0, value));
 
     const sizeClasses = {
@@ -68,9 +72,9 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
         >
           <div
             className={cn(
-              'h-full rounded-full',
+              'h-full rounded-full progress-bar',
               variantClasses[variant],
-              animated && 'transition-all duration-300 ease-out'
+              shouldAnimate && 'transition-all duration-300 ease-out'
             )}
             style={{ width: `${percentage}%` }}
           >

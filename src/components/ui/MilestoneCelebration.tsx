@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import canvasConfetti from 'canvas-confetti';
-
+import { useAccessibility } from '@/contexts/AccessibilityContext';
 
 interface MilestoneCelebrationProps {
     progress: number; // 0-100
@@ -12,6 +12,8 @@ interface MilestoneCelebrationProps {
 
 export function MilestoneCelebration({ progress, lastProgress }: MilestoneCelebrationProps) {
     const [celebrated, setCelebrated] = useState(false);
+    const { settings } = useAccessibility();
+    const isReducedMotion = settings?.reducedMotion ?? false;
 
     useEffect(() => {
         // Milestones: 25, 50, 75, 100
@@ -21,16 +23,13 @@ export function MilestoneCelebration({ progress, lastProgress }: MilestoneCelebr
         const crossedMilestone = milestones.find(m => lastProgress < m && progress >= m);
 
         if (crossedMilestone && !celebrated) {
-            // Check prefers-reduced-motion
-            const matchMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
-            if (matchMedia.matches) return;
+            // Check reduced motion setting
+            if (isReducedMotion) return;
 
             triggerCelebration(crossedMilestone);
-            setCelebrated(true); // Prevent multi-fire in same session for same milestone if props bounce?
-            // Actually we want to allow it if they progress *through* it.
-            // Resetting celebrated if progress drops? Unlikely.
+            setCelebrated(true);
         }
-    }, [progress, lastProgress]);
+    }, [progress, lastProgress, isReducedMotion]);
 
     const triggerCelebration = (milestone: number) => {
         const duration = 3000;
