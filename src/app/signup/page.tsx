@@ -50,12 +50,17 @@ export default function SignupPage() {
   const form = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
     mode: 'onBlur',
-    defaultValues: formData,
+    defaultValues: {
+      email: '',
+      password: '',
+      confirmPassword: '',
+      fullName: '',
+      role: 'student',
+    },
   })
 
   // Synchronize form role when it changes in the steps
   const handleRoleSelect = (role: SignupFormData['role']) => {
-    setFormData((prev) => ({ ...prev, role }))
     form.setValue('role', role)
     setStep('details')
   }
@@ -229,7 +234,7 @@ export default function SignupPage() {
                 {step === 'role' ? "I'm joining as a..." : 'Create your account'}
               </CardTitle>
               <CardDescription>
-                {step === 'role' ? 'Select the role that fits you best' : `Signing up as a ${formData.role}`}
+                {step === 'role' ? 'Select the role that fits you best' : `Signing up as a ${form.watch('role')}`}
               </CardDescription>
             </CardHeader>
             <CardContent>
