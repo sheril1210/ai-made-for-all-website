@@ -15,8 +15,8 @@ export const FILE_SIZE_LIMITS = {
 
 // Allowed MIME types
 export const ALLOWED_TYPES = {
-  video: ['video/mp4', 'video/quicktime', 'video/x-msvideo'],
-  document: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'],
+  video: ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'text/vtt', 'text/plain'],
+  document: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'text/vtt'],
   image: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
 }
 
