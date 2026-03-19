@@ -102,26 +102,39 @@
 }
 
 /* Accessibility: Dyslexia-friendly mode (Story 10.5) */
-
 .dyslexia-mode {
   font-family: 'Atkinson Hyperlegible', sans-serif !important;
-  letter-spacing: 0.05em;
-  word-spacing: 0.1em;
-  line-height: 1.8;
 }
 
-.dyslexia-mode p,
-.dyslexia-mode li,
-.dyslexia-mode div {
-  max-width: 70ch;
+.dyslexia-spacing {
+  letter-spacing: 0.05em !important;
+  word-spacing: 0.1em !important;
+  line-height: 1.8 !important;
 }
 
-.dyslexia-bg-cream {
+.dyslexia-line-length p,
+.dyslexia-line-length li,
+.dyslexia-line-length article {
+  max-width: 70ch !important;
+  text-align: left !important; /* No justified text */
+}
+
+.dyslexia-line-length p {
+  margin-bottom: 1.5rem !important;
+}
+
+.dyslexia-bg-cream,
+.dyslexia-bg-cream main,
+.dyslexia-bg-cream #main-content {
   background-color: #FFFEF0 !important;
+  color: #333333 !important; /* Ensure contrast on cream */
 }
 
-.dyslexia-bg-light-blue {
+.dyslexia-bg-light-blue,
+.dyslexia-bg-light-blue main,
+.dyslexia-bg-light-blue #main-content {
   background-color: #E6F2FF !important;
+  color: #1a1a1a !important; /* Ensure contrast on light blue */
 }
 
 /* Accessibility: High contrast mode (Story 10.6) */

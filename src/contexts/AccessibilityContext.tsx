@@ -84,7 +84,12 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
               captionTextColor: data.caption_text_color ?? defaultSettings.captionTextColor,
               captionBackgroundColor: data.caption_background_color ?? defaultSettings.captionBackgroundColor,
               captionPosition: data.caption_position ?? defaultSettings.captionPosition,
-              // Other settings from local storage or defaults for now
+              dyslexiaMode: data.dyslexia_mode ?? defaultSettings.dyslexiaMode,
+              dyslexiaFont: data.dyslexia_font ?? defaultSettings.dyslexiaFont,
+              increasedLetterSpacing: data.increased_letter_spacing ?? defaultSettings.increasedLetterSpacing,
+              increasedLineHeight: data.increased_line_height ?? defaultSettings.increasedLineHeight,
+              reducedLineLength: data.reduced_line_length ?? defaultSettings.reducedLineLength,
+              backgroundColor: data.background_color ?? defaultSettings.backgroundColor,
             });
             return;
           }
@@ -122,6 +127,8 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     // Apply class transformations
     const classMap = {
       'dyslexia-mode': settings.dyslexiaMode || settings.dyslexiaFont,
+      'dyslexia-spacing': settings.increasedLetterSpacing || settings.increasedLineHeight,
+      'dyslexia-line-length': settings.reducedLineLength,
       'dyslexia-bg-cream': settings.backgroundColor === 'cream',
       'dyslexia-bg-light-blue': settings.backgroundColor === 'lightBlue',
       'high-contrast-mode': settings.highContrastMode,
@@ -154,6 +161,12 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
               caption_text_color: mergedSettings.captionTextColor,
               caption_background_color: mergedSettings.captionBackgroundColor,
               caption_position: mergedSettings.captionPosition,
+              dyslexia_mode: mergedSettings.dyslexiaMode,
+              dyslexia_font: mergedSettings.dyslexiaFont,
+              increased_letter_spacing: mergedSettings.increasedLetterSpacing,
+              increased_line_height: mergedSettings.increasedLineHeight,
+              reduced_line_length: mergedSettings.reducedLineLength,
+              background_color: mergedSettings.backgroundColor,
               updated_at: new Date().toISOString(),
             });
 

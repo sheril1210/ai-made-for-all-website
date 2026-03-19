@@ -4,8 +4,17 @@
 export const dynamic = 'force-dynamic';
 
 import React from 'react';
-import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useAccessibility, AccessibilitySettings } from '@/contexts/AccessibilityContext';
 import { cn } from '@/lib/utils';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { Info, RotateCcw, Save, Type, Layout, Palette } from 'lucide-react';
 
 /**
  * Accessibility Settings Page
@@ -14,251 +23,292 @@ import { cn } from '@/lib/utils';
 export default function AccessibilitySettingsPage() {
   const { settings, updateSettings, resetSettings } = useAccessibility();
 
+  const handleToggle = (key: keyof AccessibilitySettings, value: boolean) => {
+    updateSettings({ [key]: value });
+  };
+
+  const handleSelect = (key: keyof AccessibilitySettings, value: string) => {
+    updateSettings({ [key]: value });
+  };
+
   return (
-    <div className="container mx-auto p-6 max-w-4xl">
-      <h1 className="text-3xl font-bold mb-2">Accessibility Settings</h1>
-      <p className="text-muted-foreground mb-8">
-        Customize your experience to make the platform more accessible and comfortable for you.
-      </p>
+    <div className="container mx-auto p-6 max-w-4xl space-y-8">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-4xl font-extrabold tracking-tight">Accessibility Settings</h1>
+        <p className="text-xl text-muted-foreground">
+          Customize your experience to make the platform more accessible and comfortable for you.
+        </p>
+      </div>
 
-      {/* Dyslexia-Friendly Mode (Story 10.5) */}
-      <section className="mb-8 p-6 bg-card rounded-lg border">
-        <h2 className="text-2xl font-semibold mb-4">Reading Mode Preferences</h2>
+      <Separator className="my-6" />
 
-        <div className="space-y-6">
-          {/* Dyslexia-Friendly Font */}
-          <div className="flex items-start gap-4">
-            <input
-              type="checkbox"
-              id="dyslexia-font"
-              checked={settings.dyslexiaFont}
-              onChange={(e) => updateSettings({ dyslexiaFont: e.target.checked })}
-              className="mt-1 h-5 w-5 rounded border-gray-300"
-              aria-describedby="dyslexia-font-help"
+      {/* Reading Mode Preferences (Story 10.5) */}
+      <section className="space-y-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Type className="w-6 h-6 text-primary" />
+            <h2 className="text-2xl font-bold">Reading Mode Preferences</h2>
+          </div>
+          <div className="flex items-center gap-2 bg-primary/10 p-2 px-4 rounded-full border border-primary/20">
+            <Label htmlFor="dyslexia-mode" className="font-bold text-sm cursor-pointer">
+              Dyslexia-Friendly Mode
+            </Label>
+            <Switch
+              id="dyslexia-mode"
+              checked={settings.dyslexiaMode}
+              onCheckedChange={(checked) => {
+                updateSettings({
+                  dyslexiaMode: checked,
+                  dyslexiaFont: checked,
+                  increasedLetterSpacing: checked,
+                  increasedLineHeight: checked,
+                  reducedLineLength: checked,
+                  backgroundColor: checked ? 'cream' : 'white'
+                });
+              }}
             />
-            <div className="flex-1">
-              <label htmlFor="dyslexia-font" className="font-medium cursor-pointer">
-                Enable Dyslexia-Friendly Font
-              </label>
-              <p id="dyslexia-font-help" className="text-sm text-muted-foreground">
-                Uses Atkinson Hyperlegible font designed for improved readability
-              </p>
-              {settings.dyslexiaFont && (
-                <div className="mt-2 p-3 bg-muted rounded" style={{ fontFamily: 'Atkinson Hyperlegible, sans-serif' }}>
-                  Preview: The quick brown fox jumps over the lazy dog<br />
-                  AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTt
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Card className="shadow-md hover:shadow-lg transition-shadow border-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Layout className="w-5 h-5 text-accent" />
+                Typography
+              </CardTitle>
+              <CardDescription>
+                Adjust fonts and spacing for better readability
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between space-x-2">
+                <Label htmlFor="dyslexia-font" className="flex flex-col gap-1 cursor-pointer">
+                  <span>Enable Dyslexia-Friendly Font</span>
+                  <span className="font-normal text-xs text-muted-foreground">Uses Atkinson Hyperlegible font</span>
+                </Label>
+                <Switch
+                  id="dyslexia-font"
+                  checked={settings.dyslexiaFont}
+                  onCheckedChange={(checked) => handleToggle('dyslexiaFont', checked)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between space-x-2">
+                <Label htmlFor="letter-spacing" className="flex flex-col gap-1 cursor-pointer">
+                  <span>Increase Letter Spacing</span>
+                  <span className="font-normal text-xs text-muted-foreground">Wide spacing between characters</span>
+                </Label>
+                <Switch
+                  id="letter-spacing"
+                  checked={settings.increasedLetterSpacing}
+                  onCheckedChange={(checked) => handleToggle('increasedLetterSpacing', checked)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between space-x-2">
+                <Label htmlFor="line-height" className="flex flex-col gap-1 cursor-pointer">
+                  <span>Increase Line Height</span>
+                  <span className="font-normal text-xs text-muted-foreground">Expanded vertical spacing (1.8x)</span>
+                </Label>
+                <Switch
+                  id="line-height"
+                  checked={settings.increasedLineHeight}
+                  onCheckedChange={(checked) => handleToggle('increasedLineHeight', checked)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between space-x-2">
+                <Label htmlFor="line-length" className="flex flex-col gap-1 cursor-pointer">
+                  <span>Reduce Line Length</span>
+                  <span className="font-normal text-xs text-muted-foreground">Caps text width at 70 characters</span>
+                </Label>
+                <Switch
+                  id="line-length"
+                  checked={settings.reducedLineLength}
+                  onCheckedChange={(checked) => handleToggle('reducedLineLength', checked)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-md hover:shadow-lg transition-shadow border-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Palette className="w-5 h-5 text-accent" />
+                Background Color
+              </CardTitle>
+              <CardDescription>
+                Choose a background tint that reduces visual strain
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RadioGroup
+                defaultValue={settings.backgroundColor}
+                value={settings.backgroundColor}
+                onValueChange={(val) => handleSelect('backgroundColor', val)}
+                className="space-y-4"
+              >
+                <div className="flex items-center space-x-3 rounded-lg border p-3 hover:bg-muted/50 transition-colors">
+                  <RadioGroupItem value="white" id="bg-white" />
+                  <Label htmlFor="bg-white" className="flex flex-col cursor-pointer flex-1">
+                    <span className="font-semibold">White</span>
+                    <span className="text-xs text-muted-foreground font-normal">Clean, standard background</span>
+                  </Label>
                 </div>
+                <div className="flex items-center space-x-3 rounded-lg border p-3 bg-cream/30 hover:bg-cream/50 transition-colors border-[#FFFEF0]/50">
+                  <RadioGroupItem value="cream" id="bg-cream" />
+                  <Label htmlFor="bg-cream" className="flex flex-col cursor-pointer flex-1 text-[#333]">
+                    <span className="font-semibold">Cream</span>
+                    <span className="text-xs text-[#666] font-normal">Reduces glare, softer on eyes</span>
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-3 rounded-lg border p-3 bg-blue-50/50 hover:bg-blue-100 transition-colors border-[#E6F2FF]/50">
+                  <RadioGroupItem value="lightBlue" id="bg-blue" />
+                  <Label htmlFor="bg-blue" className="flex flex-col cursor-pointer flex-1 text-[#1a1a1a]">
+                    <span className="font-semibold">Light Blue</span>
+                    <span className="text-xs text-[#555] font-normal">Calming, reduces visual stress</span>
+                  </Label>
+                </div>
+              </RadioGroup>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Live Preview (UXR23) */}
+        <Card className="border-primary/20 bg-muted/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+              <Info className="w-4 h-4" />
+              Live Preview
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div 
+              className={cn(
+                "p-6 rounded-md border shadow-inner min-h-[150px] transition-all duration-300",
+                settings.dyslexiaFont && "dyslexia-mode",
+                (settings.increasedLetterSpacing || settings.increasedLineHeight) && "dyslexia-spacing",
+                settings.reducedLineLength && "dyslexia-line-length",
+                settings.backgroundColor === 'cream' && "bg-[#FFFEF0] text-[#333] border-[#EEE]",
+                settings.backgroundColor === 'lightBlue' && "bg-[#E6F2FF] text-[#1a1a1a] border-[#D0E0FF]",
+                settings.backgroundColor === 'white' && "bg-white text-black border-border"
               )}
-            </div>
-          </div>
-
-          {/* Background Color */}
-          <div>
-            <label className="font-medium block mb-3">Background Color</label>
-            <div className="space-y-2">
-              {[
-                { value: 'white', label: 'White', description: 'Clean, standard background' },
-                { value: 'cream', label: 'Cream', description: 'Reduces glare, softer on eyes' },
-                { value: 'lightBlue', label: 'Light Blue', description: 'Calming, reduces visual stress' },
-              ].map((option) => (
-                <div key={option.value} className="flex items-center gap-3">
-                  <input
-                    type="radio"
-                    id={`bg-${option.value}`}
-                    name="backgroundColor"
-                    value={option.value}
-                    checked={settings.backgroundColor === option.value}
-                    onChange={(e) => updateSettings({ backgroundColor: e.target.value as any })}
-                    className="h-4 w-4"
-                  />
-                  <label htmlFor={`bg-${option.value}`} className="cursor-pointer flex-1">
-                    <span className="font-medium">{option.label}</span>
-                    <span className="text-sm text-muted-foreground ml-2">{option.description}</span>
-                  </label>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* High Contrast Mode (Story 10.6) */}
-      <section className="mb-8 p-6 bg-card rounded-lg border">
-        <h2 className="text-2xl font-semibold mb-4">Color & Contrast</h2>
-
-        <div className="space-y-6">
-          <div className="flex items-start gap-4">
-            <input
-              type="checkbox"
-              id="high-contrast"
-              checked={settings.highContrastMode}
-              onChange={(e) => updateSettings({ highContrastMode: e.target.checked })}
-              className="mt-1 h-5 w-5 rounded border-gray-300"
-              aria-describedby="high-contrast-help"
-            />
-            <div className="flex-1">
-              <label htmlFor="high-contrast" className="font-medium cursor-pointer">
-                Enable High Contrast Mode
-              </label>
-              <p id="high-contrast-help" className="text-sm text-muted-foreground">
-                Pure black text on white background with thicker borders for better visibility
+            >
+              <h3 className="text-lg font-bold mb-2">Neural Networks Learning</h3>
+              <p>
+                Neural networks learn from data by adjusting their internal weights. This process, known as backpropagation, 
+                minimizes the error between the network's predictions and the actual values. Through repeated training 
+                on thousands of examples, the network develops complex patterns and hierarchies of information.
               </p>
-            </div>
-          </div>
-
-          {/* Color Contrast Ratios */}
-          <div className="mt-6">
-            <h3 className="font-medium mb-3">Color Contrast Ratios (WCAG AA Compliance)</h3>
-            <div className="space-y-2 text-sm">
-              <div className="flex items-center justify-between p-2 bg-muted rounded">
-                <span>✓ Primary Blue:</span>
-                <span className="font-mono">7.5:1 (Meets AA)</span>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-muted rounded">
-                <span>✓ Success Green:</span>
-                <span className="font-mono">4.5:1 (Meets AA)</span>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-muted rounded">
-                <span>✓ Warning Orange:</span>
-                <span className="font-mono">5.2:1 (Meets AA)</span>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-muted rounded">
-                <span>✓ Error Red:</span>
-                <span className="font-mono">6.1:1 (Meets AA)</span>
-              </div>
-              <div className="flex items-center justify-between p-2 bg-muted rounded">
-                <span>✓ Body Text:</span>
-                <span className="font-mono">16.5:1 (Meets AAA)</span>
+              <div className="mt-4 font-mono text-xs opacity-60">
+                Aa Bb Cc Dd Ee Ff Gg Hh Ii Jj Kk Ll Mm Nn Oo Pp Qq Rr Ss Tt
               </div>
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </section>
 
-      {/* Reduced Motion (Story 10.8) */}
-      <section className="mb-8 p-6 bg-card rounded-lg border">
-        <h2 className="text-2xl font-semibold mb-4">Motion & Animation</h2>
+      {/* High Contrast & Motion (Story 10.6 & 10.8) */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Card className="border-2">
+          <CardHeader>
+            <CardTitle>Color & Contrast</CardTitle>
+            <CardDescription>WCAG 2.1 AA Compliance tools</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="high-contrast">Enable High Contrast Mode</Label>
+              <Switch
+                id="high-contrast"
+                checked={settings.highContrastMode}
+                onCheckedChange={(checked) => handleToggle('highContrastMode', checked)}
+              />
+            </div>
+            <div className="bg-muted p-2 rounded text-xs space-y-1">
+              <div className="flex justify-between"><span>Pass Blue (7.5:1)</span> <span className="text-green-600 font-bold">AA</span></div>
+              <div className="flex justify-between"><span>Pass Text (16.5:1)</span> <span className="text-green-600 font-bold">AAA</span></div>
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="flex items-start gap-4">
-          <input
-            type="checkbox"
-            id="reduce-motion"
-            checked={settings.reducedMotion}
-            onChange={(e) => updateSettings({ reducedMotion: e.target.checked })}
-            className="mt-1 h-5 w-5 rounded border-gray-300"
-            aria-describedby="reduce-motion-help"
-          />
-          <div className="flex-1">
-            <label htmlFor="reduce-motion" className="font-medium cursor-pointer">
-              Reduce Motion
-            </label>
-            <p id="reduce-motion-help" className="text-sm text-muted-foreground">
-              Minimize animations and transitions that may cause discomfort or distraction
-            </p>
-          </div>
-        </div>
+        <Card className="border-2">
+          <CardHeader>
+            <CardTitle>Motion</CardTitle>
+            <CardDescription>Reduce motion and animations</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="reduce-motion">Reduce Global Motion</Label>
+              <Switch
+                id="reduce-motion"
+                checked={settings.reducedMotion}
+                onCheckedChange={(checked) => handleToggle('reducedMotion', checked)}
+              />
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
-      {/* Video Captions (Story 10.4) */}
-      <section className="mb-8 p-6 bg-card rounded-lg border">
-        <h2 className="text-2xl font-semibold mb-4">Video Captions</h2>
-
-        <div className="space-y-6">
-          <div className="flex items-start gap-4">
-            <input
-              type="checkbox"
+      {/* Video Captions (Story 10.4) - Kept but simplified UI */}
+      <Card className="border-2">
+        <CardHeader>
+          <CardTitle>Video Content Preferences</CardTitle>
+          <CardDescription>Configure how video captions are displayed</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="captions-enabled">Enable Captions by Default</Label>
+            <Switch
               id="captions-enabled"
               checked={settings.captionsEnabled}
-              onChange={(e) => updateSettings({ captionsEnabled: e.target.checked })}
-              className="mt-1 h-5 w-5 rounded border-gray-300"
+              onCheckedChange={(checked) => handleToggle('captionsEnabled', checked)}
             />
-            <div className="flex-1">
-              <label htmlFor="captions-enabled" className="font-medium cursor-pointer">
-                Enable Captions by Default
-              </label>
-            </div>
           </div>
 
           {settings.captionsEnabled && (
-            <>
-              <div>
-                <label htmlFor="caption-size" className="font-medium block mb-2">
-                  Caption Font Size
-                </label>
-                <select
-                  id="caption-size"
-                  value={settings.captionFontSize}
-                  onChange={(e) => updateSettings({ captionFontSize: e.target.value as any })}
-                  className="w-full p-2 border rounded min-h-[44px]"
-                >
-                  <option value="small">Small</option>
-                  <option value="medium">Medium</option>
-                  <option value="large">Large</option>
-                </select>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Size</Label>
+                <Select value={settings.captionFontSize} onValueChange={(v) => handleSelect('captionFontSize', v)}>
+                  <SelectTrigger><SelectValue placeholder="Size" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="small">Small</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="large">Large</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-
-              <div>
-                <label htmlFor="caption-text-color" className="font-medium block mb-2">
-                  Caption Text Color
-                </label>
-                <select
-                  id="caption-text-color"
-                  value={settings.captionTextColor}
-                  onChange={(e) => updateSettings({ captionTextColor: e.target.value as any })}
-                  className="w-full p-2 border rounded min-h-[44px]"
-                >
-                  <option value="white">White</option>
-                  <option value="yellow">Yellow</option>
-                  <option value="black">Black</option>
-                </select>
+              <div className="space-y-2">
+                <Label>Color</Label>
+                <Select value={settings.captionTextColor} onValueChange={(v) => handleSelect('captionTextColor', v)}>
+                  <SelectTrigger><SelectValue placeholder="Color" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="white">White</SelectItem>
+                    <SelectItem value="yellow">Yellow</SelectItem>
+                    <SelectItem value="black">Black</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
-
-              <div>
-                <label htmlFor="caption-bg-color" className="font-medium block mb-2">
-                  Caption Background Color
-                </label>
-                <select
-                  id="caption-bg-color"
-                  value={settings.captionBackgroundColor}
-                  onChange={(e) => updateSettings({ captionBackgroundColor: e.target.value as any })}
-                  className="w-full p-2 border rounded min-h-[44px]"
-                >
-                  <option value="black">Black</option>
-                  <option value="gray">Gray</option>
-                  <option value="transparent">Transparent</option>
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="caption-position" className="font-medium block mb-2">
-                  Caption Position
-                </label>
-                <select
-                  id="caption-position"
-                  value={settings.captionPosition}
-                  onChange={(e) => updateSettings({ captionPosition: e.target.value as any })}
-                  className="w-full p-2 border rounded min-h-[44px]"
-                >
-                  <option value="bottom">Bottom</option>
-                  <option value="top">Top</option>
-                </select>
-              </div>
-            </>
+            </div>
           )}
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
-      {/* Action Buttons */}
-      <div className="flex gap-4">
-        <button
+      {/* Global Actions */}
+      <div className="flex items-center justify-between pt-6 border-t">
+        <Button 
+          variant="outline" 
           onClick={resetSettings}
-          className="px-6 py-3 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/90 min-h-[44px] min-w-[44px]"
+          className="gap-2 border-destructive text-destructive hover:bg-destructive/10"
         >
-          Reset to Default
-        </button>
-        <p className="text-sm text-muted-foreground flex items-center">
-          Settings are saved automatically and will persist across sessions
-        </p>
+          <RotateCcw className="w-4 h-4" />
+          Reset to Defaults
+        </Button>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted p-2 px-4 rounded-full">
+          <Save className="w-4 h-4" />
+          Settings apply and save automatically
+        </div>
       </div>
     </div>
   );
