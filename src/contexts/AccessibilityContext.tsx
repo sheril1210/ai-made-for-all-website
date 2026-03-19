@@ -1,6 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { useAuth } from '@/contexts/auth';
+import { createClient } from '@/lib/supabase/client';
 
 /**
  * Accessibility settings interface
@@ -49,80 +51,136 @@ interface AccessibilityContextType {
   settings: AccessibilitySettings;
   updateSettings: (newSettings: Partial<AccessibilitySettings>) => void;
   resetSettings: () => void;
+  isSyncing: boolean;
 }
 
 const AccessibilityContext = createContext<AccessibilityContextType | undefined>(undefined);
 
 export function AccessibilityProvider({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
+  const supabase = createClient();
   const [settings, setSettings] = useState<AccessibilitySettings>(defaultSettings);
+  const [isSyncing, setIsSyncing] = useState(false);
 
-  // Load settings from localStorage on mount
+  // Load settings on mount or when user changes
   useEffect(() => {
-    const savedSettings = localStorage.getItem('accessibility-settings');
-    if (savedSettings) {
-      try {
-        setSettings(JSON.parse(savedSettings));
-      } catch (error) {
-        console.error('Failed to parse accessibility settings:', error);
+    const loadSettings = async () => {
+      // 1. Try to load from Supabase if authenticated
+      if (isAuthenticated && user) {
+        setIsSyncing(true);
+        try {
+          const { data, error } = await supabase
+            .from('user_settings')
+            .select('*')
+            .eq('user_id', user.id)
+            .single();
+
+          if (data && !error) {
+            // Map snake_case from DB to camelCase for state
+            setSettings({
+              ...defaultSettings,
+              captionsEnabled: data.captions_enabled ?? defaultSettings.captionsEnabled,
+              captionFontSize: data.caption_font_size ?? defaultSettings.captionFontSize,
+              captionTextColor: data.caption_text_color ?? defaultSettings.captionTextColor,
+              captionBackgroundColor: data.caption_background_color ?? defaultSettings.captionBackgroundColor,
+              captionPosition: data.caption_position ?? defaultSettings.captionPosition,
+              // Other settings from local storage or defaults for now
+            });
+            return;
+          }
+        } catch (err) {
+          console.error('Failed to fetch user settings from Supabase:', err);
+        } finally {
+          setIsSyncing(false);
+        }
       }
-    }
 
-    // Check OS-level prefers-reduced-motion
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) {
-      setSettings((prev) => ({ ...prev, reducedMotion: true }));
-    }
-  }, []);
+      // 2. Fallback: Load from localStorage
+      const savedSettings = localStorage.getItem('accessibility-settings');
+      if (savedSettings) {
+        try {
+          setSettings((prev) => ({ ...prev, ...JSON.parse(savedSettings) }));
+        } catch (error) {
+          console.error('Failed to parse accessibility settings:', error);
+        }
+      }
 
-  // Apply settings to document when they change
+      // 3. Fallback: OS-level prefers-reduced-motion
+      const prefersReducedMotion = window?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      if (prefersReducedMotion) {
+        setSettings((prev) => ({ ...prev, reducedMotion: true }));
+      }
+    };
+
+    loadSettings();
+  }, [user, isAuthenticated, supabase]);
+
+  // Apply settings to document and persist to localStorage
   useEffect(() => {
-    const html = document.documentElement;
     const body = document.body;
 
-    // Dyslexia mode
-    if (settings.dyslexiaMode || settings.dyslexiaFont) {
-      body.classList.add('dyslexia-mode');
-    } else {
-      body.classList.remove('dyslexia-mode');
-    }
+    // Apply class transformations
+    const classMap = {
+      'dyslexia-mode': settings.dyslexiaMode || settings.dyslexiaFont,
+      'dyslexia-bg-cream': settings.backgroundColor === 'cream',
+      'dyslexia-bg-light-blue': settings.backgroundColor === 'lightBlue',
+      'high-contrast-mode': settings.highContrastMode,
+      'reduce-motion-mode': settings.reducedMotion,
+    };
 
-    // Background color for dyslexia mode
-    body.classList.remove('dyslexia-bg-cream', 'dyslexia-bg-light-blue');
-    if (settings.backgroundColor === 'cream') {
-      body.classList.add('dyslexia-bg-cream');
-    } else if (settings.backgroundColor === 'lightBlue') {
-      body.classList.add('dyslexia-bg-light-blue');
-    }
+    Object.entries(classMap).forEach(([className, condition]) => {
+      if (condition) body.classList.add(className);
+      else body.classList.remove(className);
+    });
 
-    // High contrast mode
-    if (settings.highContrastMode) {
-      body.classList.add('high-contrast-mode');
-    } else {
-      body.classList.remove('high-contrast-mode');
-    }
-
-    // Reduced motion
-    if (settings.reducedMotion) {
-      body.classList.add('reduce-motion-mode');
-    } else {
-      body.classList.remove('reduce-motion-mode');
-    }
-
-    // Save to localStorage
+    // Save to localStorage as a cache/backup
     localStorage.setItem('accessibility-settings', JSON.stringify(settings));
   }, [settings]);
 
-  const updateSettings = (newSettings: Partial<AccessibilitySettings>) => {
-    setSettings((prev) => ({ ...prev, ...newSettings }));
-  };
+  const updateSettings = useCallback(
+    async (newSettings: Partial<AccessibilitySettings>) => {
+      const mergedSettings = { ...settings, ...newSettings };
+      setSettings(mergedSettings);
 
-  const resetSettings = () => {
+      // Persist to Supabase if authenticated
+      if (isAuthenticated && user) {
+        try {
+          const { error } = await supabase
+            .from('user_settings')
+            .upsert({
+              user_id: user.id,
+              captions_enabled: mergedSettings.captionsEnabled,
+              caption_font_size: mergedSettings.captionFontSize,
+              caption_text_color: mergedSettings.captionTextColor,
+              caption_background_color: mergedSettings.captionBackgroundColor,
+              caption_position: mergedSettings.captionPosition,
+              updated_at: new Date().toISOString(),
+            });
+
+          if (error) throw error;
+        } catch (err) {
+          console.error('Failed to save settings to Supabase:', err);
+        }
+      }
+    },
+    [settings, isAuthenticated, user, supabase]
+  );
+
+  const resetSettings = useCallback(async () => {
     setSettings(defaultSettings);
     localStorage.removeItem('accessibility-settings');
-  };
+
+    if (isAuthenticated && user) {
+      try {
+        await supabase.from('user_settings').delete().eq('user_id', user.id);
+      } catch (err) {
+        console.error('Failed to reset settings in Supabase:', err);
+      }
+    }
+  }, [isAuthenticated, user, supabase]);
 
   return (
-    <AccessibilityContext.Provider value={{ settings, updateSettings, resetSettings }}>
+    <AccessibilityContext.Provider value={{ settings, updateSettings, resetSettings, isSyncing }}>
       {children}
     </AccessibilityContext.Provider>
   );

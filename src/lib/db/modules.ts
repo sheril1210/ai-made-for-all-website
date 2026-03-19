@@ -211,6 +211,9 @@ export async function createModule(
         description: input.description || null,
         sequence,
         content_type: input.content_type,
+        content_url: input.content_url || null,
+        caption_url: input.caption_url || null,
+        transcript: input.transcript || null,
         estimated_duration: input.estimated_duration || null,
       })
       .select()

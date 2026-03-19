@@ -30,6 +30,7 @@ import { RichTextEditor } from '@/components/ui/RichTextEditor';
 import {
   uploadVideo,
   uploadDocument,
+  uploadCaption,
   formatFileSize,
   deleteFile,
   getSignedUrl
@@ -45,7 +46,7 @@ import { cn } from '@/lib/utils';
 import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { useAuth } from '@/contexts/auth';
 import { AccessibleModal } from '@/components/ui/AccessibleModal';
-import { VideoPlayer } from '@/components/module/VideoPlayer';
+import { AccessibleVideoPlayer } from '@/components/video/AccessibleVideoPlayer';
 import { RegionalContentManager } from './RegionalContentManager';
 
 interface ModuleContentUploadProps {
@@ -428,6 +429,113 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
                 />
               </div>
             </section>
+
+            {/* Video Accessibility Section (Story 10.4) */}
+            {(module.content_type === 'video' || module.content_type === 'mixed') && (
+              <section className="space-y-6 pt-12 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-1">
+                    <h3 className="text-xl font-black text-slate-900 uppercase italic tracking-tight flex items-center gap-3">
+                      <Globe className="text-indigo-600" />
+                      Video Accessibility
+                    </h3>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                      Captions & transcripts for WCAG 2.1 AA compliance
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Captions Upload */}
+                  <Card className="p-8 border-2 border-slate-100 rounded-3xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-black uppercase tracking-widest text-slate-900">Synchronized Captions</h4>
+                      {module.caption_url && (
+                        <div className="flex items-center gap-2 text-emerald-600 text-[10px] font-black uppercase">
+                          <CheckCircle2 size={12} />
+                          Active
+                        </div>
+                      )}
+                    </div>
+                    
+                    <p className="text-[10px] font-bold text-slate-400 uppercase leading-snug">
+                      Supply a .vtt or .srt file to enable closed captions in the video player. 
+                      Stored at <code className="text-indigo-600 lowercase">course-videos/{courseId}/{module.id}/captions.vtt</code>
+                    </p>
+
+                    <div className="flex items-center gap-4 pt-2">
+                       <Button
+                        variant="outline"
+                        onClick={() => document.getElementById('caption-upload')?.click()}
+                        className="h-10 px-4 border-2 border-slate-200 hover:border-indigo-600 hover:text-indigo-600 bg-white font-black uppercase tracking-widest text-[9px] rounded-xl transition-all flex items-center gap-2"
+                      >
+                        <Plus size={14} />
+                        {module.caption_url ? 'Replace Captions' : 'Upload Captions'}
+                      </Button>
+                      <input
+                        type="file"
+                        id="caption-upload"
+                        className="hidden"
+                        accept=".vtt,.srt"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            const res = await uploadCaption(file, courseId, module.id);
+                            if (res.success) {
+                              await updateModule({ id: module.id, caption_url: res.url });
+                              if (onUpdate) onUpdate();
+                            } else {
+                              alert(res.error);
+                            }
+                          }
+                        }}
+                      />
+                      <Button
+                        variant="ghost"
+                        className="h-10 px-4 text-slate-400 hover:text-indigo-600 font-black uppercase text-[9px] tracking-widest rounded-xl transition-all"
+                        onClick={() => alert('AI Auto-generation coming soon (Story 10.4 extension)')}
+                      >
+                        Auto-Generate (AI)
+                      </Button>
+                    </div>
+                  </Card>
+
+                  {/* Transcript Editor */}
+                  <Card className="p-8 border-2 border-slate-100 rounded-3xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-black uppercase tracking-widest text-slate-900">Searchable Transcript</h4>
+                      <Button
+                        onClick={async () => {
+                          await updateModule({ id: module.id, transcript: module.transcript });
+                          if (onUpdate) onUpdate();
+                        }}
+                        className="h-8 px-4 bg-slate-900 text-white font-black uppercase text-[9px] rounded-lg"
+                      >
+                        Save Transcript
+                      </Button>
+                    </div>
+
+                    <p className="text-[10px] font-bold text-slate-400 uppercase leading-snug pb-2">
+                      Full text version for accessibility and global search indexing. 
+                    </p>
+
+                    <div className="h-48 border-2 border-slate-100 rounded-2xl overflow-hidden shadow-inner">
+                      <textarea
+                        className="w-full h-full p-4 text-xs font-medium focus:outline-none resize-none custom-scrollbar"
+                        placeholder="Paste or type video transcript here..."
+                        defaultValue={module.transcript || ''}
+                        onBlur={async (e) => {
+                          if (e.target.value !== (module.transcript || '')) {
+                            await updateModule({ id: module.id, transcript: e.target.value });
+                            if (onUpdate) onUpdate();
+                          }
+                        }}
+                      />
+                    </div>
+                  </Card>
+                </div>
+              </section>
+            )}
           </div>
         )}
 
@@ -549,12 +657,15 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
       >
         {previewUrl && (
           <div className="aspect-video bg-black">
-            <VideoPlayer
+            <AccessibleVideoPlayer
               videoUrl={previewUrl}
+              captionUrl={module.caption_url || undefined}
+              transcriptText={module.transcript || undefined}
               userId={user?.id || ''}
               moduleId={module.id}
               courseId={courseId}
               enableTracking={false}
+              title={module.title}
               className="rounded-none border-0"
             />
           </div>

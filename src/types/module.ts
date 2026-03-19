@@ -13,6 +13,8 @@ export interface Module {
   sequence: number;
   content_type: ContentType;
   content_url: string | null;
+  caption_url?: string | null;
+  transcript?: string | null;
   estimated_duration: number | null; // minutes
   created_at: string;
   updated_at: string;

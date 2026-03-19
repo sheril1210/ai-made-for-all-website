@@ -155,6 +155,43 @@ export async function uploadVideo(
 }
 
 /**
+ * Upload caption file (.vtt or .srt)
+ * Story 10.4: Accessibility support
+ */
+export async function uploadCaption(
+  file: File,
+  courseId: string,
+  moduleId: string
+): Promise<{ success: boolean; url: string; error?: string }> {
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (extension !== 'vtt' && extension !== 'srt') {
+    return { success: false, url: '', error: 'Only .vtt or .srt caption files are supported' };
+  }
+
+  try {
+    // Consistent path according to Story 10.4 requirements
+    const path = `${courseId}/${moduleId}/captions.vtt`;
+
+    const { error } = await supabase.storage
+      .from('course-videos')
+      .upload(path, file, { 
+        cacheControl: '3600', 
+        upsert: true,
+        contentType: 'text/vtt'
+      });
+
+    if (error) {
+      return { success: false, url: '', error: error.message };
+    }
+
+    return { success: true, url: path };
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+    return { success: false, url: '', error: errorMessage };
+  }
+}
+
+/**
  * Upload document
  */
 export async function uploadDocument(

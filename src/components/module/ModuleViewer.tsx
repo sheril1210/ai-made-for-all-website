@@ -5,7 +5,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { VideoPlayer } from './VideoPlayer';
+import { AccessibleVideoPlayer } from '@/components/video/AccessibleVideoPlayer';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import {
@@ -196,13 +196,16 @@ export function ModuleViewer({
         {/* Video Content */}
         {(module.content_type === 'video' || module.content_type === 'mixed') &&
           module.content_url && (
-            <VideoPlayer
+            <AccessibleVideoPlayer
               videoUrl={module.content_url}
+              captionUrl={module.caption_url || undefined}
+              transcriptText={module.transcript || undefined}
               userId={userId}
               moduleId={module.id}
               courseId={courseId}
               initialProgress={progressPercentage}
               onComplete={handleVideoComplete}
+              title={module.title}
             />
           )}
 
