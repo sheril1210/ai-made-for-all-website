@@ -23,6 +23,8 @@ So that **data loss is prevented and recovery is fast** (NFR33-NFR37).
 - ✅ Recovery Time Objective (RTO): < 4 hours (NFR34)
 
 **3. Manual Backup Procedure:**
+- [x] Establish manual backup procedure (Documented in [recovery plan](file:///d:/git/ai-made-for-all/docs/operations/disaster-recovery.md#L68))
+- [x] Document manual backup steps in recovery plan
 ```bash
 # Manual backup script (run weekly as additional safety)
 pg_dump "postgresql://[user]:[password]@[host]:5432/[database]" > backup_$(date +%Y%m%d).sql
