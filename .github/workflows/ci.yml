@@ -9,6 +9,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co"
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3QtcHJvamVjdCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQ1MTkyMDAwLCJleHAiOjE5NjA3NjgwMDB9.test-anon-key"
+      SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
+      NODE_ENV: test
+      LOG_LEVEL: error
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-node@v3

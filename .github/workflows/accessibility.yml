@@ -13,6 +13,13 @@ jobs:
   accessibility-audit:
     name: Accessibility & Compliance Audit
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co"
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3QtcHJvamVjdCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQ1MTkyMDAwLCJleHAiOjE5NjA3NjgwMDB9.test-anon-key"
+      SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
+      NODE_ENV: test
+      LOG_LEVEL: error
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -30,17 +37,9 @@ jobs:
         run: npx playwright install --with-deps
 
       - name: Build application
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co"
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3QtcHJvamVjdCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQ1MTkyMDAwLCJleHAiOjE5NjA3NjgwMDB9.test-anon-key"
-          SUPABASE_SERVICE_ROLE_KEY: "mock-service-role-key-that-is-long-enough"
-          DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
         run: npm run build
 
       - name: Start server & Wait
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: "https://test-project.supabase.co"
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRlc3QtcHJvamVjdCIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNjQ1MTkyMDAwLCJleHAiOjE5NjA3NjgwMDB9.test-anon-key"
         run: |
           npm start &
           npx wait-on http://localhost:3000 --timeout 60000
