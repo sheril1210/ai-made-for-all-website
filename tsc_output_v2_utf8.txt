@@ -1,0 +1,33 @@
+﻿
+> ai-made-for-all@0.1.0 type-check
+> tsc --noEmit
+
+src/components/assessments/QuestionCard.tsx(229,62): error TS2339: Property 'previousWrongOption' does not exist on type 'QuestionMetadata'.
+src/components/assessments/QuestionCard.tsx(229,110): error TS2339: Property 'previousWrongOption' does not exist on type 'QuestionMetadata'.
+src/hooks/analytics/useParentAnalytics.ts(261,47): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(message?: string | undefined, options?: ErrorOptions | undefined): Error', gave the following error.
+    Argument of type 'unknown' is not assignable to parameter of type 'string | undefined'.
+  Overload 2 of 2, '(message?: string | undefined): Error', gave the following error.
+    Argument of type 'unknown' is not assignable to parameter of type 'string | undefined'.
+src/lib/admin-analytics.ts(80,5): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ beginner: number; intermediate: number; competent: number; proficient: number; expert: number; }'.
+src/lib/admin-analytics.ts(219,57): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(predicate: (value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => value is { id: any; course_title: any; issued_date: any; }, thisArg?: any): { ...; }[]', gave the following error.
+    Argument of type '(cert: Certificate) => boolean' is not assignable to parameter of type '(value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => value is { id: any; course_title: any; issued_date: any; }'.
+      Types of parameters 'cert' and 'value' are incompatible.
+        Type '{ id: any; course_title: any; issued_date: any; }' is missing the following properties from type '{ id: string; certificate_number: string; user_id: string; course_id: string; full_name: string; course_title: string; dreyfus_stage: string; completion_date: string; pdf_url: string | null; ... 6 more ...; deleted_at: string | null; }': certificate_number, user_id, course_id, full_name, and 9 more.
+  Overload 2 of 2, '(predicate: (value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => unknown, thisArg?: any): { id: any; course_title: any; issued_date: any; }[]', gave the following error.
+    Argument of type '(cert: Certificate) => boolean' is not assignable to parameter of type '(value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => unknown'.
+      Types of parameters 'cert' and 'value' are incompatible.
+        Type '{ id: any; course_title: any; issued_date: any; }' is missing the following properties from type '{ id: string; certificate_number: string; user_id: string; course_id: string; full_name: string; course_title: string; dreyfus_stage: string; completion_date: string; pdf_url: string | null; ... 6 more ...; deleted_at: string | null; }': certificate_number, user_id, course_id, full_name, and 9 more.
+src/lib/admin-analytics.ts(226,47): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(predicate: (value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => value is { id: any; course_title: any; issued_date: any; }, thisArg?: any): { ...; }[]', gave the following error.
+    Argument of type '(cert: Certificate) => boolean' is not assignable to parameter of type '(value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => value is { id: any; course_title: any; issued_date: any; }'.
+      Types of parameters 'cert' and 'value' are incompatible.
+        Type '{ id: any; course_title: any; issued_date: any; }' is missing the following properties from type '{ id: string; certificate_number: string; user_id: string; course_id: string; full_name: string; course_title: string; dreyfus_stage: string; completion_date: string; pdf_url: string | null; ... 6 more ...; deleted_at: string | null; }': certificate_number, user_id, course_id, full_name, and 9 more.
+  Overload 2 of 2, '(predicate: (value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => unknown, thisArg?: any): { id: any; course_title: any; issued_date: any; }[]', gave the following error.
+    Argument of type '(cert: Certificate) => boolean' is not assignable to parameter of type '(value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => unknown'.
+      Types of parameters 'cert' and 'value' are incompatible.
+        Type '{ id: any; course_title: any; issued_date: any; }' is missing the following properties from type '{ id: string; certificate_number: string; user_id: string; course_id: string; full_name: string; course_title: string; dreyfus_stage: string; completion_date: string; pdf_url: string | null; ... 6 more ...; deleted_at: string | null; }': certificate_number, user_id, course_id, full_name, and 9 more.
+src/lib/admin-analytics.ts(234,28): error TS2345: Argument of type '(cert: Certificate) => void' is not assignable to parameter of type '(value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => void'.
+  Types of parameters 'cert' and 'value' are incompatible.
+    Type '{ id: any; course_title: any; issued_date: any; }' is missing the following properties from type '{ id: string; certificate_number: string; user_id: string; course_id: string; full_name: string; course_title: string; dreyfus_stage: string; completion_date: string; pdf_url: string | null; ... 6 more ...; deleted_at: string | null; }': certificate_number, user_id, course_id, full_name, and 9 more.

@@ -1,10 +1,10 @@
-export const dynamic = 'force-dynamic';
+﻿export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const fetchCache = 'force-no-store';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createRouteHandlerClient, createAdminClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
-
 /**
  * GET /api/parent-child-link/list
  * Story 2.5: Get all linked children for the authenticated parent
@@ -13,7 +13,6 @@ export async function GET(request: NextRequest) {
     try {
         const supabase = createRouteHandlerClient(cookies());
         const adminSupabase = createAdminClient();
-
         // 1) Verify user is authenticated
         const { data: { session }, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !session) {
@@ -22,7 +21,6 @@ export async function GET(request: NextRequest) {
                 { status: 401 }
             );
         }
-
         // 2) Verify user has parent role
         const { data: parentRole } = await supabase
             .from('profile_roles')
@@ -35,14 +33,12 @@ export async function GET(request: NextRequest) {
             .eq('roles.name', 'parent')
             .is('deleted_at', null)
             .maybeSingle();
-
         if (!parentRole) {
             return NextResponse.json(
                 { error: 'Only parent users can view linked children' },
                 { status: 403 }
             );
         }
-
         // 3) Get all linked children - SIMPLE FETCH FIRST
         // Using adminSupabase to bypass any RLS that might be hiding pending links
         const { data: links, error: linksError } = await adminSupabase
@@ -58,36 +54,29 @@ export async function GET(request: NextRequest) {
             .eq('parent_id', session.user.id)
             .is('deleted_at', null)
             .order('created_at', { ascending: false });
-
         if (linksError) {
             console.error('Error fetching links:', linksError);
             return NextResponse.json({ error: linksError.message }, { status: 500 });
         }
-
         if (!links || links.length === 0) {
             return NextResponse.json({ success: true, linkedChildren: [] });
         }
-
         // 4) Fetch profiles and students for these children
         const childIds = links.map(l => l.child_id);
-
         // Fetch profiles (including email for the parent to see their linked child's email)
         const { data: profiles } = await adminSupabase
             .from('profiles')
             .select('id, full_name, email')
             .in('id', childIds);
-
         // Fetch students
         const { data: students } = await adminSupabase
             .from('students')
             .select('id, date_of_birth, age_group')
             .in('id', childIds);
-
         // 5) Combine data
         const linkedChildren = links.map(link => {
             const profile = profiles?.find(p => p.id === link.child_id);
             const student = students?.find(s => s.id === link.child_id);
-
             let age = 0;
             if (student?.date_of_birth) {
                 const dob = new Date(student.date_of_birth);
@@ -99,7 +88,6 @@ export async function GET(request: NextRequest) {
                 }
                 age = yearDiff;
             }
-
             return {
                 linkId: link.id,
                 childId: link.child_id,
@@ -113,12 +101,10 @@ export async function GET(request: NextRequest) {
                 createdAt: link.created_at,
             };
         });
-
         return NextResponse.json({
             success: true,
             linkedChildren,
         });
-
     } catch (error: any) {
         console.error('Error in list linked children:', error);
         return NextResponse.json(

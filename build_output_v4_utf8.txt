@@ -1,0 +1,570 @@
+﻿
+> ai-made-for-all@0.1.0 build
+> next build
+
+  Γû▓ Next.js 14.2.35
+  - Environments: .env.local, .env
+  - Experiments (use with caution):
+    ┬╖ instrumentationHook
+
+   Creating an optimized production build ...
+node.exe : [@sentry/nextjs] It appears you've 
+configured a `sentry.server.config.ts` file. 
+Please ensure to put this file's content into the 
+`register()` function of a Next.js instrumentation 
+file instead. To ensure correct functionality of 
+the SDK, `Sentry.init` must be called inside of an 
+instrumentation file. Learn more about setting up 
+an instrumentation file in Next.js: https://nextjs.
+org/docs/app/building-your-application/optimizing/i
+nstrumentation. You can safely delete the 
+`sentry.server.config.ts` file afterward.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" 
+"C:\Users\SHERIL I\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([@sen 
+   try/nextjs...file afterward.:String) [], Remot  
+  eException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[@sentry/nextjs] It seems like you don't have a global error handler set up. It is recommended that you add a 'global-error.js' file with Sentry instrumentation so that React rendering errors are reported to Sentry. Read more: https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/#react-render-errors-in-app-router (you can suppress this warning by setting SENTRY_SUPPRESS_GLOBAL_ERROR_HANDLER_FILE_WARNING=1 as environment variable)
+[@sentry/nextjs] It appears you've configured a 
+`sentry.edge.config.ts` file. Please ensure to put 
+this file's content into the `register()` function 
+of a Next.js instrumentation file instead. To 
+ensure correct functionality of the SDK, 
+`Sentry.init` must be called inside of an 
+instrumentation file. Learn more about setting up 
+an instrumentation file in Next.js: https://nextjs.
+org/docs/app/building-your-application/optimizing/i
+nstrumentation. You can safely delete the 
+`sentry.edge.config.ts` file afterward.
+[@sentry/nextjs] DEPRECATION WARNING: It is 
+recommended renaming your 
+`sentry.client.config.ts` file, or moving its 
+content to `instrumentation-client.ts`. When using 
+Turbopack `sentry.client.config.ts` will no longer 
+work. Read more about the 
+`instrumentation-client.ts` file: https://nextjs.or
+g/docs/app/api-reference/file-conventions/instrumen
+tation-client
+Failed to compile.
+
+./src/app/api/admin/storage-init/route.ts
+Error: 
+  [31mx[0m the name `dynamic` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\storage-init\route.ts[0m:2:1]
+ [2m 2[0m | import { cookies } from 
+'next/headers'
+ [2m 3[0m | import { NextResponse } from 
+'next/server'
+ [2m 4[0m | 
+ [2m 5[0m | export const dynamic = 
+'force-dynamic';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `dynamic` here[0m[0m
+ [2m 6[0m | export const runtime = 'nodejs';
+ [2m 7[0m | export const fetchCache = 
+'force-no-store';
+ [2m 8[0m | 
+ [2m 9[0m | export const dynamic = 
+'force-dynamic';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`dynamic` 
+redefined here[0m[0m
+ [2m10[0m | export const runtime = 'nodejs';
+ [2m11[0m | export const fetchCache = 
+'force-no-store';
+ [2m11[0m | 
+    `----
+
+  [31mx[0m the name `runtime` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\storage-init\route.ts[0m:3:1]
+ [2m 3[0m | import { NextResponse } from 
+'next/server'
+ [2m 4[0m | 
+ [2m 5[0m | export const dynamic = 
+'force-dynamic';
+ [2m 6[0m | export const runtime = 'nodejs';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `runtime` here[0m[0m
+ [2m 7[0m | export const fetchCache = 
+'force-no-store';
+ [2m 8[0m | 
+ [2m 9[0m | export const dynamic = 
+'force-dynamic';
+ [2m10[0m | export const runtime = 'nodejs';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`runtime` 
+redefined here[0m[0m
+ [2m11[0m | export const fetchCache = 
+'force-no-store';
+ [2m12[0m | 
+ [2m12[0m | export async function POST() {
+    `----
+
+  [31mx[0m the name `fetchCache` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\storage-init\route.ts[0m:4:1]
+ [2m 4[0m | 
+ [2m 5[0m | export const dynamic = 
+'force-dynamic';
+ [2m 6[0m | export const runtime = 'nodejs';
+ [2m 7[0m | export const fetchCache = 
+'force-no-store';
+    : [31;1m             ^^^^^|^^^^[0m
+    :                   [31;1m`-- [31;1mprevious 
+definition of `fetchCache` here[0m[0m
+ [2m 8[0m | 
+ [2m 9[0m | export const dynamic = 
+'force-dynamic';
+ [2m10[0m | export const runtime = 'nodejs';
+ [2m11[0m | export const fetchCache = 
+'force-no-store';
+    : [33;1m             ^^^^^|^^^^[0m
+    :                   [33;1m`-- 
+[33;1m`fetchCache` redefined here[0m[0m
+ [2m12[0m | 
+ [2m13[0m | export async function POST() {
+ [2m13[0m |     const supabase = 
+createRouteHandlerClient(cookies())
+    `----
+
+Import trace for requested module:
+./src/app/api/admin/storage-init/route.ts
+
+./src/app/api/admin/storage/init/route.ts
+Error: 
+  [31mx[0m the name `dynamic` is defined 
+multiple times
+   ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\a
+dmin\storage\init\route.ts[0m:1:1]
+ [2m1[0m | import { NextResponse } from 
+'next/server';
+ [2m2[0m | 
+ [2m3[0m | export const dynamic = 
+'force-dynamic';
+   : [31;1m             ^^^|^^^[0m
+   :                 [31;1m`-- [31;1mprevious 
+definition of `dynamic` here[0m[0m
+ [2m4[0m | export const runtime = 'nodejs';
+ [2m5[0m | export const fetchCache = 
+'force-no-store';
+ [2m6[0m | 
+ [2m7[0m | export const dynamic = 
+'force-dynamic';
+   : [33;1m             ^^^|^^^[0m
+   :                 [33;1m`-- [33;1m`dynamic` 
+redefined here[0m[0m
+ [2m8[0m | export const runtime = 'nodejs';
+ [2m9[0m | export const fetchCache = 
+'force-no-store';
+ [2m9[0m | import { createAdminClient } from 
+'@/lib/supabase/server';
+   `----
+
+  [31mx[0m the name `runtime` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\storage\init\route.ts[0m:1:1]
+ [2m 1[0m | import { NextResponse } from 
+'next/server';
+ [2m 2[0m | 
+ [2m 3[0m | export const dynamic = 
+'force-dynamic';
+ [2m 4[0m | export const runtime = 'nodejs';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `runtime` here[0m[0m
+ [2m 5[0m | export const fetchCache = 
+'force-no-store';
+ [2m 6[0m | 
+ [2m 7[0m | export const dynamic = 
+'force-dynamic';
+ [2m 8[0m | export const runtime = 'nodejs';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`runtime` 
+redefined here[0m[0m
+ [2m 9[0m | export const fetchCache = 
+'force-no-store';
+ [2m10[0m | import { createAdminClient } from 
+'@/lib/supabase/server';
+ [2m10[0m | 
+    `----
+
+  [31mx[0m the name `fetchCache` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\storage\init\route.ts[0m:2:1]
+ [2m 2[0m | 
+ [2m 3[0m | export const dynamic = 
+'force-dynamic';
+ [2m 4[0m | export const runtime = 'nodejs';
+ [2m 5[0m | export const fetchCache = 
+'force-no-store';
+    : [31;1m             ^^^^^|^^^^[0m
+    :                   [31;1m`-- [31;1mprevious 
+definition of `fetchCache` here[0m[0m
+ [2m 6[0m | 
+ [2m 7[0m | export const dynamic = 
+'force-dynamic';
+ [2m 8[0m | export const runtime = 'nodejs';
+ [2m 9[0m | export const fetchCache = 
+'force-no-store';
+    : [33;1m             ^^^^^|^^^^[0m
+    :                   [33;1m`-- 
+[33;1m`fetchCache` redefined here[0m[0m
+ [2m10[0m | import { createAdminClient } from 
+'@/lib/supabase/server';
+ [2m11[0m | 
+ [2m11[0m | export async function POST() {
+    `----
+
+Import trace for requested module:
+./src/app/api/admin/storage/init/route.ts
+
+./src/app/api/admin/users/route.ts
+Error: 
+  [31mx[0m the name `dynamic` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\users\route.ts[0m:1:1]
+ [2m 1[0m | export const dynamic = 
+'force-dynamic';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `dynamic` here[0m[0m
+ [2m 2[0m | export const runtime = 'nodejs';
+ [2m 3[0m | 
+ [2m 4[0m | import { createRouteHandlerClient } 
+from '@/lib/supabase/server';
+ [2m 5[0m | import { cookies } from 
+'next/headers';
+ [2m 6[0m | import { NextRequest, NextResponse } 
+from 'next/server';
+ [2m 7[0m | 
+ [2m 8[0m | export const dynamic = 
+'force-dynamic';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`dynamic` 
+redefined here[0m[0m
+ [2m 9[0m | export const runtime = 'nodejs';
+ [2m10[0m | export const fetchCache = 
+'force-no-store';
+ [2m10[0m | 
+    `----
+
+  [31mx[0m the name `runtime` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\users\route.ts[0m:1:1]
+ [2m 1[0m | export const dynamic = 
+'force-dynamic';
+ [2m 2[0m | export const runtime = 'nodejs';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `runtime` here[0m[0m
+ [2m 3[0m | 
+ [2m 4[0m | import { createRouteHandlerClient } 
+from '@/lib/supabase/server';
+ [2m 5[0m | import { cookies } from 
+'next/headers';
+ [2m 6[0m | import { NextRequest, NextResponse } 
+from 'next/server';
+ [2m 7[0m | 
+ [2m 8[0m | export const dynamic = 
+'force-dynamic';
+ [2m 9[0m | export const runtime = 'nodejs';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`runtime` 
+redefined here[0m[0m
+ [2m10[0m | export const fetchCache = 
+'force-no-store';
+ [2m11[0m | 
+ [2m11[0m | export const dynamic = 
+'force-dynamic';
+    `----
+
+  [31mx[0m the name `dynamic` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\users\route.ts[0m:5:1]
+ [2m 5[0m | import { cookies } from 
+'next/headers';
+ [2m 6[0m | import { NextRequest, NextResponse } 
+from 'next/server';
+ [2m 7[0m | 
+ [2m 8[0m | export const dynamic = 
+'force-dynamic';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `dynamic` here[0m[0m
+ [2m 9[0m | export const runtime = 'nodejs';
+ [2m10[0m | export const fetchCache = 
+'force-no-store';
+ [2m11[0m | 
+ [2m12[0m | export const dynamic = 
+'force-dynamic';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`dynamic` 
+redefined here[0m[0m
+ [2m13[0m | export const runtime = 'nodejs';
+ [2m14[0m | export const fetchCache = 
+'force-no-store';
+ [2m14[0m | import { z } from 'zod';
+    `----
+
+  [31mx[0m the name `runtime` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\users\route.ts[0m:6:1]
+ [2m 6[0m | import { NextRequest, NextResponse } 
+from 'next/server';
+ [2m 7[0m | 
+ [2m 8[0m | export const dynamic = 
+'force-dynamic';
+ [2m 9[0m | export const runtime = 'nodejs';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `runtime` here[0m[0m
+ [2m10[0m | export const fetchCache = 
+'force-no-store';
+ [2m11[0m | 
+ [2m12[0m | export const dynamic = 
+'force-dynamic';
+ [2m13[0m | export const runtime = 'nodejs';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`runtime` 
+redefined here[0m[0m
+ [2m14[0m | export const fetchCache = 
+'force-no-store';
+ [2m15[0m | import { z } from 'zod';
+ [2m15[0m | 
+    `----
+
+  [31mx[0m the name `fetchCache` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+admin\users\route.ts[0m:7:1]
+ [2m 7[0m | 
+ [2m 8[0m | export const dynamic = 
+'force-dynamic';
+ [2m 9[0m | export const runtime = 'nodejs';
+ [2m10[0m | export const fetchCache = 
+'force-no-store';
+    : [31;1m             ^^^^^|^^^^[0m
+    :                   [31;1m`-- [31;1mprevious 
+definition of `fetchCache` here[0m[0m
+ [2m11[0m | 
+ [2m12[0m | export const dynamic = 
+'force-dynamic';
+ [2m13[0m | export const runtime = 'nodejs';
+ [2m14[0m | export const fetchCache = 
+'force-no-store';
+    : [33;1m             ^^^^^|^^^^[0m
+    :                   [33;1m`-- 
+[33;1m`fetchCache` redefined here[0m[0m
+ [2m15[0m | import { z } from 'zod';
+ [2m16[0m | 
+ [2m16[0m | const listUsersSchema = z.object({
+    `----
+
+Import trace for requested module:
+./src/app/api/admin/users/route.ts
+
+./src/app/api/analytics/refresh/route.ts
+Error: 
+  [31mx[0m the name `dynamic` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+analytics\refresh\route.ts[0m:11:1]
+ [2m11[0m | import { cookies } from 
+'next/headers';
+ [2m12[0m | import { NextRequest, NextResponse } 
+from 'next/server';
+ [2m13[0m | 
+ [2m14[0m | export const dynamic = 
+'force-dynamic';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `dynamic` here[0m[0m
+ [2m15[0m | export const runtime = 'nodejs';
+ [2m16[0m | export const fetchCache = 
+'force-no-store';
+ [2m17[0m | 
+ [2m18[0m | export const dynamic = 
+'force-dynamic';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`dynamic` 
+redefined here[0m[0m
+ [2m19[0m | export const runtime = 'nodejs';
+ [2m20[0m | export const fetchCache = 
+'force-no-store';
+ [2m20[0m | 
+    `----
+
+  [31mx[0m the name `runtime` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+analytics\refresh\route.ts[0m:12:1]
+ [2m12[0m | import { NextRequest, NextResponse } 
+from 'next/server';
+ [2m13[0m | 
+ [2m14[0m | export const dynamic = 
+'force-dynamic';
+ [2m15[0m | export const runtime = 'nodejs';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `runtime` here[0m[0m
+ [2m16[0m | export const fetchCache = 
+'force-no-store';
+ [2m17[0m | 
+ [2m18[0m | export const dynamic = 
+'force-dynamic';
+ [2m19[0m | export const runtime = 'nodejs';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`runtime` 
+redefined here[0m[0m
+ [2m20[0m | export const fetchCache = 
+'force-no-store';
+ [2m21[0m | 
+ [2m21[0m | export async function POST(request: 
+NextRequest) {
+    `----
+
+  [31mx[0m the name `fetchCache` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+analytics\refresh\route.ts[0m:13:1]
+ [2m13[0m | 
+ [2m14[0m | export const dynamic = 
+'force-dynamic';
+ [2m15[0m | export const runtime = 'nodejs';
+ [2m16[0m | export const fetchCache = 
+'force-no-store';
+    : [31;1m             ^^^^^|^^^^[0m
+    :                   [31;1m`-- [31;1mprevious 
+definition of `fetchCache` here[0m[0m
+ [2m17[0m | 
+ [2m18[0m | export const dynamic = 
+'force-dynamic';
+ [2m19[0m | export const runtime = 'nodejs';
+ [2m20[0m | export const fetchCache = 
+'force-no-store';
+    : [33;1m             ^^^^^|^^^^[0m
+    :                   [33;1m`-- 
+[33;1m`fetchCache` redefined here[0m[0m
+ [2m21[0m | 
+ [2m22[0m | export async function POST(request: 
+NextRequest) {
+ [2m22[0m |   try {
+    `----
+
+Import trace for requested module:
+./src/app/api/analytics/refresh/route.ts
+
+./src/app/api/assessments/answers/route.ts
+Error: 
+  [31mx[0m the name `dynamic` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+assessments\answers\route.ts[0m:7:1]
+ [2m 7[0m | 
+ [2m 8[0m | import { NextRequest, NextResponse } 
+from 'next/server'
+ [2m 9[0m | 
+ [2m10[0m | export const dynamic = 
+'force-dynamic';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `dynamic` here[0m[0m
+ [2m11[0m | export const runtime = 'nodejs';
+ [2m12[0m | export const fetchCache = 
+'force-no-store';
+ [2m13[0m | 
+ [2m14[0m | export const dynamic = 
+'force-dynamic';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`dynamic` 
+redefined here[0m[0m
+ [2m15[0m | export const runtime = 'nodejs';
+ [2m16[0m | export const fetchCache = 
+'force-no-store';
+ [2m16[0m | import { cookies } from 
+'next/headers'
+    `----
+
+  [31mx[0m the name `runtime` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+assessments\answers\route.ts[0m:8:1]
+ [2m 8[0m | import { NextRequest, NextResponse } 
+from 'next/server'
+ [2m 9[0m | 
+ [2m10[0m | export const dynamic = 
+'force-dynamic';
+ [2m11[0m | export const runtime = 'nodejs';
+    : [31;1m             ^^^|^^^[0m
+    :                 [31;1m`-- [31;1mprevious 
+definition of `runtime` here[0m[0m
+ [2m12[0m | export const fetchCache = 
+'force-no-store';
+ [2m13[0m | 
+ [2m14[0m | export const dynamic = 
+'force-dynamic';
+ [2m15[0m | export const runtime = 'nodejs';
+    : [33;1m             ^^^|^^^[0m
+    :                 [33;1m`-- [33;1m`runtime` 
+redefined here[0m[0m
+ [2m16[0m | export const fetchCache = 
+'force-no-store';
+ [2m17[0m | import { cookies } from 
+'next/headers'
+ [2m17[0m | import { createServerClient } from 
+'@/lib/supabase/server'
+    `----
+
+  [31mx[0m the name `fetchCache` is defined 
+multiple times
+    ,-[[36;1;4mD:\git\ai-made-for-all\src\app\api\
+assessments\answers\route.ts[0m:9:1]
+ [2m 9[0m | 
+ [2m10[0m | export const dynamic = 
+'force-dynamic';
+ [2m11[0m | export const runtime = 'nodejs';
+ [2m12[0m | export const fetchCache = 
+'force-no-store';
+    : [31;1m             ^^^^^|^^^^[0m
+    :                   [31;1m`-- [31;1mprevious 
+definition of `fetchCache` here[0m[0m
+ [2m13[0m | 
+ [2m14[0m | export const dynamic = 
+'force-dynamic';
+ [2m15[0m | export const runtime = 'nodejs';
+ [2m16[0m | export const fetchCache = 
+'force-no-store';
+    : [33;1m             ^^^^^|^^^^[0m
+    :                   [33;1m`-- 
+[33;1m`fetchCache` redefined here[0m[0m
+ [2m17[0m | import { cookies } from 
+'next/headers'
+ [2m18[0m | import { createServerClient } from 
+'@/lib/supabase/server'
+ [2m18[0m | import { assessmentService } from 
+'@/lib/services/assessment-service'
+    `----
+
+Import trace for requested module:
+./src/app/api/assessments/answers/route.ts
+
+
+> Build failed because of webpack errors

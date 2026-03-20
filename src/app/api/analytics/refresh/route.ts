@@ -1,3 +1,7 @@
+﻿export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const fetchCache = 'force-no-store';
+
 /**
  * POST /api/analytics/refresh - Manually trigger materialized view refresh
  *
@@ -6,11 +10,9 @@
  *
  * @see Story 9.10: Analytics Performance Optimization & Caching
  */
-
 import { createRouteHandlerClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-
 export async function POST(request: NextRequest) {
   try {
     // Verify request is from admin or service role
@@ -18,17 +20,12 @@ export async function POST(request: NextRequest) {
     if (!authHeader?.startsWith('Bearer ')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
     const cookieStore = await cookies();
     const supabase = createRouteHandlerClient(cookieStore);
-
     const startTime = performance.now();
-
     // Call RPC function to refresh materialized views
     const { error } = await supabase.rpc('refresh_materialized_views');
-
     const duration = performance.now() - startTime;
-
     if (error) {
       console.error('Failed to refresh materialized views:', error);
       return NextResponse.json(
@@ -40,7 +37,6 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
-
     return NextResponse.json({
       success: true,
       message: 'Materialized views refreshed',

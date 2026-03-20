@@ -1,3 +1,7 @@
+﻿export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const fetchCache = 'force-no-store';
+
 /**
  * Certificate Verification API Endpoint
  * Story 6.8: Public Certificate Verification System
@@ -5,14 +9,9 @@
  * GET /api/certificates/verify?number={certificate_number}
  * Public endpoint with rate limiting (10 verifications per IP per minute)
  */
-
-export const dynamic = 'force-dynamic';
-export const runtime = 'nodejs';
-
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCertificate } from '@/lib/certificates';
 import { checkRateLimit, RATE_LIMIT_CONFIGS, rateLimitResponse } from '@/lib/rate-limit';
-
 /**
  * GET /api/certificates/verify
  * Query params:
@@ -27,19 +26,14 @@ export async function GET(request: NextRequest) {
       request.headers.get('x-forwarded-for') ||
       request.headers.get('x-real-ip') ||
       'unknown';
-
     // Check rate limit: 10 verifications per IP per minute
     const limit = await checkRateLimit(ip, 'certificate_verify', RATE_LIMIT_CONFIGS.CERTIFICATE_VERIFY);
-    
     if (!limit.success) {
       return rateLimitResponse(limit, 'Too many verification requests. Please wait.');
     }
-
-
     // Get certificate number from query params
     const { searchParams } = new URL(request.url);
     const certificateNumber = searchParams.get('number');
-
     if (!certificateNumber) {
       return NextResponse.json(
         {
@@ -49,10 +43,8 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
-
     // Verify certificate
     const result = await verifyCertificate(certificateNumber);
-
     // Return verification result
     if (result.status === 'valid') {
       return NextResponse.json({

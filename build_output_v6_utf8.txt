@@ -1,0 +1,130 @@
+﻿
+> ai-made-for-all@0.1.0 build
+> next build
+
+  Γû▓ Next.js 14.2.35
+  - Environments: .env.local, .env
+  - Experiments (use with caution):
+    ┬╖ instrumentationHook
+
+   Creating an optimized production build ...
+node.exe : [@sentry/nextjs] It appears you've 
+configured a `sentry.server.config.ts` file. 
+Please ensure to put this file's content into the 
+`register()` function of a Next.js instrumentation 
+file instead. To ensure correct functionality of 
+the SDK, `Sentry.init` must be called inside of an 
+instrumentation file. Learn more about setting up 
+an instrumentation file in Next.js: https://nextjs.
+org/docs/app/building-your-application/optimizing/i
+nstrumentation. You can safely delete the 
+`sentry.server.config.ts` file afterward.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" 
+"C:\Users\SHERIL I\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([@sen 
+   try/nextjs...file afterward.:String) [], Remot  
+  eException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[@sentry/nextjs] It seems like you don't have a global error handler set up. It is recommended that you add a 'global-error.js' file with Sentry instrumentation so that React rendering errors are reported to Sentry. Read more: https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/#react-render-errors-in-app-router (you can suppress this warning by setting SENTRY_SUPPRESS_GLOBAL_ERROR_HANDLER_FILE_WARNING=1 as environment variable)
+[@sentry/nextjs] It appears you've configured a 
+`sentry.edge.config.ts` file. Please ensure to put 
+this file's content into the `register()` function 
+of a Next.js instrumentation file instead. To 
+ensure correct functionality of the SDK, 
+`Sentry.init` must be called inside of an 
+instrumentation file. Learn more about setting up 
+an instrumentation file in Next.js: https://nextjs.
+org/docs/app/building-your-application/optimizing/i
+nstrumentation. You can safely delete the 
+`sentry.edge.config.ts` file afterward.
+[@sentry/nextjs] DEPRECATION WARNING: It is 
+recommended renaming your 
+`sentry.client.config.ts` file, or moving its 
+content to `instrumentation-client.ts`. When using 
+Turbopack `sentry.client.config.ts` will no longer 
+work. Read more about the 
+`instrumentation-client.ts` file: https://nextjs.or
+g/docs/app/api-reference/file-conventions/instrumen
+tation-client
+
+[1m[33mwarn[39m[22m - The class 
+`duration-[1500ms]` is ambiguous and matches 
+multiple utilities.
+[1m[33mwarn[39m[22m - If this is content and 
+not a class, replace it with 
+`duration-&lsqb;1500ms&rsqb;` to silence this 
+warning.
+ Γ£ô Compiled successfully
+   Skipping validation of types
+   Skipping linting
+   Collecting page data ...
+Error: ENOENT: no such file or directory, open 'D:\
+git\ai-made-for-all\.next\browser\default-styleshee
+t.css'
+    at Object.readFileSync (node:fs:435:20)
+    at 125031 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:35:30151)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 407415 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:35:165755)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 754245 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:1046573)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 781516 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:128002)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 862039 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:1018618) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\git\\ai-made-for-all\\.next\\browser\\
+default-stylesheet.css'
+}
+Error: ENOENT: no such file or directory, open 'D:\
+git\ai-made-for-all\.next\browser\default-styleshee
+t.css'
+    at Object.readFileSync (node:fs:435:20)
+    at 125031 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:35:30151)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 407415 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:35:165755)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 754245 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:1046573)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 781516 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:128002)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 862039 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:1018618) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\git\\ai-made-for-all\\.next\\browser\\
+default-stylesheet.css'
+}
+
+> Build error occurred
+Error: Failed to collect page data for 
+/api/qa/questions/[questionId]
+    at D:\git\ai-made-for-all\node_modules\next\dis
+t\build\utils.js:1269:15
+    at process.processTicksAndRejections 
+(node:internal/process/task_queues:103:5) {
+  type: 'Error'
+}

@@ -151,7 +151,7 @@ export function AssessmentFormDialog({
             if (initialData || assessmentId) {
                 const id = initialData?.id || assessmentId!;
                 const res = await updateAssessment(id, payload, supabase);
-                result = res.data;
+                result = res;
             } else {
                 result = await createAssessment(payload, supabase);
             }

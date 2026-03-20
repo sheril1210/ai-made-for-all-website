@@ -1,5 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const fetchCache = 'force-no-store';
 
+import { NextRequest, NextResponse } from 'next/server';
 /**
  * API Route to bypass localtunnel's 'friendly reminder' page.
  * 
@@ -14,7 +17,6 @@ export async function GET(request: NextRequest) {
   const target = searchParams.get('target') || '/';
   const v4 = searchParams.get('ipv4') || '';
   const v6 = searchParams.get('ipv6') || '';
-
   // Return a simple HTML page that performs a fetch with the bypass header
   // and then redirects to the target page.
   const html = `
@@ -81,30 +83,24 @@ export async function GET(request: NextRequest) {
         <div class="loader"></div>
         <h1>Establishing Tunnel Connection...</h1>
         <p>Your request is being securely routed through localtunnel.</p>
-        
         <div class="hint">
           <strong>If you are stuck on a "Tunnel Password" screen:</strong><br><br>
           1. Enter the password provided in your email.<br>
           2. If you don't have the email, click the link below on the server machine.<br><br>
           <a href="https://loca.lt/mytunnelpassword" target="_blank" style="color: #4f46e5; font-size: 12px; font-weight: bold;">Find password automatically</a>
         </div>
-
         <p id="status">Applying security bypass...</p>
         <a href="${target}" class="manual-link">Click here if not redirected</a>
-        
     <script>
           // Standard bypass cookies
           const cookieOptions = "; path=/; max-age=31536000; SameSite=Lax";
           const secureFlag = window.location.protocol === 'https:' ? "; Secure" : "";
-          
           document.cookie = "bypass-tunnel-reminder=any" + cookieOptions + secureFlag;
           document.cookie = "bypass-tunnel-reminder=true" + cookieOptions + secureFlag;
-          
           // Fallback redirect
           const fallbackTimeout = setTimeout(() => {
             window.location.href = "${target}" + window.location.hash;
           }, 5000);
-
           // Attempt to establish bypass state via headers
           Promise.all([
             fetch('/', { headers: { 'bypass-tunnel-reminder': 'true' } }).catch(() => {}),
@@ -119,7 +115,6 @@ export async function GET(request: NextRequest) {
       </body>
     </html>
   `;
-
   return new NextResponse(html, {
     headers: { 'Content-Type': 'text/html' },
   });

@@ -256,9 +256,9 @@ export function useParentChildQAActivity(parentId: string, childId: string) {
         getChildModerationNotices(childId)
       ]);
 
-      if ('error' in summary) throw new Error(summary.error);
-      if ('error' in timeline) throw new Error(timeline.error);
-      if ('error' in notices) throw new Error(notices.error);
+      if ('error' in summary) throw new Error(summary.error as string);
+      if ('error' in timeline) throw new Error(timeline.error as string);
+      if ('error' in notices) throw new Error(notices.error as string);
 
       return {
         summary: summary.data,

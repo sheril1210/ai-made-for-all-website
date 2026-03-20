@@ -107,6 +107,14 @@ export function useNotifications(
         query = query.not('read_at', 'is', null);
       }
 
+      const mapNotification = (n: any) => ({
+        ...n,
+        type: n.type || n.notification_type || 'system',
+        message: n.message || n.body || '',
+        link: n.link || n.link_url || null,
+        read: n.read === true || (n.read_at && n.read_at !== null) || false,
+      });
+
       const { data, error } = await query
         .order('created_at', { ascending: false })
         .range(offset, offset + limit - 1);
@@ -132,14 +140,7 @@ export function useNotifications(
         }
         throw new Error(`Failed to fetch notifications: ${error.message}`);
       }
-      
-      const mapNotification = (n: any) => ({
-        ...n,
-        type: n.type || n.notification_type || 'system',
-        message: n.message || n.body || '',
-        link: n.link || n.link_url || null,
-        read: n.read === true || (n.read_at && n.read_at !== null) || false,
-      });
+
 
       return (data || []).map(mapNotification) as Notification[];
     },

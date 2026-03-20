@@ -77,7 +77,10 @@ export async function getStageDistribution(): Promise<StageDistribution[]> {
   };
 
   (data || []).forEach((row: any) => {
-    stages[row.current_stage]++;
+    const stage = row.current_stage as keyof typeof stages;
+    if (stages[stage] !== undefined) {
+      stages[stage]++;
+    }
   });
 
   const totalUsers = (data || []).length;
@@ -216,14 +219,14 @@ export async function getCertificateIssuanceStats(): Promise<CertificateIssuance
   const thisMonth = new Date();
   const monthStart = new Date(thisMonth.getFullYear(), thisMonth.getMonth(), 1);
 
-  const certificatesThisMonth = (allCerts || []).filter((cert: Certificate) => {
+  const certificatesThisMonth = (allCerts || []).filter((cert: any) => {
     const issued = new Date(cert.issued_date);
     return issued >= monthStart;
   }).length;
 
   // Average per day (30-day average)
   const thirtyDaysAgo = new Date(thisMonth.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const recentCerts = (allCerts || []).filter((cert: Certificate) => {
+  const recentCerts = (allCerts || []).filter((cert: any) => {
     const issued = new Date(cert.issued_date);
     return issued >= thirtyDaysAgo;
   }).length;
@@ -231,7 +234,7 @@ export async function getCertificateIssuanceStats(): Promise<CertificateIssuance
 
   // Top courses
   const courseMap: Record<string, number> = {};
-  (allCerts || []).forEach((cert: Certificate) => {
+  (allCerts || []).forEach((cert: any) => {
     courseMap[cert.course_title] = (courseMap[cert.course_title] || 0) + 1;
   });
 

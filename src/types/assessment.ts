@@ -49,6 +49,8 @@ export interface QuestionMetadata {
   allowed_types?: string[] // File upload allowed MIME types
   max_size?: number // Max file size in bytes
   grading_type?: 'manual' | 'auto' // Grading strategy
+  previousWrongOption?: string // Story 5.8: track previous wrong answer for hints
+  previousWrongOptions?: string[] // Story 5.8: track all previous wrong answers
 }
 
 // ============================================================================

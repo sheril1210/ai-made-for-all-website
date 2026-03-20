@@ -1,20 +1,49 @@
-﻿__tests__/api/admin-users.test.ts(56,6): error TS2304: Cannot find name 'createRouteHandlerClient'.
+﻿
+> ai-made-for-all@0.1.0 type-check
+> tsc --noEmit
+
+__tests__/api/admin-users.test.ts(56,6): error TS2304: Cannot find name 'createRouteHandlerClient'.
 __tests__/api/parent-child-link.test.ts(46,6): error TS2304: Cannot find name 'createRouteHandlerClient'.
 __tests__/api/parental-consent.test.ts(47,6): error TS2304: Cannot find name 'createRouteHandlerClient'.
 __tests__/assessment/story-5.7-results-page.test.ts(6,54): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
 __tests__/assessment/story-5.8-retry-hints.test.ts(6,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
 __tests__/assessment/story-5.8-retry-hints.test.ts(238,48): error TS2339: Property 'hint' does not exist on type 'never'.
 __tests__/assessment/story-5.9-5.10-5.11-5.12.test.ts(6,38): error TS2307: Cannot find module 'vitest' or its corresponding type declarations.
-__tests__/lib/env.test.ts(51,14): error TS18048: 'env.SUPABASE_SERVICE_ROLE_KEY' is possibly 'undefined'.
+__tests__/lib/qa.test.ts(351,23): error TS2339: Property 'question' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; } | { ...; } | { ...; }'.
+  Property 'question' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(352,23): error TS2339: Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; } | { ...; } | { ...; }'.
+  Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(353,37): error TS2339: Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; } | { ...; } | { ...; }'.
+  Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(361,42): error TS2339: Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; } | { ...; } | { ...; }'.
+  Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(363,37): error TS2339: Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; } | { ...; } | { ...; }'.
+  Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(367,26): error TS2339: Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; } | { ...; } | { ...; }'.
+  Property 'replies' does not exist on type '{ success: boolean; data: { hasUpvoted: boolean; hasReported: boolean; isFollowing: boolean; id: any; title: any; body: any; status: any; upvotes: any; reply_count: any; is_answered: any; created_at: any; ... 5 more ...; module: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(568,23): error TS2339: Property 'totalQuestions' does not exist on type '{ success: boolean; data: { summary: { questionsPosted: number; repliesPosted: number; helpfulRepliesReceived: number; lastActivityDate: any; } | null | undefined; recentActivities: { type: string; courseTitle: any; createdAt: any; }[] | undefined; moderationNotices: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(569,23): error TS2339: Property 'totalReplies' does not exist on type '{ success: boolean; data: { summary: { questionsPosted: number; repliesPosted: number; helpfulRepliesReceived: number; lastActivityDate: any; } | null | undefined; recentActivities: { type: string; courseTitle: any; createdAt: any; }[] | undefined; moderationNotices: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(570,23): error TS2339: Property 'helpfulReplies' does not exist on type '{ success: boolean; data: { summary: { questionsPosted: number; repliesPosted: number; helpfulRepliesReceived: number; lastActivityDate: any; } | null | undefined; recentActivities: { type: string; courseTitle: any; createdAt: any; }[] | undefined; moderationNotices: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(578,42): error TS2339: Property 'activity' does not exist on type '{ success: boolean; data: { summary: { questionsPosted: number; repliesPosted: number; helpfulRepliesReceived: number; lastActivityDate: any; } | null | undefined; recentActivities: { type: string; courseTitle: any; createdAt: any; }[] | undefined; moderationNotices: { ...; }[]; }; error?: undefined; }'.
+__tests__/lib/qa.test.ts(579,16): error TS2339: Property 'activity' does not exist on type '{ success: boolean; data: { summary: { questionsPosted: number; repliesPosted: number; helpfulRepliesReceived: number; lastActivityDate: any; } | null | undefined; recentActivities: { type: string; courseTitle: any; createdAt: any; }[] | undefined; moderationNotices: { ...; }[]; }; error?: undefined; }'.
 __tests__/lib/sanitization.test.ts(248,22): error TS2339: Property 'toEndWith' does not exist on type 'JestMatchers<string>'.
 __tests__/middleware.test.ts(13,28): error TS2307: Cannot find module '../middleware' or its corresponding type declarations.
 __tests__/middleware.test.ts(34,5): error TS2304: Cannot find name 'mockCreateMiddlewareClient'.
+__tests__/notifications/notification-preferences.test.ts(53,23): error TS2339: Property 'email_enabled' does not exist on type 'NotificationPreferences'.
 __tests__/notifications/notification-preferences.test.ts(313,19): error TS2783: 'user_id' is specified more than once, so this usage will be overwritten.
 __tests__/notifications/notification-preferences.test.ts(331,19): error TS2783: 'user_id' is specified more than once, so this usage will be overwritten.
-__tests__/notifications/notifications.test.ts(43,38): error TS2554: Expected 5 arguments, but got 4.
 __tests__/services/dreyfus-service.test.ts(17,7): error TS2739: Type '{ id: string; user_id: string; current_stage: "beginner"; beginner_courses_completed: number; intermediate_courses_completed: number; competent_courses_completed: number; proficient_courses_completed: number; ... 6 more ...; deleted_at: null; }' is missing the following properties from type 'DreyfusProgression': beginner_assessments_passed, intermediate_assessments_passed, competent_assessments_passed, proficient_assessments_passed, expert_assessments_passed
 __tests__/stories/6-10-admin-certificate-management.test.ts(9,3): error TS2305: Module '"@/lib/admin-certificates"' has no exported member 'revokeCertificateWithReason'.
 __tests__/stories/6-10-admin-certificate-management.test.ts(10,3): error TS2305: Module '"@/lib/admin-certificates"' has no exported member 'restoreCertificateWithReason'.
+__tests__/stories/6-7-certificate-notification.test.ts(30,9): error TS2353: Object literal may only specify known properties, and 'body' does not exist in type 'NotificationPayload'.
+__tests__/stories/6-7-certificate-notification.test.ts(78,9): error TS2353: Object literal may only specify known properties, and 'linkUrl' does not exist in type 'NotificationPayload'.
+__tests__/stories/6-7-certificate-notification.test.ts(85,9): error TS2353: Object literal may only specify known properties, and 'linkUrl' does not exist in type 'NotificationPayload'.
+__tests__/stories/6-7-certificate-notification.test.ts(97,9): error TS2353: Object literal may only specify known properties, and 'body' does not exist in type 'NotificationPayload'.
+__tests__/stories/6-7-certificate-notification.test.ts(114,9): error TS2353: Object literal may only specify known properties, and 'linkUrl' does not exist in type 'NotificationPayload'.
+__tests__/stories/6-7-certificate-notification.test.ts(124,55): error TS2345: Argument of type '{ userId: string; type: "certificate_earned"; title: string; }' is not assignable to parameter of type 'NotificationPayload'.
+  Property 'message' is missing in type '{ userId: string; type: "certificate_earned"; title: string; }' but required in type 'NotificationPayload'.
+__tests__/stories/6-7-certificate-notification.test.ts(140,55): error TS2345: Argument of type '{ userId: string; type: "certificate_earned"; title: string; }' is not assignable to parameter of type 'NotificationPayload'.
+  Property 'message' is missing in type '{ userId: string; type: "certificate_earned"; title: string; }' but required in type 'NotificationPayload'.
 __tests__/stories/6-9-dreyfus-history-timeline.test.ts(8,3): error TS2305: Module '"@/lib/dreyfus"' has no exported member 'getUserLearningHistory'.
 __tests__/stories/6-9-dreyfus-history-timeline.test.ts(9,3): error TS2305: Module '"@/lib/dreyfus"' has no exported member 'getUserLearningHistoryWithMilestones'.
 __tests__/stories/6-9-dreyfus-history-timeline.test.ts(10,3): error TS2305: Module '"@/lib/dreyfus"' has no exported member 'getUserLearningStatistics'.
@@ -22,12 +51,10 @@ __tests__/stories/6-9-dreyfus-history-timeline.test.ts(11,3): error TS2305: Modu
 __tests__/stories/6-9-dreyfus-history-timeline.test.ts(233,24): error TS7006: Parameter 'cert' implicitly has an 'any' type.
 __tests__/video-player.test.tsx(103,15): error TS2540: Cannot assign to 'duration' because it is a read-only property.
 __tests__/video-player.test.tsx(196,15): error TS2540: Cannot assign to 'duration' because it is a read-only property.
-correct-cert-stage.ts(2,9): error TS2451: Cannot redeclare block-scoped variable 'createAdminClient'.
 correct-cert-stage.ts(3,9): error TS2451: Cannot redeclare block-scoped variable 'triggerCertificateGeneration'.
-debug-course.ts(2,9): error TS2451: Cannot redeclare block-scoped variable 'createAdminClient'.
-debug-db.ts(2,9): error TS2451: Cannot redeclare block-scoped variable 'createAdminClient'.
-debug-user-certs.ts(2,9): error TS2451: Cannot redeclare block-scoped variable 'createAdminClient'.
 manual-trigger-cert.ts(2,9): error TS2451: Cannot redeclare block-scoped variable 'triggerCertificateGeneration'.
+scripts/check-user-auth.ts(1,35): error TS2307: Cannot find module './src/lib/supabase/server' or its corresponding type declarations.
+scripts/debug-professional-dashboard.ts(49,80): error TS2339: Property 'title' does not exist on type '{ title: any; slug: any; }[]'.
 scripts/find-target-user.ts(43,99): error TS2339: Property 'count' does not exist on type '{ id: any; }[]'.
 scripts/reproduce_metrics.ts(26,31): error TS7006: Parameter 'stage' implicitly has an 'any' type.
 scripts/reproduce_metrics.ts(27,12): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ beginner: { required_courses: number; required_assessments: number; next_stage: string; }; intermediate: { required_courses: number; required_assessments: number; next_stage: string; }; competent: { ...; }; }'.
@@ -41,15 +68,15 @@ scripts/reproduce_metrics.ts(77,45): error TS18048: 'metrics.requirements' is po
 scripts/reproduce_metrics.ts(80,43): error TS18047: 'metrics' is possibly 'null'.
 scripts/reproduce_metrics.ts(80,75): error TS18047: 'metrics' is possibly 'null'.
 scripts/reproduce_metrics.ts(80,75): error TS18048: 'metrics.requirements' is possibly 'undefined'.
+scripts/test-email-service.ts(1,30): error TS2307: Cannot find module './src/lib/email-service' or its corresponding type declarations.
 scripts/verify-assessment-data.ts(135,17): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
 scripts/verify-validation-fix.ts(44,58): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
 scripts/verify-validation-fix.ts(45,39): error TS5097: An import path can only end with a '.ts' extension when 'allowImportingTsExtensions' is enabled.
-src/app/admin/certificates/page.tsx(361,49): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<"active" | "all" | "revoked">'.
-src/app/admin/courses/[courseId]/assessments/[assessmentId]/page.tsx(355,17): error TS2322: Type '{ isOpen: boolean; onClose: () => void; assessmentId: string; initialData: Question | null; onSuccess: (action: "add_another" | undefined) => void; nextSequence: number; }' is not assignable to type 'IntrinsicAttributes & QuestionFormDialogProps'.
-  Property 'initialData' does not exist on type 'IntrinsicAttributes & QuestionFormDialogProps'.
-src/app/api/learning/history/route.ts(1,10): error TS2305: Module '"@supabase/auth-helpers-nextjs"' has no exported member 'createRouteHandlerClient'.
-src/app/api/learning/stats/route.ts(1,10): error TS2305: Module '"@supabase/auth-helpers-nextjs"' has no exported member 'createRouteHandlerClient'.
-src/app/dashboard/parent/page.tsx(302,76): error TS2304: Cannot find name 'handleResendRequest'.
+scripts/verify_api_fix.ts(4,19): error TS7016: Could not find a declaration file for module 'node-fetch'. 'D:/git/ai-made-for-all/node_modules/node-fetch/lib/index.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/node-fetch` if it exists or add a new declaration (.d.ts) file containing `declare module 'node-fetch';`
+src/app/admin/certificates/actions.ts(58,17): error TS2353: Object literal may only specify known properties, and 'body' does not exist in type 'NotificationPayload'.
+src/app/admin/certificates/actions.ts(131,17): error TS2353: Object literal may only specify known properties, and 'body' does not exist in type 'NotificationPayload'.
+src/app/api/parent/activity/qa/route.ts(64,54): error TS2554: Expected 1 arguments, but got 2.
 src/components/admin/AssessmentFormDialog.tsx(159,17): error TS18047: 'result' is possibly 'null'.
 src/components/admin/AssessmentFormDialog.tsx(159,24): error TS2339: Property 'error' does not exist on type 'Assessment | { data: Assessment | null; error: Error | null; }'.
   Property 'error' does not exist on type 'Assessment'.
@@ -66,24 +93,21 @@ src/components/admin/QuestionForm.tsx(100,9): error TS2322: Type 'any' is not as
 src/components/analytics/dreyfus/dreyfus-analytics-dashboard.tsx(105,41): error TS2322: Type 'StageDistributionItem[]' is not assignable to type 'ChartDataInput[]'.
   Type 'StageDistributionItem' is not assignable to type 'ChartDataInput'.
     Index signature for type 'string' is missing in type 'StageDistributionItem'.
-src/components/analytics/ReportGenerator.test.tsx(66,23): error TS2345: Argument of type 'HTMLDivElement | null' is not assignable to parameter of type 'Element | Node | Window | Document'.
-  Type 'null' is not assignable to type 'Element | Node | Window | Document'.
-src/components/analytics/TeacherClassAnalyticsDashboard.tsx(209,90): error TS2339: Property 'average_completion_rate' does not exist on type 'TeacherClassAnalytics'.
+src/components/analytics/ReportGenerator.test.tsx(66,23): error TS2345: Argument of type 'HTMLDivElement | null' is not assignable to parameter of type 'Window | Document | Node | Element'.
+  Type 'null' is not assignable to type 'Window | Document | Node | Element'.
 src/components/assessments/QuestionCard.tsx(229,62): error TS2339: Property 'previousWrongOption' does not exist on type 'QuestionMetadata'.
 src/components/assessments/QuestionCard.tsx(229,110): error TS2339: Property 'previousWrongOption' does not exist on type 'QuestionMetadata'.
-src/components/courses/QuestionList.tsx(124,101): error TS2322: Type '{ courseId: string; onSuccess: () => Promise<void>; trigger: Element; }' is not assignable to type 'IntrinsicAttributes & AskQuestionModalProps'.
-  Property 'trigger' does not exist on type 'IntrinsicAttributes & AskQuestionModalProps'.
-src/components/courses/QuestionList.tsx(153,25): error TS2719: Type 'QuestionWithProfile' is not assignable to type 'QuestionWithProfile'. Two different types with this name exist, but they are unrelated.
-  Types of property 'user' are incompatible.
-    Property 'id' is missing in type '{ username: string; avatar_url: string; }' but required in type '{ id: string; username: string; avatar_url?: string | undefined; }'.
 src/hooks/analytics/__tests__/useParentAnalytics.test.ts(187,29): error TS2339: Property 'refetchInterval' does not exist on type 'UseQueryResult<ChildAnalytics[], Error>'.
   Property 'refetchInterval' does not exist on type 'QueryObserverRefetchErrorResult<ChildAnalytics[], Error>'.
-src/hooks/analytics/__tests__/useStudentAnalytics.test.ts(100,29): error TS2339: Property 'refetchInterval' does not exist on type 'UseQueryResult<StudentAnalytics[], Error>'.
-  Property 'refetchInterval' does not exist on type 'QueryObserverRefetchErrorResult<StudentAnalytics[], Error>'.
-src/hooks/analytics/__tests__/useStudentAnalytics.test.ts(190,29): error TS2339: Property 'refetchInterval' does not exist on type 'UseQueryResult<StudentAnalytics, Error>'.
-  Property 'refetchInterval' does not exist on type 'QueryObserverRefetchErrorResult<StudentAnalytics, Error>'.
 src/hooks/analytics/__tests__/useTeacherAnalytics.test.ts(80,29): error TS2339: Property 'refetchInterval' does not exist on type 'UseQueryResult<TeacherClassAnalytics[], Error>'.
   Property 'refetchInterval' does not exist on type 'QueryObserverRefetchErrorResult<TeacherClassAnalytics[], Error>'.
+src/hooks/analytics/useParentAnalytics.ts(261,47): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(message?: string | undefined, options?: ErrorOptions | undefined): Error', gave the following error.
+    Argument of type 'unknown' is not assignable to parameter of type 'string | undefined'.
+  Overload 2 of 2, '(message?: string | undefined): Error', gave the following error.
+    Argument of type 'unknown' is not assignable to parameter of type 'string | undefined'.
+src/hooks/notifications/useNotifications.ts(131,40): error TS2448: Block-scoped variable 'mapNotification' used before its declaration.
+src/hooks/notifications/useNotifications.ts(131,40): error TS2454: Variable 'mapNotification' is used before being assigned.
 src/lib/admin-analytics.ts(80,5): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ beginner: number; intermediate: number; competent: number; proficient: number; expert: number; }'.
 src/lib/admin-analytics.ts(219,57): error TS2769: No overload matches this call.
   Overload 1 of 2, '(predicate: (value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => value is { id: any; course_title: any; issued_date: any; }, thisArg?: any): { ...; }[]', gave the following error.
@@ -106,14 +130,20 @@ src/lib/admin-analytics.ts(226,47): error TS2769: No overload matches this call.
 src/lib/admin-analytics.ts(234,28): error TS2345: Argument of type '(cert: Certificate) => void' is not assignable to parameter of type '(value: { id: any; course_title: any; issued_date: any; }, index: number, array: { id: any; course_title: any; issued_date: any; }[]) => void'.
   Types of parameters 'cert' and 'value' are incompatible.
     Type '{ id: any; course_title: any; issued_date: any; }' is missing the following properties from type '{ id: string; certificate_number: string; user_id: string; course_id: string; full_name: string; course_title: string; dreyfus_stage: string; completion_date: string; pdf_url: string | null; ... 6 more ...; deleted_at: string | null; }': certificate_number, user_id, course_id, full_name, and 9 more.
-src/scripts/check-user-status.ts(54,36): error TS2339: Property 'title' does not exist on type '{ title: any; slug: any; dreyfus_stage: any; }[]'.
-src/scripts/check-user-status.ts(54,56): error TS2339: Property 'dreyfus_stage' does not exist on type '{ title: any; slug: any; dreyfus_stage: any; }[]'.
-src/scripts/check-user-status.ts(108,48): error TS2339: Property 'title' does not exist on type '{ title: any; }[]'.
+src/lib/db/__tests__/moderation.test.ts(21,11): error TS18048: 'result.data' is possibly 'undefined'.
+src/lib/db/__tests__/moderation.test.ts(22,16): error TS18048: 'result.data' is possibly 'undefined'.
+src/lib/db/__tests__/moderation.test.ts(23,16): error TS18048: 'result.data' is possibly 'undefined'.
+src/lib/supabase/__tests__/qa.integration.test.ts(91,42): error TS7006: Parameter 'table' implicitly has an 'any' type.
+src/lib/supabase/__tests__/qa.integration.test.ts(103,42): error TS7006: Parameter 'table' implicitly has an 'any' type.
+src/lib/supabase/__tests__/qa.integration.test.ts(126,42): error TS7006: Parameter 'table' implicitly has an 'any' type.
+src/lib/supabase/__tests__/qa.integration.test.ts(150,42): error TS7006: Parameter 'table' implicitly has an 'any' type.
+src/lib/supabase/__tests__/qa.integration.test.ts(172,42): error TS2339: Property 'hasUpvoted' does not exist on type 'QAQuestion'.
+src/lib/supabase/__tests__/qa.integration.test.ts(173,44): error TS2339: Property 'hasReported' does not exist on type 'QAReply'.
 supabase/functions/refresh-analytics-views/index.ts(15,30): error TS2307: Cannot find module 'https://esm.sh/@supabase/supabase-js@2.87.1' or its corresponding type declarations.
 supabase/functions/refresh-analytics-views/index.ts(17,21): error TS2304: Cannot find name 'Deno'.
 supabase/functions/refresh-analytics-views/index.ts(18,28): error TS2304: Cannot find name 'Deno'.
 supabase/functions/refresh-analytics-views/index.ts(29,1): error TS2304: Cannot find name 'Deno'.
-tests/browser-compatibility.test.ts(9,26): error TS2307: Cannot find module '@playwright/test' or its corresponding type declarations.
+tests/browser-compatibility.test.ts(9,10): error TS2724: '"@playwright/test"' has no exported member named 'browsers'. Did you mean 'Browser'?
 tests/browser-compatibility.test.ts(94,23): error TS2339: Property 'x' does not exist on type '{ a: { b: { c: number; }; }; }'.
 tests/browser-compatibility.test.ts(209,23): error TS2871: This expression is always nullish.
 tests/database/profile-roles.test.ts(265,14): error TS18047: 'data' is possibly 'null'.

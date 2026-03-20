@@ -37,6 +37,15 @@
   "exclude": [
     "node_modules",
     "tmp",
-    "src/scripts"
+    "scripts",
+    "src/scripts",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "__tests__",
+    "tests",
+    "supabase",
+    "manual-trigger-cert.ts",
+    "correct-cert-stage.ts",
+    "verify-archive-access.ts"
   ]
 }

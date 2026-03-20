@@ -11,10 +11,10 @@ export async function forceMarkViewed(userId: string, moduleSlug: string, course
     const { data: course } = await getCourseBySlug(courseSlug);
     if (!course) return console.error('Course not found');
 
-    const { data: module } = await getModuleBySlug(courseSlug, moduleSlug, supabase);
-    if (!module) return console.error('Module not found');
+    const { data: foundModule } = await getModuleBySlug(courseSlug, moduleSlug, supabase);
+    if (!foundModule) return console.error('Module not found');
 
-    const moduleId = module.id;
+    const moduleId = foundModule.id;
     const courseId = course.id;
 
     // Check if progress exists

@@ -1,0 +1,98 @@
+﻿
+> ai-made-for-all@0.1.0 build
+> next build
+
+  Γû▓ Next.js 14.2.35
+  - Environments: .env.local, .env
+  - Experiments (use with caution):
+    ┬╖ instrumentationHook
+
+   Creating an optimized production build ...
+node.exe : [@sentry/nextjs] It appears you've 
+configured a `sentry.server.config.ts` file. 
+Please ensure to put this file's content into the 
+`register()` function of a Next.js instrumentation 
+file instead. To ensure correct functionality of 
+the SDK, `Sentry.init` must be called inside of an 
+instrumentation file. Learn more about setting up 
+an instrumentation file in Next.js: https://nextjs.
+org/docs/app/building-your-application/optimizing/i
+nstrumentation. You can safely delete the 
+`sentry.server.config.ts` file afterward.
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" 
+"C:\Users\SHERIL I\AppData\Roami ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([@sen 
+   try/nextjs...file afterward.:String) [], Remot  
+  eException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[@sentry/nextjs] It seems like you don't have a global error handler set up. It is recommended that you add a 'global-error.js' file with Sentry instrumentation so that React rendering errors are reported to Sentry. Read more: https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/#react-render-errors-in-app-router (you can suppress this warning by setting SENTRY_SUPPRESS_GLOBAL_ERROR_HANDLER_FILE_WARNING=1 as environment variable)
+[@sentry/nextjs] It appears you've configured a 
+`sentry.edge.config.ts` file. Please ensure to put 
+this file's content into the `register()` function 
+of a Next.js instrumentation file instead. To 
+ensure correct functionality of the SDK, 
+`Sentry.init` must be called inside of an 
+instrumentation file. Learn more about setting up 
+an instrumentation file in Next.js: https://nextjs.
+org/docs/app/building-your-application/optimizing/i
+nstrumentation. You can safely delete the 
+`sentry.edge.config.ts` file afterward.
+[@sentry/nextjs] DEPRECATION WARNING: It is 
+recommended renaming your 
+`sentry.client.config.ts` file, or moving its 
+content to `instrumentation-client.ts`. When using 
+Turbopack `sentry.client.config.ts` will no longer 
+work. Read more about the 
+`instrumentation-client.ts` file: https://nextjs.or
+g/docs/app/api-reference/file-conventions/instrumen
+tation-client
+
+<--- Last few GCs --->
+
+[114808:00000204C666B000]   243719 ms: 
+Mark-Compact 2038.9 (2050.7) -> 2034.6 (2050.7) 
+MB, pooled: 0.0 MB, 1261.50 / 0.00 ms (average mu 
+= 0.282, current mu = 0.008) allocation failure; 
+scavenge might not succeed
+
+FATAL ERROR: Ineffective mark-compacts near heap 
+limit Allocation failed - JavaScript heap out of 
+memory
+----- Native stack trace -----
+
+ 1: 00007FF7ADDFB106 void __cdecl 
+node::OnFatalError(char const * __ptr64,char const 
+* __ptr64)+1318
+ 2: 00007FF7AE999C67 public: class 
+v8::MaybeLocal<class v8::Object> __cdecl 
+v8::Function::NewInstance(class v8::Local<class 
+v8::Context>,int,class v8::Local<class v8::Value> 
+* __ptr64 const)const __ptr64+423
+ 3: 00007FF7AE7A8077 
+EVP_PKEY_asn1_set_get_priv_key+463063
+ 4: 00007FF7AE7ABF87 
+EVP_PKEY_asn1_set_get_priv_key+479207
+ 5: 00007FF7AE7BDB88 protected: void __cdecl v8::in
+ternal::StrongRootAllocatorBase::deallocate_impl(un
+signed __int64 * __ptr64,unsigned __int64) 
+__ptr64+19176
+ 6: 00007FF7AE7BD3BB protected: void __cdecl v8::in
+ternal::StrongRootAllocatorBase::deallocate_impl(un
+signed __int64 * __ptr64,unsigned __int64) 
+__ptr64+17179
+ 7: 00007FF7AFD7F9AD public: void __cdecl 
+v8::base::DiyFp::Multiply(class v8::base::DiyFp 
+const & __ptr64) __ptr64+10628941
+ 8: 00007FF7AE7A59A8 
+EVP_PKEY_asn1_set_get_priv_key+453128
+ 9: 00007FF7AE7C35E0 X509_STORE_set_cleanup+5664
+10: 00007FF7AE7C230E X509_STORE_set_cleanup+846
+11: 00007FF7AE7CFF5B 
+EVP_PKEY_meth_set_digestsign+21131
+12: 00007FF7AE3CFEEE public: __cdecl 
+v8::String::Value::~Value(void) __ptr64+152750
+13: 00000204FE5BB4FA 

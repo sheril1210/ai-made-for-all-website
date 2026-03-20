@@ -1,8 +1,11 @@
+﻿export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const fetchCache = 'force-no-store';
+
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createSessionClient } from '@/lib/supabase/server';
 import { generateReportData, generatePDF } from '@/lib/reports/reportGenerator';
-
 /**
  * POST /api/reports/generate
  *
@@ -21,7 +24,6 @@ import { generateReportData, generatePDF } from '@/lib/reports/reportGenerator';
  *   ageGroups?: string[]
  * }
  */
-
 export async function POST(request: NextRequest) {
   try {
     // Get and verify user
@@ -29,11 +31,9 @@ export async function POST(request: NextRequest) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-
     // Parse request body
     const body = await request.json();
     const {
@@ -47,7 +47,6 @@ export async function POST(request: NextRequest) {
       dreyfusStages,
       ageGroups,
     } = body;
-
     // Validate required fields
     if (!reportType || !startDate || !endDate) {
       return NextResponse.json(
@@ -55,30 +54,25 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-
     // Verify user permissions
     const { data: roleData } = await supabase
       .from('profile_roles')
       .select('roles(name)')
       .eq('user_id', user.id)
       .is('deleted_at', null);
-
     const roles = roleData?.map((r: any) => r.roles?.name) || [];
     const isAdmin = roles.includes('admin') || user.email === 'sherilaimadeforall@gmail.com';
     const isTeacher = roles.includes('teacher');
-
     // Check if user is admin or teacher
     if (!isAdmin && !isTeacher) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-
     // For teachers, restrict to their own class/students
     let effectiveTeacherId = teacherId;
     if (isTeacher && !isAdmin && !effectiveTeacherId) {
       // Use teacher's own ID
       effectiveTeacherId = user.id;
     }
-
     // Generate report data
     const reportData = await generateReportData({
       reportType,
@@ -91,16 +85,13 @@ export async function POST(request: NextRequest) {
       dreyfusStages,
       ageGroups,
     }, supabase);
-
     // Generate actual PDF
     const pdfBytes = await generatePDF(reportData);
     const pdfBuffer = Buffer.from(pdfBytes);
-
     // Save report to storage
     const reportId = crypto.randomUUID();
     const fileName = `report-${reportType}-${new Date().toISOString().split('T')[0]}.pdf`;
     const storagePath = `${user.id}/${reportId}/${fileName}`;
-
     const { error: uploadError } = await supabase.storage
       .from('reports')
       .upload(storagePath, pdfBuffer, {
@@ -108,7 +99,6 @@ export async function POST(request: NextRequest) {
         cacheControl: '3600',
         upsert: false,
       });
-
     if (uploadError) {
       console.error('Error uploading report:', uploadError);
       return NextResponse.json(
@@ -116,7 +106,6 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
-
     // Store report metadata in database
     const { data: savedReport, error: saveError } = await supabase
       .from('generated_reports')
@@ -143,7 +132,6 @@ export async function POST(request: NextRequest) {
         },
       ])
       .select();
-
     if (saveError) {
       console.error('Error saving report metadata:', saveError);
       return NextResponse.json(
@@ -151,7 +139,6 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       );
     }
-
     // Return success response with download URL
     return NextResponse.json({
       id: reportId,
@@ -168,7 +155,6 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-
 /**
  * GET /api/reports/generate
  *

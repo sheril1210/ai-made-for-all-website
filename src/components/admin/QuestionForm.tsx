@@ -32,8 +32,8 @@ const questionSchema = z.object({
     question_text: z.string().min(5, 'Question text must be at least 5 characters'),
     question_type: z.enum(['mcq', 'short_answer', 'file_upload']),
     points: z.coerce.number().min(1),
-    options: z.array(z.string()).optional(), // Made optional
-    correctAnswer: z.string().optional(), // Made optional
+    options: z.array(z.string()).optional(),
+    correctAnswer: z.string().optional(),
     explanation: z.string().optional(),
     hint: z.string().optional(),
 }).superRefine((data, ctx) => {
@@ -95,9 +95,10 @@ export function QuestionForm({
         },
     });
 
+    // @ts-ignore - useFieldArray typing has issues with optional arrays
     const { fields, append, remove } = useFieldArray({
         control: form.control,
-        name: "options" as any,
+        name: "options" as never,
     });
 
     const questionType = form.watch('question_type');

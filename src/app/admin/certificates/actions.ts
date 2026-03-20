@@ -55,8 +55,8 @@ export async function revokeCertificate(
                 userId: certificate.user_id,
                 type: 'system',
                 title: `Certificate Revoked: ${certificate.course_title}`,
-                body: `Your certificate for ${certificate.course_title} has been revoked. Reason: ${reason}. Contact support if you believe this is an error.`,
-                linkUrl: '/support',
+                message: `Your certificate for ${certificate.course_title} has been revoked. Reason: ${reason}. Contact support if you believe this is an error.`,
+                link: '/support',
             });
         } catch (notificationError) {
             console.error('Error notifying student:', notificationError);
@@ -128,8 +128,8 @@ export async function restoreCertificate(
                 userId: certificate.user_id,
                 type: 'system',
                 title: `Certificate Restored: ${certificate.course_title}`,
-                body: `Your certificate for ${certificate.course_title} has been restored and is now valid again.`,
-                linkUrl: '/my-learning/certificates',
+                message: `Your certificate for ${certificate.course_title} has been restored and is now valid again.`,
+                link: '/my-learning/certificates',
             });
         } catch (notificationError) {
             console.error('Error notifying student:', notificationError);
