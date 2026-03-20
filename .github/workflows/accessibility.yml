@@ -21,11 +21,9 @@ jobs:
       NODE_ENV: test
       LOG_LEVEL: error
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
@@ -74,13 +72,15 @@ jobs:
 
       - name: Upload reports
         if: always()
+        continue-on-error: true # Don't fail the whole job if artifact quota is hit
         uses: actions/upload-artifact@v4
         with:
           name: accessibility-reports
+          retention-days: 1 # Save storage space
           path: |
-            .lighthouseci
             playwright-report
             a11y_report.md
+            # .lighthouseci removed (using temporary-public-storage in logs)
 
       - name: Notify Developer of Violations
         if: failure()
