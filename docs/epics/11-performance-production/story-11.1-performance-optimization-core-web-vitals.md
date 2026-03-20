@@ -134,3 +134,13 @@ export async function generateStaticParams() {
 - Assessment submissions respond within 1.5 seconds without impacting user typing experience
 
 ---
+
+## Recent Progress & Status (2026-03-20)
+
+- ✅ **Fixed API Failures (400, 406)**: Refactored `useUser` and `useStudentProfile` hooks to use `.maybeSingle()` instead of `.single()`.
+- ✅ **Optimized Dashboard Performance**: 
+  - Enabled `swcMinify: true` in `next.config.js`.
+  - Implemented `dynamicImport` (lazy loading) for heavy widgets.
+- ✅ **Improved Local Testing Setup**: 
+  - Fixed connectivity by updating the `npm run dev` script to bind to all interfaces instead of just `127.0.0.1`.
+- 🔄 **Verification In-Progress**: Pending overall verify.

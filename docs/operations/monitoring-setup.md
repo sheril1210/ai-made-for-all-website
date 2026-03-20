@@ -26,10 +26,15 @@ UptimeRobot/Pingdom
 
 **Requirement:** 99.5% uptime during peak school hours (8 AM - 3 PM local time)
 
-**Calculation:**
-- Peak hours per month: ~150 hours (5 hour days × 5 days/week × 6 weeks)
-- Allowed downtime per month: 0.75 hours (45 minutes)
-- This means only 1-2 short outages per month are acceptable
+**Uptime Target (Monthly):**
+- Peak hours per month: ~150 hours (7 hours/day × 5 days/week × 4.3 weeks)
+- Allowed downtime per month: **0.75 hours (~45 minutes)**
+- Target: **99.5%** availability during 08:00 - 15:00 local time.
+
+**Monitoring Strategy:**
+- Critical uptime is prioritized during peak hours.
+- Uptime is calculated monthly based on external monitoring reports.
+- Incidents occurring during peak hours are categorized with higher urgency.
 
 ## Setting Up UptimeRobot (Recommended)
 
@@ -107,21 +112,28 @@ To get alerts in Slack:
    - Website Up
    - SSL Certificate Expiration
 
-### Step 5: Status Page (Optional)
+### Step 5: Status Page
 
-Create a public status page:
+We maintain both an external and internal status page for transparency and monitoring:
 
+**Internal Status Page:**
+- **URL:** `https://ai-made-for-all.com/status`
+- **Purpose:** Real-time health check for administrators and advanced users.
+- **Features:** Shows individual service health (DB, Storage, API) and response times.
+
+**External Status Page (UptimeRobot):**
 1. In UptimeRobot, go to "Status Page"
 2. Create new public status page
 3. Name: "AI Made For All Status"
-4. URL: status.ai-made-for-all.com (optional domain)
-5. Add your monitors to the status page
-6. Share with users: https://status.uptimerobot.com/[your-id]
+4. URL: `https://status.ai-made-for-all.com` (configured via CNAME)
+5. Add your monitors (Homepage, Health Check, Courses) to the status page.
+6. Share with users during outages.
 
 **Status page shows:**
 - Current status of all monitors
 - 90-day uptime statistics
 - Incident history
+- Maintenance announcements
 
 ## Alternative: Pingdom
 

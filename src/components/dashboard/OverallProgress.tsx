@@ -85,6 +85,8 @@ export function OverallProgress({ userId }: { userId: string }) {
             };
         },
         enabled: !!userId,
+        staleTime: 5 * 60 * 1000, // 5 minutes
+        gcTime: 30 * 60 * 1000, // 30 minutes
     });
 
     if (isLoading) {
@@ -96,8 +98,6 @@ export function OverallProgress({ userId }: { userId: string }) {
             </Card>
         );
     }
-
-    if (!stats) return null;
 
     if (!stats) return null;
 

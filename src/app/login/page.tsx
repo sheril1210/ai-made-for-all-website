@@ -69,39 +69,36 @@ function LoginForm() {
     try {
       const normalizedEmail = data.email.toLowerCase().trim();
 
-      console.log('[DEBUG] Attempting login for:', normalizedEmail);
+      console.log('[DEBUG] Attempting login via API for:', normalizedEmail);
 
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password: data.password,
-      });
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, password: data.password }),
+      })
 
-      if (authError || !authData.user) {
-        console.error('[DEBUG] Supabase Auth Error:', {
-          message: authError?.message,
-          status: (authError as any)?.status,
-          code: (authError as any)?.code,
-          name: authError?.name
-        });
-        // Provide more specific feedback for common issues while keeping generic error for security when appropriate
-        if (authError?.message?.includes('Email not confirmed')) {
-          setGeneralError('Please confirm your email address to continue learning.');
-        } else if (authError?.message?.includes('Invalid login credentials')) {
-          setGeneralError('Invalid email or password');
+      const result = await response.json()
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          setGeneralError(result.message || 'Too many login attempts. Please try again later.');
         } else {
-          // Show the actual error message and code for other issues
-          const diagnosticInfo = authError?.code ? ` [Code: ${authError.code}]` : '';
-          setGeneralError(`${authError?.message || 'Invalid email or password'}${diagnosticInfo}`);
-          console.error('[CRITICAL] Unexpected Auth Error:', authError);
+          setGeneralError(result.error || 'Invalid email or password');
         }
         setIsLoading(false);
         return;
       }
 
-      // Handle session persistence if rememberMe is checked
-      if (data.rememberMe) {
-        console.log('Remember me enabled for this session');
-      }
+      const authData = result;
+
+      // Update local storage/state if needed, though SSR client handles cookies
+      // We might need to refresh the page or router to pick up the new session cookies
+      router.refresh();
+
+      // Trigger login notification (already handled on server in some patterns, but keeping frontend trigger for consistency if needed)
+      // Actually, my new API route didn't trigger the notification. 
+      // I should probably move the notification trigger to the API route itself for better encapsulation.
+
       console.log('Auth success, user ID:', authData.user.id);
 
       // Trigger login notification (await to ensure it starts before redirect)

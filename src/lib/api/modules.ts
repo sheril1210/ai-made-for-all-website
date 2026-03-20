@@ -519,7 +519,7 @@ export async function getContinueLearningNode(
     .is('deleted_at', null)
     .order('last_accessed_at', { ascending: false })
     .limit(1)
-    .single();
+    .maybeSingle();
 
   if (!lastActivity) {
     // No activity? Check for any enrollment to start
@@ -531,7 +531,7 @@ export async function getContinueLearningNode(
       .is('deleted_at', null)
       .order('enrolled_at', { ascending: false })
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (enrollment) {
       // Get first module of this course
@@ -541,7 +541,7 @@ export async function getContinueLearningNode(
         .eq('course_id', enrollment.course_id)
         .order('sequence', { ascending: true })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (firstModule) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -598,7 +598,7 @@ export async function getContinueLearningNode(
       .gt('sequence', currentModule.sequence)
       .order('sequence', { ascending: true })
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (nextModule) {
       const stats = await getCourseStats(course.id);
@@ -625,7 +625,7 @@ export async function getContinueLearningNode(
         .is('deleted_at', null)
         .order('last_accessed_at', { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (otherEnrollment) {
         // Find first incomplete module for this other course

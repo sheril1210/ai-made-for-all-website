@@ -24,7 +24,7 @@ export async function getModulesByCourseId(
   try {
     const { data, error } = await client
       .from('modules')
-      .select('*')
+      .select('id, course_id, title, slug, description, sequence, content_type, content_url, caption_url, transcript, estimated_duration, created_at, updated_at, deleted_at')
       .eq('course_id', courseId)
       .is('deleted_at', null)
       .order('sequence', { ascending: true })
@@ -51,7 +51,7 @@ export async function getModuleById(
   try {
     const { data, error } = await supabase
       .from('modules')
-      .select('*')
+      .select('id, course_id, title, slug, description, sequence, content_type, content_url, caption_url, transcript, estimated_duration, created_at, updated_at, deleted_at')
       .eq('id', moduleId)
       .is('deleted_at', null)
       .single()
@@ -80,7 +80,7 @@ export async function getModuleBySlug(
   try {
     const { data, error } = await client
       .from('modules')
-      .select('*, courses!inner(*)')
+      .select('id, course_id, title, slug, description, sequence, content_type, content_url, caption_url, transcript, estimated_duration, created_at, updated_at, deleted_at, courses!inner(id, title, slug)')
       .eq('slug', moduleSlug)
       .eq('courses.slug', courseSlug)
       .is('deleted_at', null)
@@ -136,7 +136,7 @@ export async function getModuleFiles(
   try {
     const { data, error } = await client
       .from('module_files')
-      .select('*')
+      .select('id, module_id, file_name, file_url, file_size, file_type, display_order, created_at, updated_at, deleted_at')
       .eq('module_id', moduleId)
       .is('deleted_at', null)
       .order('display_order', { ascending: true })

@@ -6,18 +6,24 @@
 
 import { supabase } from '@/lib/supabase/client'
 
-// File size limits (in bytes)
+// File size limits (in bytes) - Story 11.4 Security Hardening
 export const FILE_SIZE_LIMITS = {
-  video: 500 * 1024 * 1024, // 500MB
-  document: 50 * 1024 * 1024, // 50MB
+  video: 100 * 1024 * 1024, // 100MB (NFR23 compliance)
+  document: 10 * 1024 * 1024, // 10MB (NFR23 compliance)
   image: 10 * 1024 * 1024, // 10MB
 }
 
-// Allowed MIME types
+// Allowed MIME types - Story 11.4 Security Hardening (NFR23 compliance)
 export const ALLOWED_TYPES = {
-  video: ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'text/vtt', 'text/plain'],
-  document: ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'text/vtt'],
-  image: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+  video: ['video/mp4'],
+  document: [
+    'application/pdf', 
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/msword', 
+    'text/plain', 
+    'text/vtt'
+  ],
+  image: ['image/jpeg', 'image/png', 'image/webp'],
 }
 
 /**
@@ -134,7 +140,7 @@ export async function uploadVideo(
     const { error } = await supabase.storage
       .from('course-videos')
       .upload(path, file, {
-        cacheControl: '3600',
+        cacheControl: '86400',
         upsert: false,
       });
 

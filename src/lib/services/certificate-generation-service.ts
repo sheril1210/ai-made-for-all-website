@@ -294,8 +294,10 @@ export async function uploadCertificatePDF(
       .from('certificates')
       .upload(fileName, pdfBuffer, {
         contentType: 'application/pdf',
+        cacheControl: '86400',
         upsert: true,
       })
+
 
     if (error) {
       throw error

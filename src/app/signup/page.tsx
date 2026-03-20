@@ -26,6 +26,7 @@ import {
   Calendar,
   Info
 } from 'lucide-react'
+import { Footer } from '@/components/layout/Footer'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -70,34 +71,38 @@ export default function SignupPage() {
     setIsLoading(true)
 
     try {
-      // Step 1: Create user in Supabase Auth
+      // Step 1: Create user via API (to support rate limiting)
       const normalizedEmail = data.email.toLowerCase().trim();
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password: data.password,
-        options: {
-          data: {
-            full_name: data.fullName,
-          },
-          emailRedirectTo: `${window.location.origin}/login`,
-        },
+      
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          email: normalizedEmail, 
+          password: data.password,
+          options: {
+            data: {
+              full_name: data.fullName,
+            },
+            emailRedirectTo: `${window.location.origin}/login`,
+          }
+        }),
       })
 
-      if (authError) {
-        if (authError.message.includes('already registered')) {
-          setGeneralError('This email is already in use. Please log in instead.')
+      const result = await response.json()
+
+      if (!response.ok) {
+        if (response.status === 429) {
+          setGeneralError(result.message || 'Too many registration attempts. Please try again later.')
         } else {
-          setGeneralError(authError.message)
+          setGeneralError(result.error || 'Failed to create account. Please try again.')
         }
         setIsLoading(false)
         return
       }
 
-      if (!authData.user) {
-        setGeneralError('Failed to create account. Please try again.')
-        setIsLoading(false)
-        return
-      }
+      const authData = result;
+
 
       // Step 2: Create profile in profiles table
       const { error: profileError } = await supabase
@@ -394,12 +399,9 @@ export default function SignupPage() {
             </CardContent>
           </Card>
 
-          <footer className="mt-8 text-center text-sm text-neutral-700">
-            Already have an account?{' '}
-            <Link href="/login" className="text-primary font-bold hover:underline underline-offset-4">Log in</Link>
-          </footer>
         </div>
       </div>
+      <Footer />
     </div>
   )
 }

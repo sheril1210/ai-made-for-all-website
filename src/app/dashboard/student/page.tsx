@@ -4,19 +4,47 @@
 export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Navbar } from '@/components/layout/Navbar';
-import { ContinueLearningWidget } from '@/components/dashboard/ContinueLearningWidget';
-import { OverallProgress } from '@/components/dashboard/OverallProgress';
-import { MyCoursesList } from '@/components/dashboard/MyCoursesList';
-import { SharedCoursesList } from '@/components/dashboard/SharedCoursesList';
+import { Footer } from '@/components/layout/Footer';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useRouter } from 'next/navigation';
-import { Trophy, Clock, ArrowRight, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DreyfusProgressionTracker } from '@/components/dreyfus/DreyfusProgressionTracker';
-import { CertificateCelebrationModal } from '@/components/dashboard/CertificateCelebrationModal';
+import { Trophy, Clock, ArrowRight, TrendingUp } from 'lucide-react';
+import dynamicImport from 'next/dynamic';
 import { useCertificateCelebration } from '@/hooks/certificates/useCertificateCelebration';
+
+// Lazy load heavy widgets to improve TTI and bundle size
+const ContinueLearningWidget = dynamicImport(() => import('@/components/dashboard/ContinueLearningWidget').then(mod => mod.ContinueLearningWidget), {
+    loading: () => <div className="h-[200px] w-full bg-indigo-50/50 animate-pulse rounded-3xl border-2 border-dashed border-indigo-100" />,
+    ssr: false
+});
+
+const OverallProgress = dynamicImport(() => import('@/components/dashboard/OverallProgress').then(mod => mod.OverallProgress), {
+    loading: () => <div className="h-[200px] w-full bg-indigo-50/50 animate-pulse rounded-3xl border-2 border-dashed border-indigo-100" />,
+    ssr: false
+});
+
+const MyCoursesList = dynamicImport(() => import('@/components/dashboard/MyCoursesList').then(mod => mod.MyCoursesList), {
+    loading: () => <div className="grid grid-cols-1 md:grid-cols-2 gap-6"><div className="h-[300px] bg-slate-50 animate-pulse rounded-2xl" /><div className="h-[300px] bg-slate-50 animate-pulse rounded-2xl" /></div>,
+    ssr: false
+});
+
+const SharedCoursesList = dynamicImport(() => import('@/components/dashboard/SharedCoursesList').then(mod => mod.SharedCoursesList), {
+    ssr: false
+});
+
+const DreyfusProgressionTracker = dynamicImport(() => import('@/components/dreyfus/DreyfusProgressionTracker').then(mod => mod.DreyfusProgressionTracker), {
+    loading: () => <div className="h-[120px] w-full bg-slate-50 animate-pulse rounded-3xl" />,
+    ssr: false
+});
+
+const CertificateCelebrationModal = dynamicImport(() => import('@/components/dashboard/CertificateCelebrationModal').then(mod => mod.CertificateCelebrationModal), {
+    ssr: false
+});
+
+
+
 
 export default function StudentDashboard() {
     const [userId, setUserId] = useState<string | null>(null);
@@ -145,6 +173,7 @@ export default function StudentDashboard() {
                     <SharedCoursesList userId={userId} />
                 </section>
             </main>
+            <Footer />
         </div>
     );
 }

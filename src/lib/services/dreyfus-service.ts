@@ -5,6 +5,7 @@
  */
 
 import { createClient } from '@/lib/supabase/client'
+import { SupabaseClient } from '@supabase/supabase-js'
 import type {
   DreyfusProgression,
   DreyfusStageRequirements,
@@ -30,7 +31,7 @@ export async function getUserDreyfusProgression(
     .select('*')
     .eq('user_id', userId)
     .is('deleted_at', null)
-    .single()
+    .maybeSingle()
 
   if (error && error.code === 'PGRST116') {
     // Not found - create new progression
@@ -99,7 +100,7 @@ export async function getStageRequirements(
     .from('dreyfus_stage_requirements')
     .select('*')
     .eq('stage', stage)
-    .single()
+    .maybeSingle()
 
   if (error) {
     console.error(`Error fetching requirements for ${stage}:`, error)

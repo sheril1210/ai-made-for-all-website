@@ -1,6 +1,7 @@
 import { createRouteHandlerClient } from '@/lib/supabase/server';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { authLogger } from '@/lib/logger';
 
 export async function POST(request: Request) {
     const cookieStore = await cookies();
@@ -10,7 +11,9 @@ export async function POST(request: Request) {
     const { data: { session } } = await supabase.auth.getSession();
 
     if (session) {
+        const userId = session.user.id;
         await supabase.auth.signOut();
+        authLogger.logout(userId);
     }
 
     // Redirect to home page or login page

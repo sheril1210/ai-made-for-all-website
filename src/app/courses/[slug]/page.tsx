@@ -2,7 +2,7 @@
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { createServerComponentClient } from '@/lib/supabase/server'
-import { getCourseBySlug } from '@/lib/db/courses'
+import { getCourseBySlug, listCourses } from '@/lib/db/courses'
 import { getModulesByCourseId } from '@/lib/db/modules'
 import { getAssessmentsByCourseId, getAssessmentsByIds, checkCourseAssessmentsPassed } from '@/lib/db/assessments'
 import { isUserEnrolledInCourse } from '@/lib/db/enrollments'
@@ -26,6 +26,15 @@ interface PageProps {
     searchParams?: {
         error?: string
     }
+}
+
+export const revalidate = 3600; // Recache every hour (NFR18)
+
+export async function generateStaticParams() {
+    const { data: courses } = await listCourses({ status: 'published' });
+    return (courses || []).map((course) => ({
+        slug: course.slug,
+    }));
 }
 
 export async function generateMetadata({ params }: PageProps) {

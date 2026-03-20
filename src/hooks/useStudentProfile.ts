@@ -25,11 +25,16 @@ export function useStudentProfile(userId: string) {
                     .from('students')
                     .select('id, age_group, date_of_birth')
                     .eq('id', userId)
-                    .single();
+                    .maybeSingle();
 
                 if (error) {
-                    // If no student record found (e.g. admin or teacher), defaults might be handled by consumer
                     throw error;
+                }
+
+                if (!data) {
+                    // This is expected for admins/teachers who are not in the students table
+                    setProfile(null);
+                    return;
                 }
 
                 setProfile(data as StudentProfile);

@@ -11,13 +11,7 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCertificate } from '@/lib/certificates';
-import { RateLimiter } from '@/lib/rate-limiter';
-
-// Rate limiter: 10 verifications per IP per minute
-const rateLimiter = new RateLimiter({
-  maxRequests: 10,
-  windowMs: 60 * 1000, // 1 minute
-});
+import { checkRateLimit, RATE_LIMIT_CONFIGS, rateLimitResponse } from '@/lib/rate-limit';
 
 /**
  * GET /api/certificates/verify
@@ -34,25 +28,13 @@ export async function GET(request: NextRequest) {
       request.headers.get('x-real-ip') ||
       'unknown';
 
-    // Check rate limit
-    const rateLimitResult = await rateLimiter.checkLimit(ip);
-    if (!rateLimitResult.allowed) {
-      return NextResponse.json(
-        {
-          error: 'Too many verification requests',
-          message: 'Please wait before making another verification request',
-          retryAfter: rateLimitResult.resetTime,
-        },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': Math.ceil(
-              (rateLimitResult.resetTime - Date.now()) / 1000
-            ).toString(),
-          },
-        }
-      );
+    // Check rate limit: 10 verifications per IP per minute
+    const limit = await checkRateLimit(ip, 'certificate_verify', RATE_LIMIT_CONFIGS.CERTIFICATE_VERIFY);
+    
+    if (!limit.success) {
+      return rateLimitResponse(limit, 'Too many verification requests. Please wait.');
     }
+
 
     // Get certificate number from query params
     const { searchParams } = new URL(request.url);

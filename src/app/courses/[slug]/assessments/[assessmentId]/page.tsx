@@ -21,14 +21,14 @@ export default async function AssessmentStartPage({ params }: PageProps) {
         // 2. Check Course (RAW QUERY)
         const { data: course, error: courseError } = await supabase
             .from('courses')
-            .select('*')
+            .select('id, title, status')
             .eq('slug', slug)
             .single()
 
         // 3. Check Assessment (RAW QUERY)
         const { data: assessment, error: assessmentError } = await supabase
             .from('assessments')
-            .select('*')
+            .select('id, module_id, title, description, assessment_type, time_limit_minutes, passing_score, max_attempts, status, created_at, updated_at, deleted_at')
             .eq('id', assessmentId)
             .single()
 

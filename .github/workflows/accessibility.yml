@@ -62,7 +62,7 @@ jobs:
 
       - name: Run Jest A11y Unit Tests
         run: |
-          npm test -- --ci --maxWorkers=2 --testPathPattern="accessibility|a11y" --passWithNoTests
+          npm test -- --ci --maxWorkers=2 --testPathPattern="src/.*(accessibility|a11y)" --passWithNoTests
 
       - name: Generate Weekly Accessibility Report
         if: github.event_name == 'schedule'

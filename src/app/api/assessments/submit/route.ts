@@ -26,6 +26,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Layer 2: API Route Rate Limiting (user-specific)
+    const { checkRateLimit, RATE_LIMIT_CONFIGS, rateLimitResponse } = await import('@/lib/rate-limit')
+    const limit = await checkRateLimit(user.id, 'assessment_submit', RATE_LIMIT_CONFIGS.ASSESSMENT_SUBMIT)
+    
+    if (!limit.success) {
+      return rateLimitResponse(limit, 'Too many assessment submissions. Please wait.')
+    }
+
+
     const { attemptId } = await request.json()
 
     if (!attemptId) {

@@ -77,6 +77,20 @@ export const authLogger = {
       'User password changed'
     );
   },
+
+  registrationSuccess: (userId: string, email: string) => {
+    loggerWithSentry.info(
+      { userId, email, event: 'user_registration' },
+      'User registered successfully'
+    );
+  },
+
+  registrationFailed: (email: string, reason: string) => {
+    loggerWithSentry.warn(
+      { email, reason, event: 'user_registration_failed' },
+      'Registration attempt failed'
+    );
+  },
 };
 
 /**

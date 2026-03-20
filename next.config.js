@@ -1,18 +1,25 @@
+const { withSentryConfig } = require("@sentry/nextjs");
+
+const withBundleAnalyzer = require('@next/bundle-analyzer')({
+  enabled: process.env.ANALYZE === 'true',
+});
+
 /** @type {import('next').NextConfig} */
 
 // Comprehensive security headers
 const cspHeader = `
   default-src 'self';
   script-src 'self' 'unsafe-eval' 'unsafe-inline' https://vercel.live https://*.sentry.io;
-  style-src 'self' 'unsafe-inline' blob:;
+  style-src 'self' 'unsafe-inline' blob: https://fonts.googleapis.com;
   img-src 'self' blob: data: https:;
-  font-src 'self' data:;
+  font-src 'self' data: https://fonts.gstatic.com;
   connect-src 'self' https://*.supabase.co https://*.sentry.io https://vercel.live wss:;
   media-src 'self' https:;
   object-src 'none';
   base-uri 'self';
   form-action 'self';
   frame-ancestors 'none';
+  upgrade-insecure-requests;
 `;
 
 const nextConfig = {
@@ -26,7 +33,7 @@ const nextConfig = {
 
   // Story 11.9: Browser Compatibility & Polyfills
   // Transpilation configuration for browser support (NFR49, NFR50)
-  swcMinify: false, // Use SWC for fast transpilation
+  swcMinify: true, // Use SWC for fast minification and smaller bundle size
   transpilePackages: ['bad-words', 'isomorphic-dompurify'],
 
   // Story 11.1: Performance Optimization & Core Web Vitals
@@ -63,17 +70,24 @@ const nextConfig = {
         port: '',
         pathname: '/storage/v1/object/public/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'cdn.ai-made-for-all.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
+
 
   // Enable compression for gzip and brotli
   compress: true,
 
   // Story 11.2: CDN Configuration & Static Asset Optimization
-  // Cache-Control headers for static assets and images
+  // Cache-Control headers for static assets and images (NFR29)
   async headers() {
     return [
-      // Cache static assets for 1 year (immutable)
+      // Cache all static assets (/static) for 1 year (immutable)
       {
         source: '/static/:path*',
         headers: [
@@ -83,7 +97,7 @@ const nextConfig = {
           },
         ],
       },
-      // Cache images for 1 day
+      // Cache all image formats for 1 day
       {
         source: '/:path*.(jpg|jpeg|gif|png|webp|svg|ico)',
         headers: [
@@ -93,7 +107,7 @@ const nextConfig = {
           },
         ],
       },
-      // Cache fonts for 1 year
+      // Cache fonts for 1 year (immutable)
       {
         source: '/:path*.(woff|woff2|ttf|otf)',
         headers: [
@@ -149,6 +163,44 @@ const nextConfig = {
       },
     ];
   },
+
 }
 
-module.exports = nextConfig
+module.exports = withSentryConfig(
+  withBundleAnalyzer(nextConfig),
+  {
+    // For all available options, see:
+    // https://github.com/getsentry/sentry-webpack-plugin#options
+
+    // Suppresses source map uploading logs during bundling
+    silent: true,
+    org: "ai-made-for-all",
+    project: "javascript-nextjs",
+  },
+  {
+    // For all available options, see:
+    // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
+
+    // Upload a larger set of source maps for prettier stack traces (increases build time)
+    widenClientFileUpload: true,
+
+    // Transpiles SDK to be compatible with IE11 (increases bundle size)
+    transpileClientSDK: false,
+
+    // Routes browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers (increases server load)
+    tunnelRoute: "/monitoring",
+
+    // Hides source maps from visitors
+    hideSourceMaps: true,
+
+    // Automatically tree-shake Sentry logger statements to reduce bundle size
+    disableLogger: true,
+
+    // Enables automatic instrumentation of Vercel Cron Monitors.
+    // See the following for more information:
+    // https://docs.sentry.io/product/crons/
+    // https://vercel.com/docs/cron-jobs
+    automaticVercelCronInstrumentation: true,
+  }
+);
+

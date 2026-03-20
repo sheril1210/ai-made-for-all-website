@@ -1,6 +1,5 @@
 name: CI/CD Pipeline
 
-# TEMPORARILY DISABLED - Enable later by removing 'if: false' from all jobs
 on:
   pull_request:
     branches: [main, develop]
@@ -9,13 +8,10 @@ on:
 
 jobs:
   test:
-    if: false  # DISABLED - Remove this line to re-enable
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/setup-node@v3
         with:
           node-version: '20'
           cache: 'npm'
@@ -27,68 +23,43 @@ jobs:
         run: npm run lint
 
       - name: Run type check
-        run: npm run type-check || true
+        run: npm run type-check
 
       - name: Run unit tests
         run: npm run test -- --coverage
 
-      - name: Run accessibility tests
-        run: npm run test:a11y || true
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
 
-      - name: Upload coverage to Codecov
+      - name: Run E2E tests
+        run: npm run test:e2e
+
+      - name: Run accessibility tests
+        run: npm run test:a11y
+
+      - name: Run Lighthouse CI
+        run: |
+          npm run build
+          npm run dev &
+          sleep 15
+          npm run test:lighthouse
+
+      - name: Upload coverage
         uses: codecov/codecov-action@v3
         with:
-          files: ./coverage/coverage-final.json
-          flags: unittests
-          name: codecov-umbrella
+          token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
-      - name: Build application
-        run: npm run build
-
-  security-check:
-    if: false  # DISABLED - Remove this line to re-enable
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run npm audit
-        run: npm audit --audit-level=moderate || true
-
-  deploy-staging:
-    if: false  # DISABLED - Remove this line to re-enable (was: github.ref == 'refs/heads/develop')
+  deploy:
     needs: test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-
-      - name: Deploy to Vercel (Staging)
+      - name: Deploy to Vercel
         uses: amondnet/vercel-action@v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-
-  deploy-production:
-    if: false  # DISABLED - Remove this line to re-enable (was: github.ref == 'refs/heads/main' && github.event_name == 'push')
-    needs: [test, security-check]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-
-      - name: Deploy to Vercel (Production)
-        uses: amondnet/vercel-action@v25
-        with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          prod: true
+          vercel-args: ${{ github.ref == 'refs/heads/main' && '--prod' || '' }}

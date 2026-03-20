@@ -156,7 +156,7 @@ export async function getCourseById(
   try {
     const { data, error } = await client
       .from('courses')
-      .select('*')
+      .select('id, title, slug, description, short_description, dreyfus_stage, status, thumbnail_url, age_group, region, created_at, updated_at, published_at, created_by, deleted_at')
       .eq('id', courseId)
       .is('deleted_at', null)
       .single()
@@ -184,7 +184,7 @@ export async function getCourseBySlug(
   try {
     const { data, error } = await client
       .from('courses')
-      .select('*')
+      .select('id, title, slug, description, short_description, dreyfus_stage, status, thumbnail_url, age_group, region, created_at, updated_at, published_at, created_by, deleted_at')
       .eq('slug', slug)
       .is('deleted_at', null)
       .single()

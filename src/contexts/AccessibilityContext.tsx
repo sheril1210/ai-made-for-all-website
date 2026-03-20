@@ -76,9 +76,13 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
             .from('user_settings')
             .select('*')
             .eq('user_id', user.id)
-            .single();
+            .maybeSingle();
 
-          if (data && !error) {
+          if (error) {
+            throw error;
+          }
+
+          if (data) {
             // Map snake_case from DB to camelCase for state
             setSettings({
               ...defaultSettings,

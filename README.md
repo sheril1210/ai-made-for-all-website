@@ -144,6 +144,31 @@ This project follows specific naming conventions to maintain consistency:
 - **Interfaces and Types**: `PascalCase`
   - Example: `User`, `DatabaseConfig`
 
+## Documentation
+
+Comprehensive project documentation is available in the `docs/` directory.
+
+### Key Documentation Files
+
+- **[Architecture Overview](./docs/architecture.md)**: Technical architecture and ADRs.
+- **[Deployment Runbook](./docs/deployment.md)**: Deployment procedure and strategy.
+- **[Disaster Recovery Plan](./docs/disaster-recovery.md)**: Backup and recovery strategies.
+- **[API Documentation](./docs/api.md)**: Detailed API specification and examples.
+- **[Accessibility Statement](./docs/accessibility.md)**: WCAG 2.1 Level AA compliance.
+- **[Browser Support](./docs/browser-support.md)**: Supported browsers and testing.
+- **[Production Readiness Checklist](./docs/production/production-readiness-checklist.md)**: Final verification criteria.
+
+### User Guides
+
+- **[Parent Guide](./docs/guides/user-guide-parents.md)**: Using the platform as a parent.
+- **[Student Guide](./docs/guides/user-guide-students.md)**: Using the platform as a student.
+- **[Teacher Guide](./docs/guides/user-guide-teachers.md)**: Using the platform as a teacher.
+- **[Admin Guide](./docs/guides/admin-guide.md)**: Managing the platform.
+
+### Knowledge Items
+
+- **[Story 6.7: Certificate Notification](./.gemini/antigravity/knowledge/certificate_notification_celebration/artifacts/overview.md)**: Detailed implementation guide.
+
 ### Database (Supabase/PostgreSQL)
 - **Tables**: `snake_case`
   - Example: `user_profiles`, `learning_modules`

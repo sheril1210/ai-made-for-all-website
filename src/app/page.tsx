@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { createServerComponentClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import { Shield } from 'lucide-react'
+import { Footer } from '@/components/layout/Footer'
 
 export default async function Home() {
   const supabase = createServerComponentClient(cookies())
@@ -180,12 +181,7 @@ export default async function Home() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer role="contentinfo" className="bg-neutral-50 border-t py-12">
-        <div className="container mx-auto px-6 text-center text-neutral-600">
-          <p className="text-sm">&copy; {new Date().getFullYear()} AI Made for All. All rights reserved.</p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }

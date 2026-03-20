@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Shield, User, LogOut, Settings, ChevronDown, Award, Menu, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -112,9 +113,14 @@ export function Navbar() {
                                     className="flex items-center gap-3 p-1 pr-3 hover:bg-slate-50 rounded-2xl transition-all group border border-transparent hover:border-slate-100 outline-none"
                                     aria-label="User profile and account settings"
                                 >
-                                    <div className="w-10 h-10 rounded-xl bg-indigo-50 border-2 border-indigo-100 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-95 shadow-sm">
+                                    <div className="w-10 h-10 rounded-xl bg-indigo-50 border-2 border-indigo-100 flex items-center justify-center overflow-hidden transition-transform group-hover:scale-95 shadow-sm relative">
                                         {profile.avatarUrl ? (
-                                            <img src={profile.avatarUrl} alt={`${profile.name}'s profile picture`} className="w-full h-full object-cover" />
+                                            <Image 
+                                                src={profile.avatarUrl} 
+                                                alt={`${profile.name}'s profile picture`} 
+                                                fill
+                                                className="object-cover" 
+                                            />
                                         ) : (
                                             <User className="w-5 h-5 text-indigo-500" aria-hidden="true" />
                                         )}

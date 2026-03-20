@@ -23,46 +23,36 @@ const envSchema = z.object({
     .min(1, 'NEXT_PUBLIC_SUPABASE_ANON_KEY is required'),
   SUPABASE_SERVICE_ROLE_KEY: z
     .string()
-    .optional(),
+    .min(1, 'SUPABASE_SERVICE_ROLE_KEY is required'),
 
   // Site Configuration
-  NEXT_PUBLIC_SITE_URL: z
-    .string()
-    .url('NEXT_PUBLIC_SITE_URL must be a valid URL')
-    .optional(),
+  NEXT_PUBLIC_SITE_URL: z.preprocess(
+    (val) => (val === '' ? undefined : val),
+    z.string().url('NEXT_PUBLIC_SITE_URL must be a valid URL').optional()
+  ),
 
   // Sentry Error Tracking (Optional)
-  NEXT_PUBLIC_SENTRY_DSN: z
-    .string()
-    .url('NEXT_PUBLIC_SENTRY_DSN must be a valid URL')
-    .optional(),
-  SENTRY_AUTH_TOKEN: z
-    .string()
-    .optional(),
-  SENTRY_ORG: z
-    .string()
-    .optional(),
-  SENTRY_PROJECT: z
-    .string()
-    .optional(),
+  NEXT_PUBLIC_SENTRY_DSN: z.preprocess(
+    (val) => (val === '' ? undefined : val),
+    z.string().url('NEXT_PUBLIC_SENTRY_DSN must be a valid URL').optional()
+  ),
+  SENTRY_AUTH_TOKEN: z.string().optional(),
+  SENTRY_ORG: z.string().optional(),
+  SENTRY_PROJECT: z.string().optional(),
 
   // Vercel Configuration
   VERCEL_URL: z
     .string()
     .optional()
     .describe('Auto-injected by Vercel in preview and production'),
-  VERCEL_ENV: z
-    .enum(['development', 'preview', 'production'])
-    .optional(),
+  VERCEL_ENV: z.enum(['development', 'preview', 'production']).optional(),
 
   // Rate Limiting (Upstash Redis - Optional)
-  UPSTASH_REDIS_REST_URL: z
-    .string()
-    .url('UPSTASH_REDIS_REST_URL must be a valid URL')
-    .optional(),
-  UPSTASH_REDIS_REST_TOKEN: z
-    .string()
-    .optional(),
+  UPSTASH_REDIS_REST_URL: z.preprocess(
+    (val) => (val === '' ? undefined : val),
+    z.string().url('UPSTASH_REDIS_REST_URL must be a valid URL').optional()
+  ),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
 
   // Email Service (Optional)
   RESEND_API_KEY: z
@@ -128,14 +118,7 @@ function initializeEnv(): Env {
       return process.env as unknown as Env;
     }
 
-    const parsed = envSchema.parse(process.env);
-
-    // Server-side only requirements
-    if (!parsed.SUPABASE_SERVICE_ROLE_KEY) {
-      throw new Error('SUPABASE_SERVICE_ROLE_KEY is required on the server');
-    }
-
-    return parsed;
+    return envSchema.parse(process.env);
   } catch (error) {
     if (isServer) {
       if (error instanceof z.ZodError) {

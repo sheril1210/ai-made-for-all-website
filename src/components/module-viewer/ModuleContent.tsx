@@ -2,17 +2,26 @@
 
 import { Module, RegionalContent, ModuleProgress, ModuleFile } from '@/types/course'
 import { Assessment } from '@/types/assessment'
-import { AccessibleVideoPlayer } from '@/components/video/AccessibleVideoPlayer';
 import { Button } from '@/components/ui/button'
-import { CheckCircle2, ArrowRight } from 'lucide-react'
+import { CheckCircle2, ArrowRight, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+
+const AccessibleVideoPlayer = dynamic(() => import('@/components/video/AccessibleVideoPlayer').then(mod => mod.AccessibleVideoPlayer), {
+    loading: () => <div className="aspect-video w-full bg-slate-900 flex items-center justify-center rounded-2xl">
+        <div className="text-center">
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-indigo-500" />
+            <p className="mt-2 text-sm text-slate-400">Loading Video Player...</p>
+        </div>
+    </div>,
+    ssr: false
+})
 import { markModuleCompleteAction } from '@/actions/modules'
 import { useLearningSession, useProgressAutosave, useMarkSupplementaryViewed } from '@/hooks/useModuleProgress'
 import { useScrollTracking } from '@/hooks/useScrollTracking'
 import { AutosaveIndicator } from '@/components/ui/AutosaveIndicator'
-import { useEffect } from 'react'
 import { FileText, Download } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { useStudentProfile } from '@/hooks/useStudentProfile'

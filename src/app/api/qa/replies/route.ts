@@ -27,6 +27,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // Layer 2: API Route Rate Limiting (user-specific)
+    const { checkRateLimit, RATE_LIMIT_CONFIGS, rateLimitResponse } = await import('@/lib/rate-limit')
+    const limit = await checkRateLimit(user.id, 'qa_reply', RATE_LIMIT_CONFIGS.QA_REPLY)
+    
+    if (!limit.success) {
+      return rateLimitResponse(limit, 'Too many replies. Please wait before replying again.')
+    }
+
+
     // Get user profile for age
     const profile = await getProfileForSelf(user.id, supabase);
     if (!profile) {

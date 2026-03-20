@@ -15,6 +15,8 @@ This document defines how the team responds to incidents when AI Made For All ex
 | **P2 (Medium)** | Minor feature broken | Few users (<50%) | 1 hour | Analytics page broken, Q&A down |
 | **P3 (Low)** | Cosmetic issue | Single user or non-critical | Next business day | UI glitch, non-critical bug |
 
+**Uptime Target (NFR31):** 99.5% availability during peak school hours (8 AM - 3 PM). Total allowed downtime is 0.75 hours (45 minutes) per month for peak window.
+
 ## Monitoring & Alerting
 
 ### Uptime Monitoring

@@ -47,8 +47,8 @@ const ALLOWED_FILE_TYPES = [
 const FILE_TYPE_LIMITS = {
   'application/pdf': 10485760,
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 10485760,
-  'image/png': 5242880,
-  'image/jpeg': 5242880,
+  'image/png': 10485760,
+  'image/jpeg': 10485760,
   'video/mp4': 104857600,
 };
 

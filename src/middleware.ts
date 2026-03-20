@@ -5,6 +5,24 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { Ratelimit } from '@upstash/ratelimit'
+import { Redis } from '@upstash/redis'
+
+// Global rate limiter (Layer 1) initialization
+// Using a lazy approach to avoid crashing if env vars are missing
+const getRatelimit = () => {
+  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
+    return null
+  }
+  return new Ratelimit({
+    redis: Redis.fromEnv(),
+    limiter: Ratelimit.slidingWindow(100, '1 m'), // 100 requests per minute
+  })
+}
+
+const globalRatelimit = getRatelimit()
+
+
 
 const PUBLIC_ROUTES = [
   '/',
@@ -19,7 +37,12 @@ const PUBLIC_ROUTES = [
   '/onboarding/verification',
   '/parent-child-link/accept',
   '/parental-consent/verify',
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/welcome',
+  '/api/auth/login-notification',
   '/api/localtunnel-bypass',
+  '/api/health',
   '/update-password',
 ]
 
@@ -34,7 +57,7 @@ const PROTECTED_ROUTE_PREFIXES = [
   '/parent',
   '/professional',
   '/onboarding',
-  // '/notifications',
+  '/api',
 ]
 
 function isPublicRoute(pathname: string): boolean {
@@ -50,7 +73,37 @@ export async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl
     console.log(`[DEBUG] Middleware START: ${pathname}`);
 
+    // Layer 1: IP-based Rate Limiting (100 req/min)
+    // Only apply rate limiting to API routes or all routes as per story
+    const ip = request.ip ?? 'anonymous'
+    try {
+      if (globalRatelimit) {
+        const { success, limit, reset, remaining } = await globalRatelimit.limit(`global_${ip}`)
+        
+        if (!success) {
+          return new Response(JSON.stringify({
+            error: "Rate limit exceeded",
+            message: "Too many requests. Please try again later.",
+            retryAfter: Math.floor((reset - Date.now()) / 1000)
+          }), {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-RateLimit-Limit': limit.toString(),
+              'X-RateLimit-Remaining': remaining.toString(),
+              'X-RateLimit-Reset': reset.toString(),
+            },
+          })
+        }
+      }
+    } catch (error) {
+
+      // If Upstash is down, log and continue to avoid breaking the app (fail-open)
+      console.error('Rate limiting error:', error)
+    }
+
     if (pathname.startsWith('/notifications')) {
+
       console.log(`[DEBUG] Notifications route accessed. Cookies present: ${request.cookies.getAll().length}`);
     }
 
@@ -80,7 +133,7 @@ export async function middleware(request: NextRequest) {
       return response; // Return the response we already created
     }
 
-    // Initialize Supabase client for middleware - using the existing 'response' variable
+  // Initialize Supabase client for middleware - using the existing 'response' variable
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -104,6 +157,8 @@ export async function middleware(request: NextRequest) {
               name,
               value,
               ...options,
+              secure: true,
+              sameSite: 'strict',
             })
           },
           remove(name: string, options: CookieOptions) {
@@ -121,6 +176,8 @@ export async function middleware(request: NextRequest) {
               name,
               value: '',
               ...options,
+              secure: true,
+              sameSite: 'strict',
             })
           },
         },
@@ -171,6 +228,34 @@ export async function middleware(request: NextRequest) {
     // If authenticated, check account status, soft-delete, and roles
     if (user) {
       console.log(`[DEBUG] User Authenticated: ${user.id} | Path: ${pathname}`);
+
+      // Layer 2: General API per-user rate limit (100 req/min)
+      if (pathname.startsWith('/api/')) {
+        try {
+          if (globalRatelimit) {
+            const { success, limit, reset, remaining } = await globalRatelimit.limit(`api_user_${user.id}`)
+            if (!success) {
+              return new Response(JSON.stringify({
+                error: "Rate limit exceeded",
+                message: "Too many API requests. Please try again later.",
+                retryAfter: Math.floor((reset - Date.now()) / 1000)
+              }), {
+                status: 429,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-RateLimit-Limit': limit.toString(),
+                  'X-RateLimit-Remaining': remaining.toString(),
+                  'X-RateLimit-Reset': reset.toString(),
+                },
+              })
+            }
+          }
+        } catch (e) {
+          console.error('User API rate limit error:', e)
+        }
+      }
+
+
 
       // Fetch profile and roles in one query
       const { data: profile, error: profileError } = await supabase

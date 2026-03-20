@@ -5,6 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { BookOpen, User, PlusCircle, CheckCircle2, Loader2, ArrowRight } from 'lucide-react';
+import { ResponsiveImage } from '@/components/ui/ResponsiveImage';
+
 import { useRouter } from 'next/navigation';
 import { cn, stripHtml } from '@/lib/utils';
 import { getSharedCoursesForStudent } from '@/lib/db/teacher';
@@ -129,11 +131,13 @@ export function SharedCoursesList({ userId }: SharedCoursesListProps) {
                             >
                                 <div className="h-40 relative overflow-hidden">
                                     {sc.courses?.thumbnail_url ? (
-                                        <img
+                                        <ResponsiveImage
                                             src={sc.courses.thumbnail_url}
                                             alt={sc.courses.title}
                                             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                                            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                         />
+
                                     ) : (
                                         <div className="flex h-full items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-200">
                                             <BookOpen className="h-12 w-12" aria-hidden="true" />

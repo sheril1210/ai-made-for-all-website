@@ -256,7 +256,8 @@ export function useStudentAnalytics(userId: string) {
         }
       };
     },
-    staleTime: 15 * 1000,
+    staleTime: 60 * 1000,
+    gcTime: 300 * 1000,
     refetchInterval: 15 * 1000,
     refetchOnWindowFocus: true,
     enabled: !!userId,
@@ -291,7 +292,8 @@ export function useStudentCourseAnalytics(userId: string, courseId: string) {
 
       return processed;
     },
-    staleTime: 15 * 1000,
+    staleTime: 60 * 1000,
+    gcTime: 300 * 1000,
     refetchInterval: 15 * 1000,
   });
 }

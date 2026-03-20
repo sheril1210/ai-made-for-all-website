@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useContinueLearning } from '@/hooks/useContinueLearning';
 import { BookOpen, ArrowRight } from 'lucide-react';
+import { ResponsiveImage } from '@/components/ui/ResponsiveImage';
+
 // import { createClient } from '@/lib/supabase/client'; // Unused now
 
 export interface ContinueLearningWidgetProps {
@@ -77,11 +79,13 @@ export function ContinueLearningWidget({ userId, className }: ContinueLearningWi
             <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
             <div className="relative h-40 w-60 overflow-hidden rounded-xl bg-slate-800 ring-1 ring-white/10">
               {node.thumbnailUrl ? (
-                <img
+                <ResponsiveImage
                   src={node.thumbnailUrl}
                   alt={`Preview for ${node.courseTitle}`}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  sizes="(max-width: 768px) 100vw, 240px"
                 />
+
               ) : (
                 <div className="flex h-full items-center justify-center bg-slate-800">
                   <BookOpen className="h-12 w-12 text-slate-600" aria-hidden="true" />

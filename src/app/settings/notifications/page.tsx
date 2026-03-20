@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/card';
 import { supabase } from '@/lib/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { Footer } from '@/components/layout/Footer';
 
 export default function NotificationPreferencesPage() {
   const router = useRouter();
@@ -437,14 +438,7 @@ export default function NotificationPreferencesPage() {
         </section>
       </main>
 
-      <footer className="mt-8 py-12 border-t border-slate-100 bg-white">
-        <div className="container mx-auto px-4 text-center">
-          <p className="text-slate-400 text-sm font-bold uppercase tracking-widest leading-loose">
-            AI Made For All &copy; 2026<br />
-            <span className="text-[10px] opacity-50">Manage your notifications to enhance your learning experience.</span>
-          </p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }

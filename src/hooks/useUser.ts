@@ -66,7 +66,7 @@ export function useUser() {
           )
           .eq('id', user.id)
           .is('deleted_at', null)
-          .single();
+          .maybeSingle();
 
         if (profileError) {
           throw new Error(profileError.message);
@@ -87,6 +87,15 @@ export function useUser() {
 
         if (roleError) {
           throw new Error(roleError.message);
+        }
+
+        if (!profile) {
+          setState({
+            profile: null,
+            loading: false,
+            error: new Error('User profile not found'),
+          });
+          return;
         }
 
         const roles = roleData?.map((item: any) => item.roles.name) || [];

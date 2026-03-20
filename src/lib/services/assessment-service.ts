@@ -587,9 +587,10 @@ export class AssessmentService {
       const { data, error } = await this.supabase.storage
         .from(bucket)
         .upload(path, file, {
-          cacheControl: '3600',
+          cacheControl: '86400',
           upsert: true,
         })
+
 
       if (error) throw error
       return path

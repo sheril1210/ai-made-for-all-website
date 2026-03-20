@@ -1,0 +1,7 @@
+chrome >= 100
+edge >= 100
+firefox >= 100
+safari >= 14
+ios_saf >= 14
+and_chr >= 100
+not ie > 0

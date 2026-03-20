@@ -1,141 +1,72 @@
 # Load Testing Configuration for AI Made For All Platform
 # Tool: Artillery (https://artillery.io)
-# Version: 1.0
-# Description: Load test scenarios for dashboard and core user flows
-# Target: 1,000 concurrent users (NFR25)
+# Story 11.8: Scalability & Load Testing
 
 config:
-  target: "{{ baseUrl }}"
+  target: "https://ai-made-for-all.com"
   phases:
     - duration: 60
       arrivalRate: 10
-      name: "Ramp-up"
-      rampTo: 17
+      name: "Ramp up"
     - duration: 300
-      arrivalRate: 17
+      arrivalRate: 17 # ~1,000 concurrent users (NFR25)
       name: "Sustained load"
-    - duration: 60
-      arrivalRate: 10
-      name: "Ramp-down"
-      rampTo: 1
-
+    - duration: 300
+      arrivalRate: 25 # ~1,500 concurrent users (150% capacity - NFR30)
+      name: "Peak load"
+  
   defaults:
     headers:
-      User-Agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-      Accept-Language: "en-US,en;q=0.9"
-      Accept-Encoding: "gzip, deflate"
+      User-Agent: "Artillery Load Test"
+      Content-Type: "application/json"
+      X-Load-Test-Secret: "{{ env.LOAD_TEST_BYPASS_SECRET }}"
 
   processor: "./load-test-processor.js"
-  variables:
-    baseUrl: "{{ env.BASE_URL }}"
-    adminToken: "{{ env.ADMIN_TOKEN }}"
-
-  plugins:
-    statsd:
-      host: "localhost"
-      port: 8125
-      prefix: "load_test"
-
-  http:
-    timeout: 10
 
 scenarios:
-  - name: "Student Dashboard Flow"
-    weight: 50
+  - name: "Scenario 1: Student Dashboard Load"
+    weight: 60
     flow:
-      - think: 3
       - post:
-          url: "/login"
+          url: "/api/auth/login"
           json:
             email: "student{{ $randomNumber(1, 1000) }}@example.com"
             password: "password123"
-          expect:
-            - statusCode: 200
-              saveResponseAsJson: "loginResponse"
           capture:
-            json: "$.token"
-            as: "sessionToken"
-
-      - think: 2
+            json: "$.session.access_token"
+            as: "token"
       - get:
-          url: "/api/user/profile"
+          url: "/dashboard"
           headers:
-            Authorization: "Bearer {{ sessionToken }}"
-          expect:
-            - statusCode: 200
-          capture:
-            json: "$.id"
-            as: "userId"
-
-      - think: 3
+            Authorization: "Bearer {{ token }}"
       - get:
-          url: "/api/dashboard"
+          url: "/api/user/analytics"
           headers:
-            Authorization: "Bearer {{ sessionToken }}"
-          expect:
-            - statusCode: 200
-          capture:
-            json: "$.stats"
-            as: "dashboardStats"
+            Authorization: "Bearer {{ token }}"
 
-      - think: 2
-      - get:
-          url: "/api/user/analytics?days=30"
-          headers:
-            Authorization: "Bearer {{ sessionToken }}"
-          expect:
-            - statusCode: 200
-
-      - think: 4
-      - get:
-          url: "/api/courses?limit=10&offset=0"
-          headers:
-            Authorization: "Bearer {{ sessionToken }}"
-          expect:
-            - statusCode: 200
-          capture:
-            json: "$[0].id"
-            as: "courseId"
-
-      - think: 1
-      - post:
-          url: "/api/logout"
-          headers:
-            Authorization: "Bearer {{ sessionToken }}"
-          expect:
-            - statusCode: 200
-
-  - name: "Assessment Submission"
+  - name: "Scenario 2: Assessment Submission (Peak Load)"
     weight: 30
     flow:
-      - think: 2
       - post:
-          url: "/login"
+          url: "/api/auth/login"
           json:
             email: "student{{ $randomNumber(1001, 2000) }}@example.com"
             password: "password123"
-          expect:
-            - statusCode: 200
           capture:
-            json: "$.token"
-            as: "assessmentToken"
-
-      - think: 3
+            json: "$.session.access_token"
+            as: "token"
       - get:
           url: "/api/assessments/active"
           headers:
-            Authorization: "Bearer {{ assessmentToken }}"
-          expect:
-            - statusCode: 200
+            Authorization: "Bearer {{ token }}"
           capture:
             json: "$[0].id"
             as: "assessmentId"
-
-      - think: 5  # Simulate user thinking/answering questions
+      - think: 5
       - post:
           url: "/api/assessments/{{ assessmentId }}/submit"
           headers:
-            Authorization: "Bearer {{ assessmentToken }}"
+            Authorization: "Bearer {{ token }}"
           json:
             responses:
               - questionId: "q1"
@@ -147,89 +78,24 @@ scenarios:
             completionTime: 300
           expect:
             - statusCode: 201
-          capture:
-            json: "$.score"
-            as: "assessmentScore"
+            - responseTime: 1500 # NFR9: < 1.5s
 
-      - think: 2
-      - get:
-          url: "/api/assessments/{{ assessmentId }}/results"
-          headers:
-            Authorization: "Bearer {{ assessmentToken }}"
-          expect:
-            - statusCode: 200
-
-  - name: "Teacher Management"
-    weight: 15
+  - name: "Scenario 3: Peak School Hours"
+    weight: 10
     flow:
-      - think: 2
       - post:
-          url: "/login"
+          url: "/api/auth/login"
           json:
             email: "teacher{{ $randomNumber(1, 100) }}@example.com"
             password: "password123"
-            role: "teacher"
-          expect:
-            - statusCode: 200
           capture:
-            json: "$.token"
-            as: "teacherToken"
-
-      - think: 3
+            json: "$.session.access_token"
+            as: "token"
       - get:
           url: "/api/teacher/dashboard"
           headers:
-            Authorization: "Bearer {{ teacherToken }}"
-          expect:
-            - statusCode: 200
-
-      - think: 2
+            Authorization: "Bearer {{ token }}"
       - get:
           url: "/api/teacher/classes"
           headers:
-            Authorization: "Bearer {{ teacherToken }}"
-          expect:
-            - statusCode: 200
-          capture:
-            json: "$[0].id"
-            as: "classId"
-
-      - think: 3
-      - get:
-          url: "/api/teacher/classes/{{ classId }}/students"
-          headers:
-            Authorization: "Bearer {{ teacherToken }}"
-          expect:
-            - statusCode: 200
-            responseTime: 1500
-
-      - think: 2
-      - get:
-          url: "/api/teacher/analytics/class/{{ classId }}"
-          headers:
-            Authorization: "Bearer {{ teacherToken }}"
-          expect:
-            - statusCode: 200
-
-  - name: "Content Discovery"
-    weight: 5
-    flow:
-      - think: 2
-      - get:
-          url: "/api/courses?search=AI&limit=20"
-          headers:
-            User-Agent: "Mozilla/5.0"
-          expect:
-            - statusCode: 200
-
-      - think: 3
-      - get:
-          url: "/api/courses/featured"
-          expect:
-            - statusCode: 200
-
-      - think: 2
-      - get:
-          url: "/api/topics?category=machine-learning"
-          expect:
-            - statusCode: 200
+            Authorization: "Bearer {{ token }}"

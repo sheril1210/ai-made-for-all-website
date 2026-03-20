@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
+import { ResponsiveImage } from '@/components/ui/ResponsiveImage'
+
 import { CourseWithDetails } from '@/types/course'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -87,17 +88,18 @@ export function CourseCard({ course, isEnrolled, isAuthenticated, isLocked, isCo
         )}>
             <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
                 {course.thumbnail_url ? (
-                    <Image
+                    <ResponsiveImage
                         src={course.thumbnail_url}
                         alt={course.title}
                         fill
-                        unoptimized
                         className={cn(
                             "object-cover transition-transform duration-500",
                             !isLocked && "group-hover:scale-110"
                         )}
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                        priority={false}
                     />
+
                 ) : (
                     <div className="flex h-full items-center justify-center bg-slate-50 text-slate-300">
                         <span className="text-xs font-black uppercase tracking-widest">No Preview</span>

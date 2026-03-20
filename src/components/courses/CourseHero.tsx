@@ -1,7 +1,8 @@
 'use client'
 
 import React, { useState, useEffect, useTransition } from 'react'
-import Image from 'next/image'
+import { ResponsiveImage } from '@/components/ui/ResponsiveImage'
+
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Course, DreyfusStage, CourseWithDetails } from '@/types/course'
@@ -267,17 +268,17 @@ export function CourseHero({
                 {/* Left: Thumbnail and Meta */}
                 <div className="relative aspect-video w-full overflow-hidden rounded-3xl bg-slate-100 shadow-inner group">
                     {course.thumbnail_url ? (
-                        <Image
+                        <ResponsiveImage
                             src={course.thumbnail_url}
                             alt={course.title}
                             fill
-                            unoptimized
                             className={cn(
                                 "object-cover transition-transform duration-700",
                                 !isLocked && "group-hover:scale-110"
                             )}
                             priority
                         />
+
                     ) : (
                         <div className="flex h-full items-center justify-center text-slate-300">
                             <BookOpen size={64} />

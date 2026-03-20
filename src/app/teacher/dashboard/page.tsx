@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic'
 
 import { useAuth } from '@/contexts/auth'
 import { Navbar } from '@/components/layout/Navbar'
+import { Footer } from '@/components/layout/Footer'
 import Link from 'next/link'
 import { 
   ArrowRight, 
@@ -320,14 +321,7 @@ export default function TeacherDashboardPage() {
         </div>
       </main>
 
-      <footer className="mt-24 py-16 bg-white border-t border-slate-100">
-        <div className="container mx-auto px-4 flex flex-col items-center gap-6">
-          <div className="p-3 bg-indigo-50 rounded-2xl shadow-inner">
-             <LayoutDashboard className="w-8 h-8 text-indigo-600" />
-          </div>
-          <p className="text-slate-400 text-sm font-black uppercase tracking-[0.3em]">AI Made For All &copy; 2026</p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }

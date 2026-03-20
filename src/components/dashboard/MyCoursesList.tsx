@@ -12,6 +12,8 @@ import { useState } from 'react';
 import { manualTriggerCertificateAction } from '@/lib/actions/certificates';
 import { toast } from 'sonner';
 import { checkCourseAssessmentsPassed } from '@/lib/db/assessments';
+import { ResponsiveImage } from '@/components/ui/ResponsiveImage';
+
 
 interface MyCoursesListProps {
     userId: string;
@@ -140,16 +142,21 @@ export function MyCoursesList({ userId }: MyCoursesListProps) {
                     >
                         <div className="h-48 relative overflow-hidden">
                             {enrollment.courses?.thumbnail_url ? (
-                                <img
+                                <ResponsiveImage
                                     src={enrollment.courses.thumbnail_url}
                                     alt={enrollment.courses.title || 'Course'}
                                     className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                                 />
+
                             ) : (
                                 <div className="flex h-full items-center justify-center bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-300">
                                     <BookOpen className="h-14 w-14" aria-hidden="true" />
                                 </div>
                             )}
+
+
+
 
                             {/* Status Badges */}
                             <div className="absolute top-4 left-4">
