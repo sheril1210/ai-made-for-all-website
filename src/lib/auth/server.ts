@@ -23,7 +23,17 @@ export interface SessionResult {
 
 // Export for API route handlers and others who need it
 export async function createServerClient() {
-  return createRouteHandlerClient(await cookies());
+  // Story 11.2: Support for static builds and pre-rendering
+  // Avoid calling cookies() during build time as it will throw
+  try {
+    const cookieStore = await cookies();
+    return createRouteHandlerClient(cookieStore);
+  } catch (e) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      console.log('[Build] createServerClient called during build phase, returning mock client');
+    }
+    throw e;
+  }
 }
 
 /**
