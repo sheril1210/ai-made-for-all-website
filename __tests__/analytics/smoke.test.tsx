@@ -14,16 +14,10 @@ import {
 import '@testing-library/jest-dom';
 
 // Simple mocks
-jest.mock('@/contexts/auth', () => ({ useAuth: () => ({ user: { id: '1' } }) }));
-jest.mock('@/hooks/analytics/useAdminAnalytics', () => ({
-  useAdminPlatformAnalytics: () => ({ data: {}, isLoading: false }),
-  useAdminCourseAnalytics: () => ({ data: [], isLoading: false }),
-  useAdminUserGrowthTrends: () => ({ data: [], isLoading: false }),
-  useAdminEngagementMetrics: () => ({ data: {}, isLoading: false }),
-  useAdminDreyfusDistribution: () => ({ data: [], isLoading: false }),
-  useAdminAssessmentMetrics: () => ({ data: {}, isLoading: false }),
-  useAdminSystemHealth: () => ({ data: {}, isLoading: false }),
-}));
+// Rely on global mocks in jest.setup.js
+import '@/contexts/auth';
+import '@/hooks/analytics/useAdminAnalytics';
+
 jest.mock('@/hooks/analytics/useModerationAnalytics', () => ({
   useModerationAnalytics: () => ({ data: {}, isLoading: false })
 }));
@@ -49,6 +43,6 @@ jest.mock('next/link', () => ({ children }: any) => children);
 describe('AdminDashboard Smoke Test', () => {
   it('renders without crashing', () => {
     render(<AdminDashboard />);
-    expect(screen.getByText(/Platform Analytics Dashboard/i)).toBeInTheDocument();
+    expect(screen.getByText(/Platform-Wide Analytics/i)).toBeInTheDocument();
   });
 });

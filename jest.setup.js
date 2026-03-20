@@ -27,3 +27,49 @@ global.ResizeObserver = class ResizeObserver {
     unobserve() { }
     disconnect() { }
 };
+
+// Global Mocks for Common Contexts and Hooks (Story 11.2 Fix)
+// Fixes widespread "must be used within Provider" errors in unit tests
+
+// Accessibility Context
+jest.mock('@/contexts/AccessibilityContext', () => ({
+    useAccessibility: () => ({
+        settings: { reducedMotion: false, highContrast: false },
+        updateSettings: jest.fn(),
+    }),
+    AccessibilityProvider: ({ children }) => children,
+}), { virtual: true });
+
+// Auth Context fallback
+jest.mock('@/contexts/auth', () => ({
+    useAuth: () => ({ 
+        user: { id: 'test-user-id', email: 'test@example.com', role: 'student' },
+        loading: false,
+        signOut: jest.fn(),
+        signInWithPassword: jest.fn(),
+    }),
+    AuthProvider: ({ children }) => children,
+}), { virtual: true });
+
+// Admin Analytics Hook (Layer 2)
+jest.mock('@/hooks/analytics/useAdminAnalytics', () => ({
+    useAdminPlatformAnalytics: () => ({ data: null, isLoading: false, refetch: jest.fn() }),
+    useAdminCourseAnalytics: () => ({ data: [], isLoading: false, refetch: jest.fn() }),
+    useAdminUserGrowthTrends: () => ({ data: [], isLoading: false, refetch: jest.fn() }),
+    useAdminEngagementMetrics: () => ({ data: null, isLoading: false, refetch: jest.fn() }),
+    useAdminDreyfusDistribution: () => ({ data: [], isLoading: false, refetch: jest.fn() }),
+    useAdminDreyfusAdvancementTrends: () => ({ data: [], isLoading: false, refetch: jest.fn() }),
+    useAdminCertificateTrends: () => ({ data: [], isLoading: false, refetch: jest.fn() }),
+    useAdminAssessmentMetrics: () => ({ data: null, isLoading: false, refetch: jest.fn() }),
+    useAdminSystemHealth: () => ({ data: null, isLoading: false, refetch: jest.fn() }),
+    useAdminBackupStatus: () => ({ data: null, isLoading: false, refetch: jest.fn() }),
+    useRefreshAdminAnalytics: () => jest.fn().mockResolvedValue({ success: true }),
+}), { virtual: true });
+
+// Canvas Confetti fallback
+jest.mock('canvas-confetti', () => {
+    const fn = jest.fn(() => Promise.resolve());
+    return fn;
+}, { virtual: true });
+
+

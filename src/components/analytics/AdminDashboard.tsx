@@ -350,15 +350,15 @@ export function AdminDashboard() {
 
       // Section 1: Key Metrics
       drawText('SECTION 1: KEY PERFORMANCE INDICATORS', 16, true);
-      drawText(`- Total Users: ${analytics?.total_users.toLocaleString() || 0}`, 12);
-      drawText(`  - Students: ${analytics?.total_students.toLocaleString() || 0}`, 10);
-      drawText(`  - Teachers: ${analytics?.total_teachers.toLocaleString() || 0}`, 10);
-      drawText(`  - Parents: ${analytics?.total_parents.toLocaleString() || 0}`, 10);
-      drawText(`  - Professionals: ${analytics?.total_professionals.toLocaleString() || 0}`, 10);
-      drawText(`- Monthly Active Users: ${analytics?.monthly_active_users.toLocaleString() || 0}`, 12);
-      drawText(`- Total Courses Published: ${analytics?.total_courses.toLocaleString() || 0}`, 12);
-      drawText(`- Total Enrollments: ${analytics?.total_enrollments.toLocaleString() || 0}`, 12);
-      drawText(`- Total Certificates Issued: ${analytics?.total_certificates_issued.toLocaleString() || 0}`, 12);
+      drawText(`- Total Users: ${(analytics?.total_users || 0).toLocaleString()}`, 12);
+      drawText(`  - Students: ${(analytics?.total_students || 0).toLocaleString()}`, 10);
+      drawText(`  - Teachers: ${(analytics?.total_teachers || 0).toLocaleString()}`, 10);
+      drawText(`  - Parents: ${(analytics?.total_parents || 0).toLocaleString()}`, 10);
+      drawText(`  - Professionals: ${(analytics?.total_professionals || 0).toLocaleString()}`, 10);
+      drawText(`- Monthly Active Users: ${(analytics?.monthly_active_users || 0).toLocaleString()}`, 12);
+      drawText(`- Total Courses Published: ${(analytics?.total_courses || 0).toLocaleString()}`, 12);
+      drawText(`- Total Enrollments: ${(analytics?.total_enrollments || 0).toLocaleString()}`, 12);
+      drawText(`- Total Certificates Issued: ${(analytics?.total_certificates_issued || 0).toLocaleString()}`, 12);
       drawText(`- Avg Engagement Hours: ${analytics?.average_engagement_hours || 0}h`, 12);
       y -= 15;
 
@@ -367,7 +367,7 @@ export function AdminDashboard() {
       drawText(`- Avg Assessment Score: ${assessments?.platform_average_score || 0}%`, 12);
       drawText(`- Pass Rate (1st Attempt): ${assessments?.pass_rate || 0}%`, 12);
       drawText(`- Retry Rate: ${assessments?.retry_rate || 0}%`, 12);
-      drawText(`- Total Assessments Taken: ${assessments?.total_assessments.toLocaleString() || 0}`, 12);
+      drawText(`- Total Assessments Taken: ${(assessments?.total_assessments || 0).toLocaleString()}`, 12);
       y -= 15;
 
       // Section 3: Engagement Metrics

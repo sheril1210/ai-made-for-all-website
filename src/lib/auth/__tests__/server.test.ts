@@ -3,13 +3,23 @@
  * Testing: getUser, getSession server-side functions
  */
 
+// Mock next/headers
+jest.mock('next/headers', () => ({
+  cookies: jest.fn().mockImplementation(() => Promise.resolve({
+    get: jest.fn(),
+    set: jest.fn(),
+  })),
+}));
+
 // Mock the supabase server module BEFORE imports
 jest.mock('@/lib/supabase/server', () => ({
+  createServerComponentClient: jest.fn(),
+  createRouteHandlerClient: jest.fn(),
   createClient: jest.fn(),
 }));
 
 import { getUser, getSession } from '../server';
-import { createClient } from '@/lib/supabase/server';
+import { createServerComponentClient } from '@/lib/supabase/server';
 
 describe('Auth Server', () => {
   const mockSupabaseClient = {
@@ -21,7 +31,7 @@ describe('Auth Server', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (createClient as jest.Mock).mockResolvedValue(mockSupabaseClient);
+    (createServerComponentClient as jest.Mock).mockReturnValue(mockSupabaseClient);
   });
 
   describe('getUser', () => {

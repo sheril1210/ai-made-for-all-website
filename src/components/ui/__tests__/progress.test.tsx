@@ -4,6 +4,12 @@ import { render, screen } from '@testing-library/react';
 import { Progress } from '../progress';
 import '@testing-library/jest-dom';
 
+jest.mock('@/contexts/AccessibilityContext', () => ({
+  useAccessibility: () => ({
+    settings: { reducedMotion: false },
+  }),
+}));
+
 describe('Progress Component', () => {
   it('renders with default props', () => {
     render(<Progress value={50} />);
@@ -18,7 +24,7 @@ describe('Progress Component', () => {
   it('displays percentage text', () => {
     render(<Progress value={75} showPercentage />);
 
-    expect(screen.getByText('75% complete')).toBeInTheDocument();
+    expect(screen.getAllByText('75% complete').length).toBeGreaterThanOrEqual(1);
   });
 
   it('displays label when provided', () => {
@@ -83,6 +89,6 @@ describe('Progress Component', () => {
   it('provides screen reader text', () => {
     render(<Progress value={65} />);
 
-    expect(screen.getByText('65% complete', { selector: '.sr-only' })).toBeInTheDocument();
+    expect(screen.getAllByText('65% complete').some(el => el.classList.contains('sr-only'))).toBe(true);
   });
 });

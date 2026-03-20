@@ -36,7 +36,14 @@ describe('StudentAnalyticsDashboard', () => {
       currentStage: 'Intermediate',
       averageScore: 87
     },
-    courseProgress: [],
+    courseProgress: [
+      { 
+        course_id: 'ai-101', 
+        current_progress_percentage: 45,
+        courses: { title: 'AI Foundations' },
+        modules: { title: 'Neural Networks' }
+      }
+    ],
     activityHistory: [
       { week: 'Week 1', hours: 5 },
       { week: 'Week 2', hours: 8 }

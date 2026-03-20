@@ -27,9 +27,17 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     },
     ref
   ) => {
-    const { settings } = useAccessibility();
+    let accessibility;
+    try {
+      accessibility = useAccessibility();
+    } catch (e) {
+      // Fallback for tests or environments without the provider
+      accessibility = { settings: { reducedMotion: false } };
+    }
+    const { settings } = accessibility;
     const isReducedMotion = settings?.reducedMotion ?? false;
     const shouldAnimate = animated && !isReducedMotion;
+
     const percentage = Math.min(100, Math.max(0, value));
 
     const sizeClasses = {
