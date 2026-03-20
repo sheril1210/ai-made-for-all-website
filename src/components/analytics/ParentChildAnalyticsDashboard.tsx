@@ -81,30 +81,6 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
 
   const isLoading = childrenLoading || analyticsLoading;
 
-  // No children linked
-  if (!childrenLoading && (!linkedChildren || linkedChildren.length === 0)) {
-    return (
-      <div className="p-6 md:p-12 max-w-4xl mx-auto">
-        <div className="text-center space-y-8 bg-white p-12 rounded-[3rem] shadow-2xl shadow-slate-200/50 border border-slate-100">
-           <div className="text-7xl mb-6">👨‍👩‍👧‍👦</div>
-           <div className="space-y-2">
-             <h1 className="text-3xl font-black text-slate-900 tracking-tight">No children linked to your account</h1>
-             <p className="text-slate-500 font-medium text-lg">
-               Link your child's account to monitor their learning journey and celebrate their achievements.
-             </p>
-           </div>
-           <Button
-             size="lg"
-             className="rounded-2xl h-14 px-8 font-black text-lg shadow-xl shadow-indigo-200 bg-indigo-600 hover:bg-indigo-700 transition-all hover:scale-105 active:scale-95"
-             onClick={() => router.push('/dashboard/parent')}
-           >
-             Link Child Account
-           </Button>
-        </div>
-      </div>
-    );
-  }
-
   const metrics = useMemo(() => {
     if (!data) {
       return {
@@ -184,6 +160,30 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
 
     return tips.slice(0, 2); // Show top 2 relevant tips
   }, [metrics, data]);
+
+  // No children linked
+  if (!childrenLoading && (!linkedChildren || linkedChildren.length === 0)) {
+    return (
+      <div className="p-6 md:p-12 max-w-4xl mx-auto">
+        <div className="text-center space-y-8 bg-white p-12 rounded-[3rem] shadow-2xl shadow-slate-200/50 border border-slate-100">
+           <div className="text-7xl mb-6">👨‍👩‍👧‍👦</div>
+           <div className="space-y-2">
+             <h1 className="text-3xl font-black text-slate-900 tracking-tight">No children linked to your account</h1>
+             <p className="text-slate-500 font-medium text-lg">
+               Link your child's account to monitor their learning journey and celebrate their achievements.
+             </p>
+           </div>
+           <Button
+             size="lg"
+             className="rounded-2xl h-14 px-8 font-black text-lg shadow-xl shadow-indigo-200 bg-indigo-600 hover:bg-indigo-700 transition-all hover:scale-105 active:scale-95"
+             onClick={() => router.push('/dashboard/parent')}
+           >
+             Link Child Account
+           </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto px-4 py-8">
@@ -439,7 +439,7 @@ export function ParentChildAnalyticsDashboard({ parentId, initialChildId }: Pare
 
             {isLoading ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {[1, 2, 3].map(i => <Skeleton className="h-64 rounded-[3rem]" />)}
+                {[1, 2, 3].map(i => <Skeleton key={i} className="h-64 rounded-[3rem]" />)}
               </div>
             ) : (data && data.certificates.length > 0) || (data && data.aggregates.some(a => a.current_progress_percentage === 100)) ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">

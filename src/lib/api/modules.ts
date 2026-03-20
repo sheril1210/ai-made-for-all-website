@@ -791,7 +791,7 @@ export async function getLearningHistory(
   const shouldFetchCourseCompletions = type === 'all' || type === 'completed';
 
   if (shouldFetchEnrollments || shouldFetchCourseCompletions) {
-    let query = supabase
+    const query = supabase
       .from('enrollments')
       .select(
         `

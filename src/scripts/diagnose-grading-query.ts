@@ -36,10 +36,10 @@ async function diagnose() {
     const assessment = Array.isArray(attempt?.assessments) ? attempt.assessments[0] : attempt?.assessments;
     console.log('Resolved assessment:', JSON.stringify(assessment, null, 2));
 
-    const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;
-    console.log('Resolved module:', JSON.stringify(module, null, 2));
+    const foundModule = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;
+    console.log('Resolved module:', JSON.stringify(foundModule, null, 2));
 
-    const course = Array.isArray(module?.courses) ? module.courses[0] : module?.courses;
+    const course = Array.isArray(foundModule?.courses) ? foundModule.courses[0] : foundModule?.courses;
     console.log('Resolved course:', JSON.stringify(course, null, 2));
 }
 

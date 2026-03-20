@@ -21,9 +21,11 @@ const createWrapper = () => {
       },
     },
   });
-  return ({ children }: { children: React.ReactNode }) => (
+  const Wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+  Wrapper.displayName = 'QueryClientWrapper';
+  return Wrapper;
 };
 
 describe('useStudentAnalytics', () => {
@@ -62,7 +64,7 @@ describe('useStudentAnalytics', () => {
 
     const mockFrom = supabase.from as jest.Mock;
     mockFrom.mockImplementation((table: string) => {
-      let query: any = {
+      const query: any = {
         select: jest.fn().mockReturnThis(),
         eq: jest.fn().mockReturnThis(),
         order: jest.fn().mockReturnThis(),

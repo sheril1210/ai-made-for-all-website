@@ -98,7 +98,7 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
             getAssessmentsByCourseId(course.id, adminSupabase)
         ])
 
-        const module = moduleRes.data
+        const currentModule = moduleRes.data
         const modules = modulesRes.data
         const assessments = assessmentsRes.data || []
 
@@ -111,7 +111,7 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
             console.log('[Debug ModuleView] NO ASSESSMENTS FOUND. Check if they exist in DB with correct course_id.')
         }
 
-        if (!module) {
+        if (!currentModule) {
             console.log('[Debug ModuleView] Module not found (Admin Search)')
             return { data: null, error: 'Module not found', redirect: `/courses/${courseSlug}` }
         }
@@ -152,7 +152,7 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
         }
 
         // 5. Determine Lock Status
-        const currentIndex = modules.findIndex(m => m.id === module.id)
+        const currentIndex = modules.findIndex(m => m.id === currentModule.id)
         let isLocked = false
 
         if (currentIndex > 0) {
@@ -166,18 +166,18 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
         // 6. Get Content & Files (Admin Client)
         const userRegion = user.user_metadata?.region || 'Global'
         const [regionalRes, filesRes] = await Promise.all([
-            getRegionalContent(module.id, userRegion, adminSupabase),
-            getModuleFiles(module.id, adminSupabase)
+            getRegionalContent(currentModule.id, userRegion, adminSupabase),
+            getModuleFiles(currentModule.id, adminSupabase)
         ])
 
         // 7. Initialize Progress
-        let currentProgress = progressList.find(p => p.module_id === module.id) || null
+        let currentProgress = progressList.find(p => p.module_id === currentModule.id) || null
         if (!isLocked) {
             // Note: upsertModuleProgress uses supabase client, which is strict on RLS (Users can update own).
             if (!currentProgress) {
                 const { data: newProgress } = await upsertModuleProgress({
                     user_id: user.id,
-                    module_id: module.id,
+                    module_id: currentModule.id,
                     course_id: course.id,
                     status: 'in_progress',
                     progress_percentage: 0
@@ -185,13 +185,13 @@ export async function getModuleViewData(courseSlug: string, moduleSlug: string):
                 if (newProgress) currentProgress = newProgress
             }
 
-            await startLearningSession(user.id, module.id, supabase)
+            await startLearningSession(user.id, currentModule.id, supabase)
         }
 
         return {
             data: {
                 course,
-                module,
+                module: currentModule,
                 modules,
                 assessments,
                 progress: progressList,

@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
       ?.filter(a => a.is_correct === false)
       .map(a => a.question_id) || []
 
-    let hints: Record<string, { hint: string; wrongOptions?: string[] }> = {}
+    const hints: Record<string, { hint: string; wrongOptions?: string[] }> = {}
 
     if (wrongQuestionIds.length > 0) {
       const { data: questionsWithHints, error: hintsError } = await supabase

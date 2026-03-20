@@ -1,0 +1,50 @@
+
+[1m[33mwarn[39m[22m - The class 
+`duration-[1500ms]` is ambiguous and matches 
+multiple utilities.
+[1m[33mwarn[39m[22m - If this is content and 
+not a class, replace it with 
+`duration-&lsqb;1500ms&rsqb;` to silence this 
+warning.
+ ??? Compiled successfully
+   Skipping validation of types
+   Skipping linting
+   Collecting page data ...
+Error: ENOENT: no such file or directory, open 'D:\
+git\ai-made-for-all\.next\browser\default-styleshee
+t.css'
+    at Object.readFileSync (node:fs:435:20)
+    at 125031 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:35:30151)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 407415 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:35:165755)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 754245 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:1046573)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 781516 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:128002)
+    at t (D:\git\ai-made-for-all\.next\server\webpa
+ck-runtime.js:1:526)
+    at 862039 (D:\git\ai-made-for-all\.next\server\
+chunks\9888.js:24:1018618) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'open',
+  path: 'D:\\git\\ai-made-for-all\\.next\\browser\\
+default-stylesheet.css'
+}
+
+> Build error occurred
+Error: Failed to collect page data for 
+/api/qa/replies/[replyId]/helpful
+    at D:\git\ai-made-for-all\node_modules\next\dis
+t\build\utils.js:1269:15
+    at process.processTicksAndRejections 
+(node:internal/process/task_queues:103:5) {
+  type: 'Error'
+}

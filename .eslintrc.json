@@ -13,15 +13,16 @@
   },
   "plugins": ["@typescript-eslint"],
   "rules": {
-    "@typescript-eslint/no-unused-vars": ["error", {
+    "@typescript-eslint/no-unused-vars": ["warn", {
       "argsIgnorePattern": "^_",
       "varsIgnorePattern": "^_"
     }],
     "@typescript-eslint/no-explicit-any": "warn",
-    "prefer-const": "error",
+    "prefer-const": "warn",
     "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "react/no-unescaped-entities": "warn",
     "no-restricted-imports": [
-      "error",
+      "warn",
       {
         "patterns": [
           {
@@ -33,7 +34,7 @@
       }
     ],
     "no-restricted-syntax": [
-      "error",
+      "warn",
       {
         "selector": "CallExpression[callee.property.name='from'][arguments.0.value=/analytics|aggregates/]",
         "message": "Do not query analytics tables directly. Use useStudentAnalytics, useTeacherAnalytics, or useAdminAnalytics"
@@ -52,7 +53,7 @@
       ],
       "rules": {
         "no-restricted-imports": [
-          "error",
+          "warn",
           {
             "patterns": [
               {

@@ -35,7 +35,7 @@ async function verify() {
         await completeEnrollment(newE.id, supabase);
     }
 
-    let { enrollment: e1 } = await isUserEnrolledInCourse(testUserId, testCourseId, supabase);
+    const { enrollment: e1 } = await isUserEnrolledInCourse(testUserId, testCourseId, supabase);
     console.log(`Status before re-enrollment: ${e1.status}, Progress: ${e1.progress_percentage}%`);
 
     // 3. Re-enroll
@@ -43,7 +43,7 @@ async function verify() {
     await createEnrollment({ user_id: testUserId, course_id: testCourseId }, supabase);
 
     // 4. Check result
-    let { enrollment: e2 } = await isUserEnrolledInCourse(testUserId, testCourseId, supabase);
+    const { enrollment: e2 } = await isUserEnrolledInCourse(testUserId, testCourseId, supabase);
     console.log(`Status after re-enrollment: ${e2.status}, Progress: ${e2.progress_percentage}%`);
 
     if (e2.status === 'active' && e2.progress_percentage === 0) {

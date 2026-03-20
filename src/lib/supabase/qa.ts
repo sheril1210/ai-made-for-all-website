@@ -330,7 +330,7 @@ export async function getQuestionWithReplies(
     }
 
     // Story 7.4: Check upvote state
-    let userVotes: Set<string> = new Set();
+    const userVotes: Set<string> = new Set();
     const { data: authData } = await supabase.auth.getUser();
     const userId = authData?.user?.id;
 

@@ -52,8 +52,8 @@ async function diagnose() {
         
         const filtered = allSubmitted.filter(a => {
             const assessment = Array.isArray(a.assessments) ? a.assessments[0] : a.assessments;
-            const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;
-            const courseId = module?.course_id;
+            const foundModule = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules;
+            const courseId = foundModule?.course_id;
             const isIncluded = relevantCourseIds.includes(courseId);
             console.log(`Checking submission ${a.id}: Course ${courseId} -> Included? ${isIncluded}`);
             return isIncluded;

@@ -53,7 +53,7 @@ export function stripHTML(html: string): string {
   if (!html) return '';
   
   // First, completely remove tags that should never have their content shown (script, style, etc.)
-  let clean = html.replace(/<(script|style|iframe|object|embed|form)\b[^>]*>([\s\S]*?)<\/\1>/gmi, '');
+  const clean = html.replace(/<(script|style|iframe|object|embed|form)\b[^>]*>([\s\S]*?)<\/\1>/gmi, '');
   
   // Then remove any remaining tags but keep their inner content
   return clean

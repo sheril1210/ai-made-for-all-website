@@ -186,8 +186,8 @@ export async function getGradingQueue(
         const queueItems = attempts.map((attempt: any) => {
             const profile: any = Array.isArray(attempt.profiles) ? attempt.profiles[0] : attempt.profiles
             const assessment = Array.isArray(attempt.assessments) ? attempt.assessments[0] : attempt.assessments
-            const module = Array.isArray(assessment?.modules) ? assessment?.modules[0] : assessment?.modules
-            const course = Array.isArray(module?.courses) ? module?.courses[0] : module?.courses
+            const foundModule = Array.isArray(assessment?.modules) ? assessment?.modules[0] : assessment?.modules
+            const course = Array.isArray(foundModule?.courses) ? foundModule?.courses[0] : foundModule?.courses
 
             const studentName = profile?.full_name || profile?.display_name || profile?.email || 'Unknown Student'
             const assessmentTitle = assessment?.title || 'Unknown Assessment'
@@ -369,8 +369,8 @@ export async function getAssessmentAttemptDetail(attemptId: string) {
 
         // Helper to get first item if array, or item itself if object
         const assessment = Array.isArray(attempt.assessments) ? attempt.assessments[0] : attempt.assessments
-        const module = Array.isArray(assessment?.modules) ? assessment?.modules[0] : assessment?.modules
-        const course = Array.isArray(module?.courses) ? module?.courses[0] : module?.courses
+        const foundModule = Array.isArray(assessment?.modules) ? assessment?.modules[0] : assessment?.modules
+        const course = Array.isArray(foundModule?.courses) ? foundModule?.courses[0] : foundModule?.courses
 
         const courseId = course?.id || assessment?.module_id // fallback to module if course not found
 
@@ -603,8 +603,8 @@ export async function finalizeAssessmentGrading(attemptId: string) {
         const passed = (score as number) >= passingScore
         const assessmentTitle = assessment?.title || 'Assessment'
 
-        const module = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules
-        const course = Array.isArray(module?.courses) ? module.courses[0] : module?.courses
+        const foundModule = Array.isArray(assessment?.modules) ? assessment.modules[0] : assessment?.modules
+        const course = Array.isArray(foundModule?.courses) ? foundModule.courses[0] : foundModule?.courses
         const courseSlug = course?.slug || 'unknown-course'
 
         // 3. Update attempt status

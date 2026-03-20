@@ -74,7 +74,7 @@ export function OverallProgress({ userId }: { userId: string }) {
 
             // Use real stage from hook, fallback to Novice if loading/error
             // We return a placeholder here, and override it in the component render
-            let currentStage = 'Novice';
+            const currentStage = 'Novice';
 
             return {
                 totalModulesCompleted,

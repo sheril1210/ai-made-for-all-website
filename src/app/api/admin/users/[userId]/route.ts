@@ -224,7 +224,7 @@ export async function POST(
       );
     }
 
-    let result = { success: true, message: '' };
+    const result = { success: true, message: '' };
 
     // Handle deactivate action
     if (action === 'deactivate') {

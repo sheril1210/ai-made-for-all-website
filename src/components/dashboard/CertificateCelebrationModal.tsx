@@ -84,7 +84,7 @@ function ConfettiAnimation() {
       });
     }
 
-    let startTime = Date.now();
+    const startTime = Date.now();
     const duration = 3000; // 3 seconds
 
     const animate = () => {

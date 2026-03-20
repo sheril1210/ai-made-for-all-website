@@ -74,7 +74,7 @@ export function AccessibleVideoPlayer({
 
   // 1. URL Resolution Effect
   useEffect(() => {
-    let activeCaptionBlobUrl: string | null = null;
+    const activeCaptionBlobUrl: string | null = null;
     let isMounted = true;
 
     async function resolveUrls() {

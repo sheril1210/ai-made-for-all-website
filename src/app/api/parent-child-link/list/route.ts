@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
                 const dob = new Date(student.date_of_birth);
                 const today = new Date();
                 let yearDiff = today.getFullYear() - dob.getFullYear();
-                let monthDiff = today.getMonth() - dob.getMonth();
+                const monthDiff = today.getMonth() - dob.getMonth();
                 if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
                     yearDiff--;
                 }

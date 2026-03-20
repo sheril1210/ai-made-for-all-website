@@ -1,0 +1,50 @@
+./src/components/analytics/ParentChildAnalyticsDash
+board.tsx
+108:19  Error: React Hook "useMemo" is called 
+conditionally. React Hooks must be called in the 
+exact same order in every component render.  
+react-hooks/rules-of-hooks
+145:30  Error: React Hook "useMemo" is called 
+conditionally. React Hooks must be called in the 
+exact same order in every component render.  
+react-hooks/rules-of-hooks
+442:37  Error: Missing "key" prop for element in 
+iterator  react/jsx-key
+
+./src/hooks/analytics/__tests__/useStudentAnalytics
+.test.tsx
+24:10  Error: Component definition is missing 
+display name  react/display-name
+
+./src/lib/actions/teacher-grading.ts
+189:13  Error: Do not assign to the variable 
+`module`. See: https://nextjs.org/docs/messages/no-
+assign-module-variable  
+@next/next/no-assign-module-variable
+372:9  Error: Do not assign to the variable 
+`module`. See: https://nextjs.org/docs/messages/no-
+assign-module-variable  
+@next/next/no-assign-module-variable
+606:9  Error: Do not assign to the variable 
+`module`. See: https://nextjs.org/docs/messages/no-
+assign-module-variable  
+@next/next/no-assign-module-variable
+
+./src/scripts/diagnose-grading-query.ts
+39:5  Error: Do not assign to the variable 
+`module`. See: https://nextjs.org/docs/messages/no-
+assign-module-variable  
+@next/next/no-assign-module-variable
+
+./src/scripts/diagnose-grading.ts
+55:13  Error: Do not assign to the variable 
+`module`. See: https://nextjs.org/docs/messages/no-
+assign-module-variable  
+@next/next/no-assign-module-variable
+
+./src/scripts/diagnose_grading_vimalprince_copy.ts
+Error: Parsing error: File appears to be binary.
+
+info  - Need to disable some ESLint rules? Learn 
+more here: https://nextjs.org/docs/basic-features/e
+slint#disabling-rules

@@ -4,10 +4,10 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-
-export const dynamic = 'force-dynamic';
 import { markReplyAsHelpful } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
+
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/qa/replies/[replyId]/helpful

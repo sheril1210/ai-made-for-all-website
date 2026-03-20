@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     const filter = searchParams.get('filter') || 'all'; // all, unread, read
 
     // Build query
-    let query = supabase
+    const query = supabase
       .from('notifications')
       .select('*', { count: 'exact' })
       .eq('user_id', user.id)

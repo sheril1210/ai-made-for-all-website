@@ -69,7 +69,7 @@ export default async function AssessmentAttemptPage({ params }: PageProps) {
     const initialAnswers = fetchedAnswers.data || []
 
     // STORY 5.8: Retry Logic (Hints & Previous Wrong Answers)
-    let previousWrongAnswersMap: Record<string, { selectedOption?: string }> = {}
+    const previousWrongAnswersMap: Record<string, { selectedOption?: string }> = {}
 
     if (attempt.attempt_number > 1) {
         // Fetch the immediately preceding attempt (n-1)
