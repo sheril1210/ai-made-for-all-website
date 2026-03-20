@@ -20,6 +20,9 @@ jobs:
       DATABASE_URL: "postgresql://postgres:postgres@localhost:54322/postgres"
       NODE_ENV: test
       LOG_LEVEL: error
+      NODE_OPTIONS: "--max-old-space-size=4096"
+      NEXT_TELEMETRY_DISABLED: 1
+      SENTRY_BUILD_ENVIRONMENT: production
     steps:
       - uses: actions/checkout@v4
 
