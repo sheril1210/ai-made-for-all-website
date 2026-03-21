@@ -75,10 +75,10 @@ async function AuthNav() {
 
 function LoadingNavFallback() {
   return (
-    <div className="flex items-center gap-6 animate-pulse opacity-50">
-      <div className="h-4 w-16 bg-slate-200 rounded"></div>
-      <div className="h-4 w-16 bg-slate-200 rounded"></div>
-      <div className="h-10 w-24 bg-slate-200 rounded-lg"></div>
+    <div className="flex items-center gap-6 opacity-30">
+      <div className="h-4 w-16 bg-slate-100 rounded"></div>
+      <div className="h-4 w-16 bg-slate-100 rounded"></div>
+      <div className="h-10 w-24 bg-slate-100 rounded-lg"></div>
     </div>
   )
 }
@@ -87,7 +87,7 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col selection:bg-blue-100 selection:text-blue-600">
       {/* Navigation Header */}
-      <header role="banner" className="border-b bg-white/80 backdrop-blur-md sticky top-0 z-50">
+      <header role="banner" className="border-b bg-white sticky top-0 z-50">
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -122,7 +122,7 @@ export default function Home() {
           <div className="container mx-auto px-6 relative z-10">
             <div className="max-w-4xl mx-auto text-center space-y-8">
               <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-full border border-blue-100">
-                <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" />
+                <div className="w-2 h-2 bg-blue-600 rounded-full" />
                 <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600">AI Education for Everyone</span>
               </div>
               
