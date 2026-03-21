@@ -131,17 +131,25 @@
   /* Accessibility: Skip link (Story 10.2) */
   .skip-link {
     position: absolute;
-    top: -40px;
+    top: -100%;
     left: 0;
-    z-index: 100;
-    padding: 8px;
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
+    z-index: 9999;
+    padding: 1rem 1.5rem;
+    background-color: #0066CC;
+    color: white;
     text-decoration: none;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-radius: 0 0 1rem 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: top 0.2s ease-out;
   }
-
-  .skip-link:focus {
+  
+  .skip-link:focus,
+  .skip-link:focus-visible {
     top: 0;
+    outline: none;
   }
 }
 

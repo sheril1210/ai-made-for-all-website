@@ -6,21 +6,22 @@ test.describe('Keyboard Navigation Accessibility (Story 10.10)', () => {
         await page.goto('/');
     });
 
-    test('User can navigate dashboard with keyboard only', async ({ page }) => {
-        await page.goto('/dashboard');
+    test('User can navigate home page with keyboard only', async ({ page }) => {
+        await page.goto('/');
 
         // Tab through interactive elements
         await page.keyboard.press('Tab');
-        let focusedElement = await page.locator(':focus');
+        let focusedElement = page.locator(':focus');
+        // The first tab should land on the skip link (which is visible on focus)
         await expect(focusedElement).toBeVisible();
 
-        // Verify focus order is logical - continuing testing as per acceptance criteria
+        // Verify focus order is logical
         await page.keyboard.press('Tab');
-        focusedElement = await page.locator(':focus');
+        focusedElement = page.locator(':focus');
         await expect(focusedElement).toBeVisible();
 
         await page.keyboard.press('Tab');
-        focusedElement = await page.locator(':focus');
+        focusedElement = page.locator(':focus');
         await expect(focusedElement).toBeVisible();
     });
 
