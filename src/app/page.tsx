@@ -1,15 +1,29 @@
 /**
- * AI Made For All - Home Page (Story 11.1 - Performance Optimized)
- * Optimized for Lighthouse performance by lazy-loading the auth-dependent header.
+ * AI Made For All - Home Page (Story 11.1 - Ultimate Performance)
+ * Optimized for Lighthouse performance by lazy-loading all below-the-fold content.
  */
 
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { createServerComponentClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
-import { Shield, Sparkles, BookOpen, GraduationCap, Users } from 'lucide-react'
-import { Footer } from '@/components/layout/Footer'
-import { Suspense } from 'react'
+import { Sparkles } from 'lucide-react'
+import { Suspense, lazy } from 'react'
+import dynamic from 'next/dynamic'
+
+/**
+ * Lazy-load components below the fold to minimize TBT during hydration.
+ * 'ssr: true' is kept so that search engines still see the content, 
+ * but the JS for hydration is split and deferred.
+ */
+const DynamicFeatures = dynamic(() => import('@/components/layout/HomeFeatures'), {
+  ssr: true,
+  loading: () => <div className="py-24 bg-white" />
+})
+
+const DynamicFooter = dynamic(() => import('@/components/layout/Footer').then(mod => mod.Footer), {
+  ssr: true,
+})
 
 /**
  * Auth-dependent navigation section
@@ -37,7 +51,7 @@ async function AuthNav() {
         <>
           <Link href="/admin/users" className="hidden lg:block">
             <Button variant="ghost" className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 font-bold gap-2 h-10 px-3">
-              <Shield className="w-4 h-4" /> Users
+               Users
             </Button>
           </Link>
           <Link href="/admin/courses" className="hidden lg:block">
@@ -153,53 +167,11 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Feature Grid Section */}
-        <section className="py-24 bg-white">
-          <div className="container mx-auto px-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-              <FeatureCard 
-                icon={<BookOpen className="w-6 h-6 text-blue-600" />}
-                title="Browse Courses"
-                desc="Explore our vast catalog of diverse AI topics from basic to advanced."
-                href="/courses"
-              />
-              <FeatureCard 
-                icon={<GraduationCap className="w-6 h-6 text-indigo-600" />}
-                title="Learning Paths"
-                desc="Step-by-step guidance tailored to your specific age and goals."
-                href="/courses"
-              />
-              <FeatureCard 
-                icon={<Users className="w-6 h-6 text-emerald-600" />}
-                title="For Everyone"
-                desc="Dedicated paths for students, teachers, parents, and professionals."
-                href="/signup"
-              />
-              <FeatureCard 
-                icon={<Shield className="w-6 h-6 text-blue-600" />}
-                title="Verify Skills"
-                desc="Validate your achievements with verifiable blockchain certificates."
-                href="/verify"
-              />
-            </div>
-          </div>
-        </section>
+        <DynamicFeatures />
       </main>
 
-      <Footer />
+      <DynamicFooter />
     </div>
-  )
-}
-
-function FeatureCard({ icon, title, desc, href }: { icon: React.ReactNode, title: string, desc: string, href: string }) {
-  return (
-    <Link href={href} className="group p-8 bg-slate-50 rounded-[2rem] border border-slate-100 hover:bg-white hover:border-blue-200 hover:shadow-2xl hover:shadow-blue-500/5 transition-all duration-300">
-      <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm border border-slate-100 group-hover:scale-110 group-hover:bg-blue-50 transition-all mb-6">
-        {icon}
-      </div>
-      <h3 className="text-xl font-bold text-slate-900 mb-2">{title}</h3>
-      <p className="text-slate-500 text-sm leading-relaxed">{desc}</p>
-    </Link>
   )
 }
 
