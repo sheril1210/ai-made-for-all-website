@@ -21,6 +21,51 @@ global.fetch = jest.fn(() =>
     })
 );
 
+// Mock localStorage for Supabase Auth and other client-side storage
+const localStorageMock = (function() {
+  let store = {};
+  return {
+    getItem: (key) => store[key] || null,
+    setItem: (key, value) => store[key] = value.toString(),
+    removeItem: (key) => delete store[key],
+    clear: () => store = {}
+  };
+})();
+Object.defineProperty(global, 'localStorage', { value: localStorageMock });
+
+// Global Supabase Mock (Story 11.2) - Unblocks tests that don't mock it locally
+jest.mock('@/lib/supabase/client', () => ({
+  supabase: {
+    auth: {
+      getSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
+      getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
+      signInWithPassword: jest.fn().mockResolvedValue({ data: { user: {} }, error: null }),
+      signOut: jest.fn().mockResolvedValue({ error: null }),
+      onAuthStateChange: jest.fn().mockReturnValue({ data: { subscription: { unsubscribe: jest.fn() } } }),
+    },
+    from: jest.fn().mockReturnValue({
+      select: jest.fn().mockReturnThis(),
+      eq: jest.fn().mockReturnThis(),
+      insert: jest.fn().mockReturnThis(),
+      update: jest.fn().mockReturnThis(),
+      delete: jest.fn().mockReturnThis(),
+      order: jest.fn().mockReturnThis(),
+      single: jest.fn().mockResolvedValue({ data: null, error: null }),
+      maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+    }),
+  },
+}), { virtual: true });
+
+// Mock Next.js cookies (necessary for server components/actions in tests)
+jest.mock('next/headers', () => ({
+  cookies: () => ({
+    get: jest.fn(),
+    set: jest.fn(),
+    delete: jest.fn(),
+  }),
+}));
+
+
 // Mock ResizeObserver for Radix UI
 global.ResizeObserver = class ResizeObserver {
     observe() { }
