@@ -111,13 +111,13 @@ export interface ModuleFile {
 export interface CreateCourseInput {
   title: string
   slug?: string
-  description?: string
-  short_description?: string
+  description?: string | null
+  short_description?: string | null
   dreyfus_stage: DreyfusStage
-  age_group?: string[]
-  region?: string[]
+  age_group?: string[] | null
+  region?: string[] | null
   status?: CourseStatus
-  thumbnail_url?: string
+  thumbnail_url?: string | null
 }
 
 export interface UpdateCourseInput extends Partial<CreateCourseInput> {
@@ -128,13 +128,13 @@ export interface CreateModuleInput {
   course_id: string
   title: string
   slug: string
-  description?: string
-  sequence?: number
+  description?: string | null
+  sequence?: number | null
   content_type: ContentType
-  content_url?: string
+  content_url?: string | null
   caption_url?: string | null
   transcript?: string | null
-  estimated_duration?: number
+  estimated_duration?: number | null
 }
 
 export interface UpdateModuleInput extends Partial<CreateModuleInput> {

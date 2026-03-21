@@ -37,6 +37,12 @@ jest.mock('@/contexts/AccessibilityContext', () => ({
         settings: { reducedMotion: false, highContrast: false },
         updateSettings: jest.fn(),
     }),
+    useAccessibilitySafe: () => ({
+        settings: { reducedMotion: false, highContrast: false },
+        updateSettings: jest.fn(),
+        resetSettings: jest.fn(),
+        isSyncing: false,
+    }),
     AccessibilityProvider: ({ children }) => children,
 }), { virtual: true });
 
