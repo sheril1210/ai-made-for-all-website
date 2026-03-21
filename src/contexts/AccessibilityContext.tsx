@@ -219,3 +219,16 @@ export function useAccessibility() {
   }
   return context;
 }
+
+export function useAccessibilitySafe() {
+  const context = useContext(AccessibilityContext);
+  if (context === undefined) {
+    return {
+      settings: defaultSettings,
+      updateSettings: () => {},
+      resetSettings: () => {},
+      isSyncing: false,
+    };
+  }
+  return context;
+}

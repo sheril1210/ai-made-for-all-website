@@ -9,7 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Download, RefreshCw, TrendingUp, Users, Award, AlertCircle } from 'lucide-react';
+import { Download, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface AnalyticsData {
   stageDistribution: Array<{

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { useAccessibility } from '@/contexts/AccessibilityContext';
+import { useAccessibility, useAccessibilitySafe } from '@/contexts/AccessibilityContext';
 
 export interface ProgressProps extends React.HTMLAttributes<HTMLDivElement> {
   value?: number; // 0-100
@@ -27,14 +27,7 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     },
     ref
   ) => {
-    let accessibility;
-    try {
-      accessibility = useAccessibility();
-    } catch (e) {
-      // Fallback for tests or environments without the provider
-      accessibility = { settings: { reducedMotion: false } };
-    }
-    const { settings } = accessibility;
+    const { settings } = useAccessibilitySafe();
     const isReducedMotion = settings?.reducedMotion ?? false;
     const shouldAnimate = animated && !isReducedMotion;
 

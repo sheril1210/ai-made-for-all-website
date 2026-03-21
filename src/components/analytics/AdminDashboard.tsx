@@ -411,8 +411,8 @@ export function AdminDashboard() {
       link.click();
       URL.revokeObjectURL(url);
       toast.success('PDF Report generated successfully');
-    } catch (error) {
-      console.error('Export failed:', error);
+    } catch (error: unknown) {
+      console.error("Error refreshing analytics:", error);
       toast.error('Failed to generate PDF report');
     } finally {
       setIsExporting(false);
@@ -478,7 +478,7 @@ function KeyMetricsOverview({ analytics, pendingModeration }: { analytics: any; 
   );
 }
 
-function MetricCard({ label, value, icon: Icon, className = "", subtitle }: { label: string; value: any; icon: any; className?: string; subtitle?: string }) {
+function MetricCard({ label, value, icon: Icon, className = "", subtitle }: { label: string; value: React.ReactNode; icon: React.ElementType; className?: string; subtitle?: string }) {
   return (
     <Card className={cn("p-6 hover:shadow-xl hover:-translate-y-1 transition-all duration-500 border-slate-100 bg-white/80 backdrop-blur-md group overflow-hidden relative", className)}>
       <div className="absolute top-0 left-0 w-1 h-full bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -918,7 +918,7 @@ function DreyfusTrendsSection({ trends, isLoading }: { trends?: any[]; isLoading
   );
 }
 
-function CertificateIssuanceSection({ analytics, trends, courses, isLoading }: any) {
+function CertificateIssuanceSection({ analytics, trends, courses, isLoading }: { analytics: any; trends?: any[]; courses?: any[]; isLoading: boolean }) {
   if (isLoading && !trends) return <SkeletonCard label="Certificates" />;
 
   const chartData = trends?.map((item: any) => ({ name: format(new Date(item.period_month), 'MMM yy'), count: item.certificates_issued }));
@@ -1000,7 +1000,7 @@ function AssessmentSection({ metrics, isLoading }: { metrics?: any; isLoading: b
   );
 }
 
-function ScoreTile({ label, value, color, insight }: any) {
+function ScoreTile({ label, value, color, insight }: { label: string; value: string; color: string; insight?: string }) {
   return (
     <div className={cn("p-4 rounded-xl border border-transparent shadow-sm relative overflow-hidden group", color)}>
       <p className="text-[10px] font-bold uppercase tracking-wider mb-1 opacity-70">{label}</p>
@@ -1044,7 +1044,7 @@ function SystemHealthSection({ health, isLoading }: { health?: any; isLoading: b
   );
 }
 
-function HealthNode({ label, value, status }: any) {
+function HealthNode({ label, value, status }: { label: string; value: string; status: 'good' | 'warning' | 'critical' }) {
   const cfg = {
     good: { icon: CheckCircle2, color: 'text-green-400', badge: 'Good' },
     warning: { icon: AlertTriangle, color: 'text-amber-400', badge: 'Warn' },
@@ -1067,7 +1067,7 @@ function HealthNode({ label, value, status }: any) {
   );
 }
 
-function DatabaseBackupSection({ backup, isLoading }: { backup?: any; isLoading: boolean }) {
+function DatabaseBackupSection({ backup, isLoading }: { backup?: { frequency?: string; retention?: string; capabilities?: string; last_manual_backup?: string | null }; isLoading: boolean }) {
   if (isLoading && !backup) return <SkeletonCard label="Backup Status" />;
 
   return (
@@ -1140,7 +1140,7 @@ function SkeletonCard({ label }: { label?: string }) {
   );
 }
 
-function EmptyState({ title, description, icon: Icon, action }: any) {
+function EmptyState({ title, description, icon: Icon, action }: { title: string; description?: string; icon: React.ElementType; action?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center h-full py-12 text-center">
       <div className="bg-slate-50 p-4 rounded-full mb-4">

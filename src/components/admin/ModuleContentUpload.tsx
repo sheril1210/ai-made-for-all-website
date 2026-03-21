@@ -5,8 +5,8 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+// import { useRouter } from 'next/navigation';
 import {
   Globe,
   Video,
@@ -48,7 +48,7 @@ import { useUploadProgress } from '@/hooks/use-upload-progress';
 import { useAuth } from '@/contexts/auth';
 import { AccessibleModal } from '@/components/ui/AccessibleModal';
 import { AccessibleVideoPlayer } from '@/components/video/AccessibleVideoPlayer';
-import { RegionalContentManager } from './RegionalContentManager';
+// import { RegionalContentManager } from './RegionalContentManager';
 
 interface ModuleContentUploadProps {
   courseId: string;
@@ -69,7 +69,7 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
 
   // Supplementary Files State
   const [files, setFiles] = useState<ModuleFile[]>([]);
-  const [isLoadingFiles, setIsLoadingFiles] = useState(false);
+  // const [isLoadingFiles, setIsLoadingFiles] = useState(false);
 
   // Text Content State
   const [textContent, setTextContent] = useState(module.description || '');
@@ -83,13 +83,14 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
 
   useEffect(() => {
     loadFiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [module.id]);
 
   async function loadFiles() {
-    setIsLoadingFiles(true);
+    // setIsLoadingFiles(true);
     const { data } = await getModuleFiles(module.id);
     setFiles(data || []);
-    setIsLoadingFiles(false);
+    // setIsLoadingFiles(false);
   }
 
   const handleVideoUpload = async (file: File) => {
@@ -118,9 +119,10 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
         setVideoError(result.error || 'Upload failed');
         toast.error(result.error || 'Upload failed');
       }
-    } catch (err: any) {
-      setVideoError(err.message || 'Upload failed');
-      toast.error(err.message || 'Upload failed');
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Upload failed';
+      setVideoError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setIsUploadingVideo(false);
       stopTracking();
@@ -173,8 +175,9 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
       } else {
         alert('Failed to generate preview URL: ' + result.error);
       }
-    } catch (err: any) {
-      alert('Error generating preview: ' + err.message);
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Error generating preview';
+      alert(errorMsg);
     } finally {
       setIsGeneratingPreview(false);
     }
@@ -188,8 +191,9 @@ export function ModuleContentUpload({ courseId, module, onUpdate, defaultTab = '
       } else {
         alert('Failed to generate download link: ' + result.error);
       }
-    } catch (err: any) {
-      alert('Error downloading file: ' + err.message);
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Error downloading file';
+      alert(errorMsg);
     }
   };
 
