@@ -121,22 +121,22 @@ export default function Home() {
           
           <div className="container mx-auto px-6 relative z-10">
             <div className="max-w-4xl mx-auto text-center space-y-8">
-              <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-full border border-blue-100 animate-in fade-in slide-in-from-bottom-2 duration-700">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 rounded-full border border-blue-100">
                 <div className="w-2 h-2 bg-blue-600 rounded-full animate-pulse" />
                 <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600">AI Education for Everyone</span>
               </div>
               
-              <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-slate-900 tracking-tight leading-[0.9] uppercase italic animate-in fade-in slide-in-from-bottom-4 duration-700 delay-100">
+              <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-slate-900 tracking-tight leading-[0.9] uppercase italic grayscale hover:grayscale-0 transition-all duration-700">
                 Learn AI at Your <br />
                 <span className="text-blue-600 bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Own Pace</span>
               </h1>
               
-              <p className="text-lg md:text-xl text-slate-500 font-medium max-w-2xl mx-auto leading-relaxed animate-in fade-in slide-in-from-bottom-4 duration-700 delay-200">
+              <p className="text-lg md:text-xl text-slate-500 font-medium max-w-2xl mx-auto leading-relaxed">
                 Tailored, age-appropriate AI learning paths for students, teachers, parents, and professionals. 
                 Begin your mastery today with the first progressive AI platform.
               </p>
               
-              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-8 animate-in fade-in slide-in-from-bottom-4 duration-700 delay-300">
+              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-8">
                 <Link href="/signup">
                   <Button size="lg" className="h-16 px-10 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-blue-500/20 border-b-4 border-blue-800 active:border-b-0 active:translate-y-1 transition-all">
                     Start Learning Free
