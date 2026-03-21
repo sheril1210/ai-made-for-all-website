@@ -70,7 +70,6 @@ export function DreyfusProgressionTracker() {
           {/* Horizontal progression path */}
           <DreyfusStageIndicator
             currentStage={progression.current_stage}
-            stageRequirements={stageRequirements}
           />
 
           {/* Current stage display */}

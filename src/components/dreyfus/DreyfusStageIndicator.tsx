@@ -6,11 +6,10 @@
 'use client'
 
 import type { DreyfusStage } from '@/types/course'
-import type { DreyfusStageRequirements } from '@/types/dreyfus'
+
 
 interface DreyfusStageIndicatorProps {
   currentStage: DreyfusStage
-  stageRequirements: DreyfusStageRequirements[]
 }
 
 const STAGES: DreyfusStage[] = ['beginner', 'intermediate', 'competent', 'proficient', 'expert']
@@ -44,7 +43,6 @@ function getStageStatus(
 
 export function DreyfusStageIndicator({
   currentStage,
-  stageRequirements,
 }: DreyfusStageIndicatorProps) {
   return (
     <div className="flex flex-col items-center space-y-6">

@@ -11,7 +11,7 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -81,22 +81,22 @@ export function CourseMetadataForm({
     null
   )
 
-  // Load available courses for prerequisites
-  useEffect(() => {
-    loadAvailableCourses()
-  }, [courseId])
-
-  const loadAvailableCourses = async () => {
+  const loadAvailableCourses = useCallback(async () => {
     try {
       // Import dynamically to avoid circular dependency
       const { listCourses } = await import('@/lib/db/courses')
       const { data } = await listCourses({ status: 'published' })
       // Filter out current course
-      setAvailableCourses(data.filter((c) => c.id !== courseId))
+      setAvailableCourses(data.filter((c: Course) => c.id !== courseId))
     } catch (error) {
       console.error('Failed to load courses:', error)
     }
-  }
+  }, [courseId])
+
+  // Load available courses for prerequisites
+  useEffect(() => {
+    loadAvailableCourses()
+  }, [loadAvailableCourses])
 
   const handleAgeGroupToggle = (value: string) => {
     setAgeGroups((prev) =>

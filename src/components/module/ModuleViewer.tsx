@@ -15,7 +15,7 @@ import {
   useLearningSession,
 } from '@/hooks/useModuleProgress';
 import type { Module, ModuleWithProgress, RegionalContent, ModuleFile } from '@/types/module';
-import { ChevronLeft, ChevronRight, CheckCircle, Lock, Play, BookOpen, FileText, Download, Globe, ExternalLink, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CheckCircle, Lock, Play, BookOpen, FileText, Download, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
 
 export interface ModuleViewerProps {

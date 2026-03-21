@@ -9,7 +9,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { AlertTriangle, CheckCircle, XCircle } from "lucide-react"
 import { Course, ValidationResult } from "@/types/course"
-import { useRouter } from "next/navigation"
 
 interface ModalProps {
     isOpen: boolean
@@ -40,7 +39,7 @@ export function PublishValidationModal({
                         Cannot Publish Course
                     </DialogTitle>
                     <DialogDescription>
-                        Course: "{course.title}"
+                        Course: &quot;{course.title}&quot;
                     </DialogDescription>
                 </DialogHeader>
 
@@ -125,7 +124,7 @@ export function PublishConfirmationModal({
                         Ready to Publish
                     </DialogTitle>
                     <DialogDescription>
-                        Course: "{course.title}"
+                        Course: &quot;{course.title}&quot;
                     </DialogDescription>
                 </DialogHeader>
                 <div className="py-4 space-y-4 text-sm text-gray-600">
@@ -173,7 +172,7 @@ export function ArchiveConfirmationModal({
                         Archive Course?
                     </DialogTitle>
                     <DialogDescription>
-                        Course: "{course.title}" <br />
+                        Course: &quot;{course.title}&quot; <br />
                         Current Status: {course.status} <br />
                         Enrollments: {activeEnrollments} students
                     </DialogDescription>
@@ -221,7 +220,7 @@ export function UnpublishConfirmationModal({
                         Unpublish Course?
                     </DialogTitle>
                     <DialogDescription>
-                        Course: "{course.title}" <br />
+                        Course: &quot;{course.title}&quot; <br />
                         Current Status: {course.status}  <br />
                         Enrollments: {activeEnrollments} students
                     </DialogDescription>
@@ -237,7 +236,7 @@ export function UnpublishConfirmationModal({
                     </div>
 
                     <p className="mt-2 text-gray-700">
-                        💡 Consider "Archive" instead to keep enrolled students' access active.
+                        💡 Consider &quot;Archive&quot; instead to keep enrolled students&apos; access active.
                     </p>
                 </div>
                 <DialogFooter className="flex-col sm:flex-row gap-2">
@@ -276,7 +275,7 @@ export function SoftDeleteConfirmationModal({
                         Delete Course?
                     </DialogTitle>
                     <DialogDescription>
-                        Course: "{course.title}" <br />
+                        Course: &quot;{course.title}&quot; <br />
                         Enrollments: {activeEnrollments} students
                     </DialogDescription>
                 </DialogHeader>
@@ -284,11 +283,11 @@ export function SoftDeleteConfirmationModal({
                     <p className="text-red-700 font-medium">WARNING: Deleting this course will:</p>
                     <ul className="list-disc pl-5 space-y-1 text-red-600">
                         <li>Soft-delete the course</li>
-                        <li>Remove from all views except "Deleted" tab</li>
+                        <li>Remove from all views except &quot;Deleted&quot; tab</li>
                         <li>Enrolled students will lose access to course content</li>
                     </ul>
                     <p className="text-gray-500 text-xs">
-                        You can restore this course from the "Deleted" tab if needed.
+                        You can restore this course from the &quot;Deleted&quot; tab if needed.
                     </p>
                 </div>
                 <DialogFooter>

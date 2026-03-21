@@ -9,17 +9,17 @@ import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { generateSlug, isSlugUnique } from '@/lib/db/courses'
 import { uploadImage, validateFile } from '@/lib/storage/upload'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
-import { RefreshCw, Upload, X, CheckCircle2, LayoutDashboard, ChevronDown, Globe, MapPin } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { RefreshCw, Upload, X, CheckCircle2, LayoutDashboard } from 'lucide-react'
+import Image from 'next/image'
 import type { CreateCourseInput, DreyfusStage, CourseStatus } from '@/types/course'
-import { useRouter } from 'next/navigation'
+
 
 interface CourseFormProps {
-  initialData?: any
+  initialData?: CreateCourseInput & { id?: string }
   onSubmit: (data: CreateCourseInput) => Promise<void>
   onCancel: () => void
   isSubmitting?: boolean
@@ -27,7 +27,6 @@ interface CourseFormProps {
 }
 
 export function CourseForm({ initialData, onSubmit, onCancel, isSubmitting, submitLabel }: CourseFormProps) {
-  const router = useRouter()
   const [title, setTitle] = useState(initialData?.title || '')
   const [slug, setSlug] = useState(initialData?.slug || '')
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(!!initialData?.slug)
@@ -158,7 +157,7 @@ export function CourseForm({ initialData, onSubmit, onCancel, isSubmitting, subm
     }
 
     if (initialData?.id) {
-      await onSubmit({ ...formData, id: initialData.id } as any)
+      await onSubmit({ ...formData, id: initialData.id } as CreateCourseInput & { id: string })
     } else {
       await onSubmit(formData)
     }
@@ -311,7 +310,7 @@ export function CourseForm({ initialData, onSubmit, onCancel, isSubmitting, subm
               <div className="w-full md:w-80 aspect-video bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden relative group transition-colors hover:border-indigo-300">
                 {thumbnailPreview ? (
                   <>
-                    <img src={thumbnailPreview} alt="Thumbnail preview" className="w-full h-full object-cover" />
+                    <Image src={thumbnailPreview} alt="Thumbnail preview" fill className="object-cover" />
                     <button
                       type="button"
                       onClick={handleRemoveThumbnail}

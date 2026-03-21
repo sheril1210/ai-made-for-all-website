@@ -5,7 +5,7 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 import { Module, Enrollment, ModuleProgress } from '@/types/course'
 import { Assessment } from '@/types/assessment'
-import { ChevronDown, Play, Video, FileText, Lock, CheckCircle, Circle, ChevronRight, BookOpen, Clock, ClipboardCheck, ArrowRight } from 'lucide-react'
+import { ChevronDown, Play, Video, FileText, Lock, CheckCircle, ChevronRight, BookOpen, Clock, ClipboardCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Progress } from '@/components/ui/progress'
 

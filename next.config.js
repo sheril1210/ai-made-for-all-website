@@ -34,24 +34,21 @@ const nextConfig = {
   // Story 11.9: Browser Compatibility & Polyfills
   // Transpilation configuration for browser support (NFR49, NFR50)
   swcMinify: true, // Use SWC for fast minification and smaller bundle size
-  transpilePackages: ['bad-words', 'isomorphic-dompurify'],
+  transpilePackages: ['bad-words'],
 
   // Story 11.1: Performance Optimization & Core Web Vitals
   // Optimize fonts automatically
   optimizeFonts: true,
 
-  // Fix for isomorphic-dompurify CSS file issue in Vercel builds
-  webpack: (config, { isServer }) => {
-    // Ignore CSS file imports from isomorphic-dompurify (fix for build errors)
-    config.module = config.module || {};
-    config.module.rules = config.module.rules || [];
-    config.module.rules.push({
-      test: /default-stylesheet\.css$/,
-      use: 'null-loader',
-    });
+  // Fix for isomorphic-dompurify and jsdom path resolution issue in Vercel builds (NFR22)
+  // This tells Next.js to NOT bundle these packages but load them as standard external modules
+  experimental: {
+    serverComponentsExternalPackages: ['isomorphic-dompurify', 'jsdom'],
+  },
 
+  webpack: (config, { isServer }) => {
     if (isServer) {
-      // Prevent filesystem access during build
+      // Prevent filesystem access during build for bundled code
       config.resolve.fallback = {
         ...config.resolve.fallback,
         fs: false,

@@ -1,4 +1,4 @@
-﻿export const dynamic = 'force-dynamic';
+export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const fetchCache = 'force-no-store';
 
@@ -8,7 +8,7 @@ export const fetchCache = 'force-no-store';
  * GET: Included in question detail endpoint
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { createReply, markReplyAsHelpful } from '@/lib/db/qa';
+import { createReply } from '@/lib/db/qa';
 import { createServerClient } from '@/lib/auth/server';
 import { getProfileForSelf } from '@/lib/db/queries';
 /**
